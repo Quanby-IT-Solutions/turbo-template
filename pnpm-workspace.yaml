@@ -83,6 +83,9 @@ overrides:
   "ws@>=7 <7.5.14": ">=7.5.14 <8"
   "ws@>=8 <8.23.0": ">=8.23.0 <9"
   "cross-spawn@>=7 <7.1.1": ">=7.1.1 <8"
+  # 13.0.7 ships the AbortSignal fix (GHSA-3g3m-2fjr-6pw4); the local patch
+  # below adds only the braceExpandMax fix that 13.x has no release for.
+  "glob@>=13 <13.0.7": ">=13.0.7 <14"
   # No @nestjs/platform-express release depends on multer >=2.5.0 (11.2.8 and
   # 12.2.0 both pin 2.4.0). Express 5.3.0 still accepts body-parser ^2.3.0, so
   # a parent bump does not force both floors.
@@ -102,12 +105,12 @@ overrides:
 
 # Local fixes for advisories with no usable upstream release. Each patch file
 # says what it changes; drop the entry once the dependency ships the fix.
-# glob@13.0.6 also carries the braceExpandMax fix for ignore patterns
-# (GHSA from glob 14.0.6): 13.x gets no backport and every parent pins ^13.
+# glob@13.0.7 passes braceExpandMax to ignore patterns (the fix from glob
+# 14.0.6): 13.x gets no backport and every parent pins ^13.
 patchedDependencies:
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
   glob@10.5.0: patches/glob@10.5.0.patch
-  glob@13.0.6: patches/glob@13.0.6.patch
+  glob@13.0.7: patches/glob@13.0.7.patch
 
 publicHoistPattern:
   - "@ianvs/prettier-plugin-sort-imports"

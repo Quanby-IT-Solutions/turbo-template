@@ -4,7 +4,7 @@ name: Metrics report
 # PRs, contributors, agent share, revert rate, guardrails, eslint-disable count,
 # comment lines per workspace, CI failures by check and CI minutes per merged
 # PR. Every run covers the last 6 complete months, so the first run is the
-# baseline. Results go to the job summary. A metric that cannot be read shows
+# baseline. Results go to the job summary and the run log. A metric that cannot be read shows
 # "not measured"; the run does not fail because of it.
 on:
   schedule:
@@ -41,8 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           MONTHS: ${{ inputs.months || '6' }}
-        # The job summary is shown only to signed-in users; the log copy can be
-        # read through the API. pipefail keeps a failing script failing the step.
+        # Job summaries have no API, so the report also goes to the run log,
+        # which can be downloaded. pipefail keeps a failing script failing the step.
         run: |
           set -o pipefail
           node scripts/metrics-report.mjs --months "$MONTHS" | tee -a "$GITHUB_STEP_SUMMARY"

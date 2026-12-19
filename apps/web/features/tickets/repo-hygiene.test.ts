@@ -392,11 +392,10 @@ describe("a monthly metrics report runs on data, not memory", () => {
 
 	it("has the full history and publishes the report as the job summary", () => {
 		expect(workflow).toMatch(/fetch-depth:\s*0/)
-		// Into the job summary, and into the run log too so the API can read it.
-		// pipefail: a failing script must still fail the step through `tee`.
-		expect(workflow).toContain("set -o pipefail")
+		// Into the job summary, and into the run log too (summaries have no API).
+		// pipefail, on the line before: a failing script must still fail the step.
 		expect(workflow).toMatch(
-			/node scripts\/metrics-report\.mjs[^\n]*\| tee -a "\$GITHUB_STEP_SUMMARY"/
+			/set -o pipefail\n\s*node scripts\/metrics-report\.mjs[^\n]*\| tee -a "\$GITHUB_STEP_SUMMARY"/
 		)
 	})
 

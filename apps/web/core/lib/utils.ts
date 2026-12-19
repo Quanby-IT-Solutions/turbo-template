@@ -49,5 +49,3 @@ export function getInitials(name: string) {
 
 	return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase()
 }
-
-export { getAuth as seededBoundaryBreak } from "@repo/auth"

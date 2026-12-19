@@ -83,9 +83,13 @@ describe("subscribeOnlineStatus with an API origin", () => {
 		expect(String(url).replace(/\?t=\d+$/, "")).toBe(
 			`${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}/health`
 		)
+		// A CORS request, not `no-cors`: Chromium cancels an opaque
+		// JSON response sent with `nosniff`, so every probe logged a failed
+		// request. The probe is anonymous, so it sends no cookies.
 		expect(init).toMatchObject({
 			method: "GET",
-			mode: "no-cors",
+			mode: "cors",
+			credentials: "omit",
 			cache: "no-store",
 		})
 	})

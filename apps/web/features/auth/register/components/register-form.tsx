@@ -197,9 +197,10 @@ export function RegisterForm({ className, ...props }: React.ComponentProps<"div"
 					<div className="bg-muted relative hidden md:block">
 						<Image
 							src="/placeholder.svg"
-							alt="Image"
+							alt=""
 							fill
-							className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
+							loading="eager"
+							className="absolute inset-0 size-full object-cover dark:brightness-[0.2] dark:grayscale"
 						/>
 					</div>
 				</CardContent>

@@ -52,6 +52,8 @@ class OnboardingScreen extends ConsumerWidget {
           letterSpacing: 0.5,
         ),
       ),
+      // The Next control is an icon with no text, so it needs a spoken label.
+      nextSemantic: 'Next',
       next: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(

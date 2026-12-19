@@ -10,46 +10,12 @@ import {
 
 import type { Todo } from "@repo/contracts"
 
+import { api } from "@/core/lib/api-client"
 import { ApiError } from "@/core/lib/api-error"
 import {
 	stampIdentity,
 	type IdentityStamped,
 } from "@/services/tanstack-query/paused-mutation-identity"
-import { env } from "@/env"
-
-const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
-
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-	const response = await fetch(`${API_BASE}${path}`, {
-		...init,
-		credentials: "include",
-		headers: {
-			"Content-Type": "application/json",
-			...init?.headers,
-		},
-	})
-
-	if (!response.ok) {
-		let message = `Request failed (${response.status})`
-		try {
-			const body = (await response.json()) as { message?: string; error?: { message?: string } }
-			message = body?.message ?? body?.error?.message ?? message
-		} catch {
-			// ignore non-JSON error bodies
-		}
-		const retryAfterHeader =
-			response.headers.get("retry-after") ?? response.headers.get("x-retry-after")
-		const parsedRetryAfter = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : NaN
-		const retryAfter = Number.isNaN(parsedRetryAfter) ? undefined : parsedRetryAfter
-		throw new ApiError(response.status, message, retryAfter)
-	}
-
-	if (response.status === 204) {
-		return undefined as T
-	}
-
-	return (await response.json()) as T
-}
 
 // Co-located UI-facing todo type. `id` is a `number` for server-persisted rows
 // and an `"optimistic-<uuid>"` string for pending optimistic creates that have
@@ -84,7 +50,7 @@ export const todosKeys = {
 
 // Auth failures should not be retried — replaying a paused mutation after a
 // 401/403 will never succeed without re-authentication. Classify by HTTP status
-// (retained on ApiError) rather than message text, which apiFetch overwrites
+// (retained on ApiError) rather than message text, which the client overwrites
 // with the backend JSON message when one is present.
 export function isAuthError(error: unknown): boolean {
 	return error instanceof ApiError && (error.status === 401 || error.status === 403)
@@ -131,11 +97,10 @@ function rollbackTodos(queryClient: QueryClient, context: unknown) {
 export function registerTodosMutationDefaults(queryClient: QueryClient) {
 	queryClient.setMutationDefaults(["todos", "create"], {
 		mutationFn: ({ title, completed, idempotencyKey }: CreateTodoVars) =>
-			apiFetch<Todo>("/example/todos", {
-				method: "POST",
-				body: JSON.stringify({ title, completed }),
-				headers: { "Idempotency-Key": idempotencyKey },
-			}),
+			api.example.todo.create(
+				{ title, completed },
+				{ context: { headers: { "Idempotency-Key": idempotencyKey } } }
+			),
 		onMutate: async ({ title, completed, idempotencyKey }: CreateTodoVars) => {
 			await queryClient.cancelQueries({ queryKey: todosKeys.all })
 			const snapshot = queryClient.getQueryData<TodoUi[]>(todosKeys.all)
@@ -159,11 +124,10 @@ export function registerTodosMutationDefaults(queryClient: QueryClient) {
 	queryClient.setMutationDefaults(["todos", "update"], {
 		mutationFn: ({ id, title, completed, idempotencyKey }: UpdateTodoVars) => {
 			if (typeof id !== "number") throw new Error("Cannot update optimistic todo")
-			return apiFetch<Todo>(`/example/todos/${id}`, {
-				method: "PUT",
-				body: JSON.stringify({ title, completed }),
-				headers: { "Idempotency-Key": idempotencyKey },
-			})
+			return api.example.todo.update(
+				{ id, title, completed },
+				{ context: { headers: { "Idempotency-Key": idempotencyKey } } }
+			)
 		},
 		onMutate: async ({ id, title, completed }: UpdateTodoVars) => {
 			await queryClient.cancelQueries({ queryKey: todosKeys.all })
@@ -183,10 +147,10 @@ export function registerTodosMutationDefaults(queryClient: QueryClient) {
 	queryClient.setMutationDefaults(["todos", "delete"], {
 		mutationFn: ({ id, idempotencyKey }: DeleteTodoVars) => {
 			if (typeof id !== "number") throw new Error("Cannot delete optimistic todo")
-			return apiFetch<{ success: boolean; id: number }>(`/example/todos/${id}`, {
-				method: "DELETE",
-				headers: { "Idempotency-Key": idempotencyKey },
-			})
+			return api.example.todo.delete(
+				{ id },
+				{ context: { headers: { "Idempotency-Key": idempotencyKey } } }
+			)
 		},
 		onMutate: async ({ id }: DeleteTodoVars) => {
 			await queryClient.cancelQueries({ queryKey: todosKeys.all })
@@ -205,7 +169,7 @@ export function registerTodosMutationDefaults(queryClient: QueryClient) {
 export function useTodosQuery() {
 	return useQuery({
 		queryKey: todosKeys.all,
-		queryFn: () => apiFetch<TodoUi[]>("/example/todos"),
+		queryFn: (): Promise<TodoUi[]> => api.example.todo.list(),
 	})
 }
 

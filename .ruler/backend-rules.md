@@ -70,14 +70,13 @@ apps/backend/src/
 
 DTOs and validation schemas are defined in the contracts package:
 
-```typescript
-// In controller
-import { CreateTodoDto, TodoResponseDto } from "@repo/contracts"
+Routes in `src/modules/**` implement a contract with `@Implement`; a plain `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` there is a lint error (`contract-first/no-raw-routes`, `tooling/eslint/contract-first.mjs`). Add the route to `@repo/contracts` first. The development-only diagnostics controller is the one listed exception.
 
-@Post()
-@ZodSerializerDto(TodoResponseDto)
-async createTodo(@Body() payload: CreateTodoDto) {
-  // payload is already validated by Zod
+```typescript
+// In controller: input is validated against the contract's Zod schema
+@Implement(v1.example.todo.create)
+async createTodo() {
+	return implement(v1.example.todo.create).handler(async ({ input }) => this.todosService.create(input))
 }
 ```
 

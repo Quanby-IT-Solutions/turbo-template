@@ -17,9 +17,9 @@ updated: 2026-08-15
 
 **When to Use**: Creating query/mutation hooks, invalidating cache, wiring optimistic updates, or touching the offline persistence layer.
 
-**Cardinal rule**: Data fetching is **raw `apiFetch()` + query-key factories**. There is NO oRPC client wired into the web app. Do not `import { orpc }` — that module does not exist.
+**Cardinal rule**: Data fetching is **the typed contract client + query-key factories**. Call `api` from `@/core/lib/api-client` (browser) or `createServerApiClient()` from `@/core/lib/api-server` (server components). Never a raw `fetch(` in `features/` or `app/`: lint rule `contract-first/no-raw-fetch` (`tooling/eslint/contract-first.mjs`) errors on it, with the connectivity probe as the one exception. Do not `import { orpc }` — that module does not exist.
 
-**Versions**: TanStack Query 5.90.16, React 19. Of the installed oRPC packages (1.13.4), only `@orpc/client` is imported anywhere in `apps/web` — its `StandardRPCJsonSerializer` (from `@orpc/client/standard`) powers the JSON serializer in `query-client.ts`. `@orpc/tanstack-query` is installed but unused (0 imports); there is no `createORPCClient` / `OpenAPILink` / `createTanstackQueryUtils` anywhere in `apps/web`.
+**Versions**: TanStack Query 5.90.16, React 19. Of the installed oRPC packages (1.13.4), only `@orpc/client` is imported anywhere in `apps/web` — its `StandardRPCJsonSerializer` (from `@orpc/client/standard`) powers the JSON serializer in `query-client.ts`. `@orpc/tanstack-query` is installed but unused. The typed client takes its types (`ContractRouterClient`) and routes from the contract router; it does not use `createORPCClient` / `OpenAPILink`, because the backend's error envelope, `Retry-After` and 204 handling map onto `ApiError` directly.
 
 ## Architecture
 
@@ -36,36 +36,29 @@ apps/web/services/
       ├── cache-identity.tsx           # server: resolve session → CacheIdentityStamp
       └── paused-mutation-identity.ts  # stamp/replay-guard offline mutations by identity
 
-apps/web/features/[feature]/api/[feature].hooks.ts   # apiFetch + <feature>Keys factories
+apps/web/core/lib/api-client.ts                      # `api`: typed by the @repo/contracts router
+apps/web/core/lib/api-server.ts                      # createServerApiClient(): server-only, forwards cookies
+apps/web/features/[feature]/api/[feature].hooks.ts   # api.* calls + <feature>Keys factories
 ```
 
-## Data Fetching: raw `apiFetch`
+## Data Fetching: the typed client
 
-`apiFetch` hits the versioned REST base and always sends credentials. There is no generated client — call the backend paths directly.
+Every procedure in the contract router is a typed function: `api.example.todo.list()`, `api.rbac.roles.update({ id, ...rest })`. Path parameters come from the input, GET input becomes the query string, the rest is the JSON body. The method and path are read from the contract route, so they cannot drift from the backend.
 
 ```typescript
-// features/todos/api/todos.hooks.ts
-import { env } from "@/env"
-import { ApiError } from "@/core/lib/api-error"
+import { api } from "@/core/lib/api-client"
 
-const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
+api.example.todo.create(
+  { title, completed },
+  { context: { headers: { "Idempotency-Key": idempotencyKey } } }   // per-call headers
+)
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  })
-  if (!response.ok) {
-    // parse { message } / { error: { message } }, read retry-after, throw ApiError(status, msg, retryAfter)
-    throw new ApiError(response.status, /* … */ "Request failed")
-  }
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
-}
+// Server component (server-only):
+const serverApi = await createServerApiClient()   // forwards cookie + x-forwarded-for, no-store
+const permissions = await serverApi.me.permissions()
 ```
 
-- `ApiError` retains the HTTP `status` and optional `retryAfter` — classify errors by status, never by message text (`apiFetch` overwrites the message with the backend JSON body).
+- `ApiError` retains the HTTP `status` and optional `retryAfter` — classify errors by status, never by message text (the client overwrites the message with the backend JSON body).
 - 429 handling (live countdown toast, disabling the control) is driven by consuming components via `useRateLimitToast`, reading each mutation's own error.
 
 ## Query-Key Factories
@@ -80,7 +73,7 @@ export const todosKeys = {
 export function useTodosQuery() {
   return useQuery({
     queryKey: todosKeys.all,
-    queryFn: () => apiFetch<TodoUi[]>("/example/todos"),
+    queryFn: (): Promise<TodoUi[]> => api.example.todo.list(),
   })
 }
 ```
@@ -97,11 +90,10 @@ Mutations are split in two so they survive an offline reload:
 ```typescript
 queryClient.setMutationDefaults(["todos", "create"], {
   mutationFn: ({ title, completed, idempotencyKey }: CreateTodoVars) =>
-    apiFetch<Todo>("/example/todos", {
-      method: "POST",
-      body: JSON.stringify({ title, completed }),
-      headers: { "Idempotency-Key": idempotencyKey },
-    }),
+    api.example.todo.create(
+      { title, completed },
+      { context: { headers: { "Idempotency-Key": idempotencyKey } } }
+    ),
   onMutate: async vars => {
     await queryClient.cancelQueries({ queryKey: todosKeys.all })
     const snapshot = queryClient.getQueryData<TodoUi[]>(todosKeys.all)
@@ -201,11 +193,11 @@ export const createQueryClient = () =>
 export {}
 ```
 
-It is imported for its (nonexistent) side effect in `app/layout.tsx` but **initializes nothing**. All oRPC routes are served by the NestJS backend; the web app talks to them over REST via `apiFetch`. Kept so future server actions can register handlers without touching every import site.
+It is imported for its (nonexistent) side effect in `app/layout.tsx` but **initializes nothing**. All oRPC routes are served by the NestJS backend; the web app talks to them over REST via the typed client in `core/lib/api-client.ts`. Kept so future server actions can register handlers without touching every import site.
 
 ## Key Rules
 
-1. **Raw `apiFetch` + query-key factories** — never an `orpc.*` client; it does not exist here.
+1. **The typed client (`api` / `createServerApiClient()`) + query-key factories** — never a raw `fetch(` (lint error) and never an `orpc.*` client.
 2. One hook file per feature: `features/[feature]/api/[feature].hooks.ts`, marked `"use client"`.
 3. Mutations that must survive offline reload use `setMutationDefaults` under a stable key + a thin `useMutation({ mutationKey })` wrapper. Re-register defaults before `resumePausedMutations()`.
 4. Classify errors by `ApiError.status`, not message text. Never retry 401/403.

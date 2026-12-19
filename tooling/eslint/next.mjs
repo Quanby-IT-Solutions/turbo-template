@@ -9,6 +9,7 @@ import { defineConfig } from "eslint/config"
 import tseslint from "typescript-eslint"
 
 import { boundariesPlugin } from "./boundaries.mjs"
+import { webFetchBan } from "./contract-first.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -101,6 +102,8 @@ export const appConfig = defineConfig(
 			"boundaries/server-only": "error",
 		},
 	},
+	// Product code reaches the backend through the typed client (contract-first.mjs)
+	webFetchBan,
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

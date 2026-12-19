@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 import { after, before, describe, it } from "node:test"
+import { parseForESLint } from "@typescript-eslint/parser"
 import { ESLint } from "eslint"
 
 import { apiConfig } from "./nest.mjs"
@@ -11,12 +12,43 @@ import { appConfig } from "./next.mjs"
 import { packageConfig } from "./pkg.mjs"
 import {
 	ANY_GUIDANCE,
+	TEST_FILE,
 	TYPE_SAFETY_TEST_ALLOWLIST,
 	typeSafetyRules,
 	typeSafetyTestAllowlist,
 } from "./type-safety.mjs"
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..")
+
+/**
+ * @param {unknown} value
+ * @param {...string} keys
+ * @returns {unknown}
+ */
+function valueAt(value, ...keys) {
+	let current = value
+	for (const key of keys) {
+		if (typeof current !== "object" || current === null || !(key in current)) return undefined
+		current = /** @type {Record<string, unknown>} */ (current)[key]
+	}
+	return current
+}
+
+/** @param {unknown} entry */
+function hasAnyGuidance(entry) {
+	if (!Array.isArray(entry) || severity(entry) !== 2) return false
+	return entry
+		.slice(1)
+		.some(
+			/** @param {unknown} option */ option =>
+				typeof option === "object" &&
+				option !== null &&
+				"selector" in option &&
+				option.selector === "TSAnyKeyword" &&
+				"message" in option &&
+				option.message === ANY_GUIDANCE
+		)
+}
 const REQUIRED_ERRORS = Object.keys(typeSafetyRules)
 const PRESETS = { nest: apiConfig, next: appConfig, pkg: packageConfig }
 
@@ -92,6 +124,21 @@ before(() => {
 
 after(() => rmSync(dir, { recursive: true, force: true }))
 
+// Every file each workspace's `lint` script covers, read through that
+// workspace's real eslint.config.mjs: all rules are errors, except the rules
+// an allowlist entry names, on that entry's file only. This catches a local
+// downgrade anywhere (a workspace, a subfolder, one file).
+const LINTED = {
+	"apps/backend": /^src\/.*\.ts$/,
+	"apps/web": /\.tsx?$/,
+	"packages/auth": /^src\/.*\.ts$/,
+	"packages/contracts": /^src\/.*\.ts$/,
+	"packages/db": /^src\/.*\.ts$/,
+	"packages/e2e-web": /\.ts$/,
+	"packages/observability": /^src\/.*\.ts$/,
+	"tooling/eslint": /\.mjs$/,
+}
+
 void describe("type-safety presets", () => {
 	for (const [name, preset] of Object.entries(PRESETS)) {
 		void it(`${name} sets every type-safety rule to error`, async () => {
@@ -101,21 +148,6 @@ void describe("type-safety presets", () => {
 				assert.equal(severity(rules[rule]), 2, `${name}: ${rule} must be error`)
 			}
 		})
-	}
-
-	// Every file each workspace's `lint` script covers, read through that
-	// workspace's real eslint.config.mjs: all rules are errors, except the rules
-	// an allowlist entry names, on that entry's file only. This catches a local
-	// downgrade anywhere (a workspace, a subfolder, one file).
-	const LINTED = {
-		"apps/backend": /^src\/.*\.ts$/,
-		"apps/web": /\.tsx?$/,
-		"packages/auth": /^src\/.*\.ts$/,
-		"packages/contracts": /^src\/.*\.ts$/,
-		"packages/db": /^src\/.*\.ts$/,
-		"packages/e2e-web": /\.ts$/,
-		"packages/observability": /^src\/.*\.ts$/,
-		"tooling/eslint": /\.mjs$/,
 	}
 
 	for (const [workspace, pattern] of Object.entries(LINTED)) {
@@ -143,6 +175,14 @@ void describe("type-safety presets", () => {
 						severity(rules[rule]),
 						off.has(rule) ? 0 : 2,
 						`${workspace}/${file}: ${rule}`
+					)
+				}
+				// Product TypeScript keeps the message that names the fix. A local
+				// `no-restricted-syntax` block would replace it without a trace.
+				if (/\.tsx?$/.test(file) && !TEST_FILE.test(file)) {
+					assert.ok(
+						hasAnyGuidance(rules["no-restricted-syntax"]),
+						`${workspace}/${file}: no-restricted-syntax lost the \`any\` guidance`
 					)
 				}
 				checked += 1
@@ -302,5 +342,116 @@ void describe("type-safety test allowlist", () => {
 			files: ["kept.spec.ts"],
 			rules: { "@typescript-eslint/no-unsafe-return": "off" },
 		})
+	})
+})
+
+void describe("type-safety guard cannot be bypassed", () => {
+	// Inline directives skip the allowlist: they need no reason and no test file.
+	// Any `eslint-disable` that names a type-safety rule (or names no rule, which
+	// disables them all) and any `/* eslint rule: off */` for one fails here.
+	// Comments come from the TypeScript parser, so a directive is found wherever
+	// ESLint would honour it (after `{`, `(` or `;`, inside JSX), and text inside
+	// strings and template literals is not mistaken for one.
+	const GUARDED = new Set([...REQUIRED_ERRORS, "no-restricted-syntax"])
+	const DISABLE = /^eslint-disable(?:-next-line|-line)?(?:\s([\s\S]*))?$/
+	const INLINE_CONFIG = /^eslint\s([\s\S]*)$/
+
+	/** @param {string} source @param {string} [file] */
+	function bypasses(source, file = "probe.tsx") {
+		const { ast } = parseForESLint(source, {
+			comment: true,
+			ecmaFeatures: { jsx: /\.(tsx|jsx)$/.test(file) },
+			filePath: file,
+			range: true,
+		})
+		const found = []
+		for (const comment of ast.comments ?? []) {
+			const text = comment.value.trim()
+			const disable = DISABLE.exec(text)
+			if (disable) {
+				const names = (disable[1] ?? "")
+					.split("--")[0]
+					?.split(",")
+					.map(name => name.trim())
+					.filter(Boolean)
+				if (!names || names.length === 0) found.push("eslint-disable (all rules)")
+				for (const name of names ?? []) if (GUARDED.has(name)) found.push(`eslint-disable ${name}`)
+				continue
+			}
+			const config = INLINE_CONFIG.exec(text)
+			if (config) {
+				for (const name of GUARDED)
+					if (config[1]?.includes(name)) found.push(`eslint config ${name}`)
+			}
+		}
+		return found
+	}
+
+	void it("detects each bypass form", () => {
+		const anyRule = "eslint-disable @typescript-eslint/no-explicit-any"
+		assert.deepEqual(bypasses("// eslint-disable-next-line @typescript-eslint/no-explicit-any"), [
+			anyRule,
+		])
+		assert.deepEqual(bypasses("/* eslint-disable */"), ["eslint-disable (all rules)"])
+		assert.deepEqual(bypasses("/*eslint-disable*/"), ["eslint-disable (all rules)"])
+		assert.deepEqual(bypasses("const v = 1;/* eslint-disable */"), ["eslint-disable (all rules)"])
+		assert.deepEqual(bypasses("// eslint-disable-line no-restricted-syntax -- why"), [
+			"eslint-disable no-restricted-syntax",
+		])
+		assert.deepEqual(
+			bypasses(
+				"const a = <p>{/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}</p>"
+			),
+			[anyRule]
+		)
+		assert.deepEqual(
+			bypasses("String(/* eslint-disable-line @typescript-eslint/no-explicit-any */ 1)"),
+			[anyRule]
+		)
+		assert.deepEqual(bypasses('/* eslint "@typescript-eslint/no-unsafe-call": "off" */'), [
+			"eslint config @typescript-eslint/no-unsafe-call",
+		])
+		assert.deepEqual(
+			bypasses('/* eslint no-restricted-syntax: ["error", { selector: "X > *", message: "m" }] */'),
+			["eslint config no-restricted-syntax"]
+		)
+	})
+
+	void it("leaves other directives and look-alike text alone", () => {
+		assert.deepEqual(bypasses("// eslint-disable-next-line no-console -- logged on purpose"), [])
+		assert.deepEqual(bypasses("/* eslint-disable\n\tno-console\n*/"), [])
+		assert.deepEqual(
+			bypasses("const t = `\n// eslint-disable-next-line @typescript-eslint/no-explicit-any\n`"),
+			[]
+		)
+		assert.deepEqual(bypasses('const s = "/* eslint-disable */"'), [])
+	})
+
+	void it("no linted file disables a type-safety rule inline", () => {
+		const offenders = []
+		for (const [workspace, pattern] of Object.entries(LINTED)) {
+			const cwd = path.join(REPO_ROOT, workspace)
+			const files = execFileSync("git", ["ls-files"], { cwd, encoding: "utf8" })
+				.split("\n")
+				.filter(file => pattern.test(file))
+			for (const file of files) {
+				const absolute = path.join(cwd, file)
+				// A tracked file deleted in the working tree has nothing to scan.
+				if (!existsSync(absolute)) continue
+				for (const hit of bypasses(readFileSync(absolute, "utf8"), file)) {
+					offenders.push(`${workspace}/${file}: ${hit}`)
+				}
+			}
+		}
+		assert.deepEqual(offenders, [], "use the test allowlist in type-safety.mjs, or fix the type")
+	})
+
+	// The tests above read other workspaces' configs and files, which are not
+	// in this package's turbo hash. A cached pass would hide a new downgrade.
+	void it("turbo never replays a cached result for these tests", () => {
+		/** @type {unknown} */
+		const turbo = JSON.parse(readFileSync(path.join(import.meta.dirname, "turbo.json"), "utf8"))
+		assert.equal(valueAt(turbo, "tasks", "test", "cache"), false)
+		assert.equal(valueAt(turbo, "tasks", "test:cov", "cache"), false)
 	})
 })

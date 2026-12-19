@@ -3,10 +3,12 @@
 	"extends": ["//"],
 	"tasks": {
 		"test": {
-			"outputs": []
+			"outputs": [],
+			"cache": false
 		},
 		"test:cov": {
-			"outputs": []
+			"outputs": [],
+			"cache": false
 		}
 	}
 }

@@ -29,7 +29,8 @@ export const typeSafetyRules = {
 export const ANY_GUIDANCE =
 	"Do not use `any`. Parse the value with the matching Zod schema from `@repo/contracts`, or type it `unknown` and narrow it. See tooling/eslint/type-safety.mjs."
 
-const TEST_FILE = /\.(spec|test)\.tsx?$/
+/** Test files: the allowlist may name only these, and `anyGuidance` skips them. */
+export const TEST_FILE = /\.(spec|test)\.tsx?$/
 const TEST_FILE_GLOBS = ["**/*.spec.ts", "**/*.spec.tsx", "**/*.test.ts", "**/*.test.tsx"]
 
 /**

@@ -32,6 +32,7 @@
 		"@repo/prettier-config": "workspace:*",
 		"@repo/tsconfig": "workspace:*",
 		"@types/node": "catalog:",
+		"@typescript-eslint/parser": "^8.52.0",
 		"eslint": "catalog:",
 		"prettier": "catalog:",
 		"typescript": "catalog:"

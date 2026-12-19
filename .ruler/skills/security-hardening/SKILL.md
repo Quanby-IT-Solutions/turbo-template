@@ -286,10 +286,7 @@ RBAC cache (fail-closed), because that one guards correctness.
 
 ## Authorization (RBAC)
 
-`RbacGuard` is registered globally (`APP_GUARD`) and inert unless a handler/class
-carries `@RequirePermissions(...names)`
-(`shared/decorators/require-permissions.decorator.ts`). AND semantics — the
-caller must hold every listed permission.
+Every route handler carries exactly one access marker, the handler's own or else its controller's: `@RequirePermissions("resource:action")`, `@Authenticated()`, `@OptionalAuth()` or `@AllowAnonymous()` (enforced: lint rule `access-marker/require-access-marker` in `tooling/eslint/access-marker.mjs`; `RbacGuard` denies an unmarked route with 403; `apps/backend/test/access-markers.e2e-spec.ts` checks every registered route). `@RequirePermissions` has AND semantics: the caller must hold every listed permission. A handler's marker replaces its controller's entirely, so a controller-level `@RequirePermissions` is not a floor under a handler marked `@AllowAnonymous()`. The library's `@Roles`, `@OrgRoles`, `@UserHasPermission`, `@MemberHasPermission` and the `Public`/`Optional` aliases are banned by lint.
 
 ```typescript
 @RequirePermissions("posts:edit") // RbacGuard enforces; RbacService fails closed on unknown names
@@ -428,8 +425,8 @@ depth and stays unset on staging.
 ## Security Checklist for New Features
 
 1. [ ] Input validated via Zod schema in contract
-2. [ ] Auth: endpoints require a session by default; add `@AllowAnonymous()` ONLY for true public routes
-3. [ ] Privileged routes carry `@RequirePermissions(...)` (RbacGuard, AND semantics)
+2. [ ] Access: one marker per route (enforced, see Authorization above); `@AllowAnonymous()` ONLY for true public routes
+3. [ ] Privileged routes use `@RequirePermissions("resource:action")`, not `@Authenticated()`
 4. [ ] User ID from `@Session()`, never request body; ownership scoped in the `where` clause
 5. [ ] Mutations use `@StrictThrottle()` + `IdempotencyInterceptor` where appropriate
 6. [ ] CORS via `parseOriginList`, not `.split(",")`

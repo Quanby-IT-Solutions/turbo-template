@@ -75,13 +75,16 @@ throw NestJS exceptions normally.
 
 ## RbacGuard (`shared/guards/rbac.guard.ts`)
 
-Global, inert unless `@RequirePermissions(...)` is present.
+Global and fail closed. Every route carries exactly one access marker, the
+handler's own or else its controller's: `@RequirePermissions("resource:action")`,
+`@Authenticated()`, `@OptionalAuth()` or `@AllowAnonymous()` (enforced: lint rule
+`access-marker/require-access-marker` in `tooling/eslint/access-marker.mjs`).
 
 ```typescript
-const required = this.reflector.getAllAndOverride<string[]>(REQUIRED_PERMISSIONS_KEY, [
-  context.getHandler(), context.getClass(),
-]) // handler overrides class
-if (!required?.length) return true
+const access = resolveAccessMarker(this.reflector, context.getHandler(), context.getClass())
+if (!access.ok) throw new ForbiddenException("Forbidden") // logged: missing, conflicting or invalid marker
+if (access.marker.kind !== "permissions") return true // SessionAuthGuard handles the session part
+const required = access.marker.permissions
 
 // Resolve the session itself — global guard order is NOT guaranteed, so this may
 // run before the library AuthGuard. Read request.session, else getSession(headers).

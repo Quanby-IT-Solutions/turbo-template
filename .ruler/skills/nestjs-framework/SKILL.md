@@ -33,7 +33,7 @@ stack. Before writing anything, know what is TRUE here:
 | Input/output validation | Zod contracts + global `ZodValidationPipe` / `ZodSerializerInterceptor` | class-validator DTOs, `@ApiProperty` |
 | DB access | Drizzle `db` singleton, queried directly in services | TypeORM/`@InjectRepository`, repositories, entities |
 | Auth | Better Auth cookie sessions, `@Session()` / `@AllowAnonymous()` | Passport, `AuthGuard('jwt')`, JWT strategy |
-| Authorization | `@RequirePermissions()` + global `RbacGuard` | `RolesGuard`/`@Roles` |
+| Authorization | One access marker per route + global `RbacGuard` (enforced: `tooling/eslint/access-marker.mjs`) | `RolesGuard`/`@Roles` |
 | Rate limit | `@nestjs/throttler` v6 + `@StrictThrottle()` | — |
 | Errors | `ORPCError` in handlers; `HttpException*Filter`s | `NotFoundException` inside handlers |
 | Serialization | `ZodSerializerInterceptor` | `ClassSerializerInterceptor` |
@@ -104,7 +104,7 @@ import { TodosService } from "./todos.service"
 export class TodosController {
   constructor(private readonly todosService: TodosService) {}
 
-  @AllowAnonymous() // public; every non-public route needs a session by default
+  @AllowAnonymous() // every route carries exactly one access marker (enforced by lint)
   @Implement(v1.example.todo.list)
   async listTodos() {
     return implement(v1.example.todo.list).handler(async () => this.todosService.findAll())

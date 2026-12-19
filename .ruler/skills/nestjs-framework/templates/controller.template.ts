@@ -4,7 +4,9 @@
 //
 // - NO @Get/@Post/@Body. Routes come from the contract via @Implement.
 // - NO validation here — global ZodValidationPipe validates against the contract.
-// - Public endpoints get @AllowAnonymous(); everything else requires a session.
+// - Every route carries exactly one access marker (enforced by lint):
+//   @RequirePermissions("resource:action"), @Authenticated(), @OptionalAuth()
+//   or @AllowAnonymous().
 // - Mutations: @StrictThrottle() + @RequirePermissions(...) + IdempotencyInterceptor.
 import { Controller, UseInterceptors } from "@nestjs/common"
 import { Implement } from "@orpc/nest"
@@ -22,7 +24,7 @@ import { {{EntityName}}Service } from "./{{entity-name}}.service"
 export class {{EntityName}}Controller {
   constructor(private readonly {{entityName}}Service: {{EntityName}}Service) {}
 
-  @AllowAnonymous() // remove if this list should require a session
+  @AllowAnonymous() // or @Authenticated() if this list should require a session
   @Implement(v1.{{entityName}}.list)
   async list{{EntityName}}s() {
     return implement(v1.{{entityName}}.list).handler(async () => {

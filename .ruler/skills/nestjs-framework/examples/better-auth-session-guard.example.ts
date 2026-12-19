@@ -80,7 +80,9 @@ export class RequireSessionGuard implements CanActivate {
 // app.module.ts) with AND semantics — the caller must hold every listed
 // permission. RbacService fails closed on unknown/misspelled names, and the
 // Admin role short-circuits to allow. You do NOT add the guard per-controller;
-// it is global and inert until the decorator appears.
+// it is global. Every route carries exactly one access marker
+// (@RequirePermissions, @Authenticated, @OptionalAuth or @AllowAnonymous); an
+// unmarked route is denied with 403 (enforced: tooling/eslint/access-marker.mjs).
 //
 //   @RequirePermissions("posts:create")        // single
 //   @RequirePermissions("posts:edit", "posts:publish") // must hold BOTH

@@ -5,6 +5,13 @@ import { Slider as SliderPrimitive } from "@base-ui/react/slider"
 
 import { cn } from "@/core/lib/utils"
 
+// A single number means one thumb whose position the primitive owns, so only an
+// array decides the thumb list. `typeof` keeps the element type, which
+// `Array.isArray` would widen to `any[]`.
+function thumbValues(value: SliderPrimitive.Root.Props["value"]): readonly number[] | undefined {
+	return value === undefined || typeof value === "number" ? undefined : value
+}
+
 function Slider({
 	className,
 	defaultValue,
@@ -14,7 +21,7 @@ function Slider({
 	...props
 }: SliderPrimitive.Root.Props) {
 	const _values = React.useMemo(
-		() => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max]),
+		() => thumbValues(value) ?? thumbValues(defaultValue) ?? [min, max],
 		[value, defaultValue, min, max]
 	)
 

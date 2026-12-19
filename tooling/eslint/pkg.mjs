@@ -4,6 +4,8 @@ import prettier from "eslint-config-prettier"
 import { defineConfig } from "eslint/config"
 import tseslint from "typescript-eslint"
 
+import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
+
 /**
  * ESLint config preset for shared packages and libraries
  * Includes: base TypeScript rules and Prettier integration
@@ -44,19 +46,13 @@ export const packageConfig = defineConfig(
 			// TypeScript-specific rules
 			"@typescript-eslint/array-type": "off",
 			"@typescript-eslint/consistent-type-definitions": "off",
-			"@typescript-eslint/consistent-type-imports": [
-				"warn",
-				{ prefer: "type-imports", fixStyle: "inline-type-imports" },
-			],
 			"@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
-			"@typescript-eslint/no-explicit-any": "warn",
 			"@typescript-eslint/require-await": "off",
-			"@typescript-eslint/no-misused-promises": [
-				"error",
-				{ checksVoidReturn: { attributes: false } },
-			],
+			...typeSafetyRules,
 		},
 	},
+	// `any` in product code: an error that names the fix
+	anyGuidance,
 	// Prettier (must be last to override conflicting rules)
 	prettier
 )

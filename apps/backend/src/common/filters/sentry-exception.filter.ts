@@ -1,5 +1,6 @@
 import { Catch, HttpStatus, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common"
 import * as Sentry from "@sentry/nestjs"
+import type { Response } from "express"
 import { Logger } from "nestjs-pino"
 
 import { clientRequestErrorBody, readClientRequestError } from "./client-request-error"
@@ -32,9 +33,9 @@ export class SentryExceptionFilter implements ExceptionFilter {
 
 	catch(exception: unknown, host: ArgumentsHost) {
 		const ctx = host.switchToHttp()
-		const request = ctx.getRequest()
-		const response = ctx.getResponse()
-		const requestId = loggedRequestId(request as { id?: unknown } | undefined)
+		const request = ctx.getRequest<{ id?: unknown } | undefined>()
+		const response = ctx.getResponse<Response>()
+		const requestId = loggedRequestId(request)
 
 		const clientError = readClientRequestError(exception)
 		if (clientError) {

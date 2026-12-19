@@ -244,9 +244,10 @@ function scrubQueryString(query: unknown): unknown {
 				return entry
 			}
 
+			const pair: unknown[] = entry
 			const name = entry[0]
 
-			return redactedQueryParams.has(name.trim().toLowerCase()) ? [name, REDACTED_VALUE] : entry
+			return redactedQueryParams.has(name.trim().toLowerCase()) ? [name, REDACTED_VALUE] : pair
 		})
 	}
 

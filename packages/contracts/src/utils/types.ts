@@ -66,7 +66,8 @@ export function serialize<T>(value: T): Serialize<T> {
 	}
 
 	if (Array.isArray(value)) {
-		return value.map(item => serialize(item)) as Serialize<T>
+		const items: unknown[] = value
+		return items.map(item => serialize(item)) as Serialize<T>
 	}
 
 	if (typeof value === "object") {

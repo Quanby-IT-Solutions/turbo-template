@@ -46,7 +46,7 @@ export function dbSkipMessage(
 }
 
 function missingRelationNames(result: unknown): string[] {
-	const rows = Array.isArray(result)
+	const rows: unknown[] = Array.isArray(result)
 		? result
 		: result !== null &&
 			  typeof result === "object" &&

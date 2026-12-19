@@ -74,7 +74,7 @@ export function posthogInitOptions(): Partial<PostHogConfig> {
 		autocapture: false,
 		before_send: event => {
 			if (!event) return event
-			const { token, ...properties } = event.properties ?? {}
+			const { token, ...properties }: Record<string, unknown> = event.properties ?? {}
 			// `token` here is PostHog's public project token, which posthog-js
 			// requires on every event. The deny-list also has "token" (reset
 			// tokens), so it is set aside before the scrub and put back after;

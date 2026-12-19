@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from "@nestjs/common"
 import * as Sentry from "@sentry/nestjs"
+import type { Response } from "express"
 import { Logger } from "nestjs-pino"
 import { ZodSerializationException } from "nestjs-zod"
 import { ZodError } from "zod"
@@ -11,8 +12,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
 	catch(exception: HttpException, host: ArgumentsHost) {
 		const ctx = host.switchToHttp()
-		const request = ctx.getRequest()
-		const response = ctx.getResponse()
+		const request = ctx.getRequest<{ id?: unknown } | undefined>()
+		const response = ctx.getResponse<Response>()
 		const status = exception.getStatus()
 		const exceptionResponse = exception.getResponse()
 
@@ -29,7 +30,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
 		// pino-http is the authoritative request/response logger, so we only emit
 		// EXTRA server-side diagnostics here (not a line per HttpException).
-		const requestId = loggedRequestId(request as { id?: unknown } | undefined)
+		const requestId = loggedRequestId(request)
 
 		// Zod serialization failures carry structured detail (the Zod issue tree)
 		// that the standard pino-http log line does NOT capture, so we emit that

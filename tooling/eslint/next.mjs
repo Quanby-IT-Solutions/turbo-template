@@ -10,6 +10,7 @@ import tseslint from "typescript-eslint"
 
 import { boundariesPlugin } from "./boundaries.mjs"
 import { webFetchBan } from "./contract-first.mjs"
+import { effectsOutsideCoreBan } from "./effects.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -104,6 +105,8 @@ export const appConfig = defineConfig(
 	},
 	// Product code reaches the backend through the typed client (contract-first.mjs)
 	webFetchBan,
+	// Effects live in core hooks; feature code uses the named alternatives (effects.mjs)
+	effectsOutsideCoreBan,
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

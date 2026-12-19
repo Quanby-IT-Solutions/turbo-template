@@ -64,11 +64,20 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_TITLE: ${{ steps.meta.outputs.title }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
+          # An explicit body replaces .github/pull_request_template.md, so append
+          # the template (with its reviewer checklist) from the pushed commit.
+          BODY_FILE="$(mktemp)"
+          printf 'Closes #%s\n\n' "$ISSUE_NUMBER" > "$BODY_FILE"
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/${{ github.repository }}/contents/.github/pull_request_template.md?ref=${HEAD_SHA}" \
+            >> "$BODY_FILE" || echo "::warning::PR template not found; opening the PR without it"
           gh pr create \
             --draft \
             --base dev \
             --head "${{ github.ref_name }}" \
             --title "$PR_TITLE" \
-            --body "Closes #${{ steps.issue.outputs.number }}" \
+            --body-file "$BODY_FILE" \
             --repo "${{ github.repository }}"

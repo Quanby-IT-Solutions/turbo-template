@@ -80,14 +80,23 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_TITLE: ${{ steps.meta.outputs.title }}
           LINEAR_ID: ${{ steps.meta.outputs.id }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
+          # An explicit body replaces .github/pull_request_template.md, so append
+          # the template (with its reviewer checklist) from the pushed commit.
+          BODY_FILE="$(mktemp)"
+          printf '%s\n\n%s\n%s\n\n' \
+            "Part of ${LINEAR_ID}" \
+            "Linear links this PR automatically from the branch name." \
+            "Merging moves the issue to **In QA** — QA verifies acceptance criteria before Done." \
+            > "$BODY_FILE"
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/${{ github.repository }}/contents/.github/pull_request_template.md?ref=${HEAD_SHA}" \
+            >> "$BODY_FILE" || echo "::warning::PR template not found; opening the PR without it"
           gh pr create \
             --draft \
             --base dev \
             --head "${{ github.ref_name }}" \
             --title "$PR_TITLE" \
-            --body "Part of ${LINEAR_ID}
-
-          Linear links this PR automatically from the branch name.
-          Merging moves the issue to **In QA** — QA verifies acceptance criteria before Done." \
+            --body-file "$BODY_FILE" \
             --repo "${{ github.repository }}"

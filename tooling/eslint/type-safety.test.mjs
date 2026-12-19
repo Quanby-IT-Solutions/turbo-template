@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
@@ -93,14 +94,54 @@ describe("type-safety presets", () => {
 		})
 	}
 
-	it("the backend keeps every rule at error (no local downgrade)", async () => {
-		const backend = path.join(REPO_ROOT, "apps/backend")
-		const eslint = new ESLint({ cwd: backend, flags: ["unstable_native_nodejs_ts_config"] })
-		const rules = await rulesFor(eslint, path.join(backend, "src/main.ts"))
-		for (const rule of REQUIRED_ERRORS) {
-			assert.equal(severity(rules[rule]), 2, `backend: ${rule} must be error`)
-		}
-	})
+	// Every file each workspace's `lint` script covers, read through that
+	// workspace's real eslint.config.mjs: all rules are errors, except the rules
+	// an allowlist entry names, on that entry's file only. This catches a local
+	// downgrade anywhere (a workspace, a subfolder, one file).
+	const LINTED = {
+		"apps/backend": /^src\/.*\.ts$/,
+		"apps/web": /\.tsx?$/,
+		"packages/auth": /^src\/.*\.ts$/,
+		"packages/contracts": /^src\/.*\.ts$/,
+		"packages/db": /^src\/.*\.ts$/,
+		"packages/observability": /^src\/.*\.ts$/,
+	}
+
+	for (const [workspace, pattern] of Object.entries(LINTED)) {
+		it(`${workspace}: every linted file keeps the rules at error, bar its allowlist entry`, async () => {
+			const cwd = path.join(REPO_ROOT, workspace)
+			const eslint = new ESLint({ cwd, flags: ["unstable_native_nodejs_ts_config"] })
+			const relaxed = new Map(
+				(
+					TYPE_SAFETY_TEST_ALLOWLIST[
+						/** @type {keyof typeof TYPE_SAFETY_TEST_ALLOWLIST} */ (workspace)
+					] ?? []
+				).map(entry => [entry.file, new Set(entry.rules.map(rule => `@typescript-eslint/${rule}`))])
+			)
+			const files = execFileSync("git", ["ls-files"], { cwd, encoding: "utf8" })
+				.split("\n")
+				.filter(file => pattern.test(file) && !file.endsWith(".d.ts"))
+			let checked = 0
+			for (const file of files) {
+				const absolute = path.join(cwd, file)
+				if (await eslint.isPathIgnored(absolute)) continue
+				const rules = await rulesFor(eslint, absolute)
+				const off = relaxed.get(file) ?? new Set()
+				for (const rule of REQUIRED_ERRORS) {
+					assert.equal(
+						severity(rules[rule]),
+						off.has(rule) ? 0 : 2,
+						`${workspace}/${file}: ${rule}`
+					)
+				}
+				checked += 1
+			}
+			assert.ok(checked > 0, `${workspace}: no files checked`)
+			for (const file of relaxed.keys()) {
+				assert.ok(files.includes(file), `${workspace}/${file} is allowlisted but not linted`)
+			}
+		})
+	}
 })
 
 describe("type-safety findings", () => {
@@ -151,6 +192,34 @@ describe("type-safety findings", () => {
 })
 
 describe("type-safety test allowlist", () => {
+	// An entry must still be needed: with its rules switched back on, each one
+	// it lists still reports at least once. A typed-up test then fails here until
+	// its entry is removed.
+	for (const [workspace, entries] of Object.entries(TYPE_SAFETY_TEST_ALLOWLIST)) {
+		it(`${workspace} entries are all still needed`, async () => {
+			const cwd = path.join(REPO_ROOT, workspace)
+			for (const { file, rules } of entries) {
+				const eslint = new ESLint({
+					cwd,
+					flags: ["unstable_native_nodejs_ts_config"],
+					overrideConfig: {
+						files: [file],
+						rules: Object.fromEntries(rules.map(rule => [`@typescript-eslint/${rule}`, "error"])),
+					},
+				})
+				const [result] = await eslint.lintFiles([path.join(cwd, file)])
+				assert.ok(result, `no lint result for ${workspace}/${file}`)
+				const fired = new Set(result.messages.map(m => m.ruleId))
+				for (const rule of rules) {
+					assert.ok(
+						fired.has(`@typescript-eslint/${rule}`),
+						`${workspace}/${file}: ${rule} no longer fires; drop it from the allowlist`
+					)
+				}
+			}
+		})
+	}
+
 	for (const [workspace, entries] of Object.entries(TYPE_SAFETY_TEST_ALLOWLIST)) {
 		it(`${workspace} entries are valid test files`, () => {
 			const blocks = typeSafetyTestAllowlist(path.join(REPO_ROOT, workspace))

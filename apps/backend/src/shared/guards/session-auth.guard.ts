@@ -10,6 +10,7 @@ import { fromNodeHeaders } from "better-auth/node"
 
 import { getAuth } from "@repo/auth"
 
+import { resolveAccessMarker } from "./access-marker"
 import {
 	resolveRequestSession,
 	type RequestSession,
@@ -17,12 +18,11 @@ import {
 } from "./resolve-request-session"
 
 /**
- * Metadata keys set by the library decorators in `@thallesp/nestjs-better-auth`.
- * Kept as the same strings so `@AllowAnonymous` / `@Public`, `@OptionalAuth`
- * and the role decorators keep their meaning.
+ * Metadata keys set by the library's role and permission decorators in
+ * `@thallesp/nestjs-better-auth`. Lint bans those decorators in this app
+ * (`@RequirePermissions` is the one permission system); the checks stay so the
+ * guard still matches the library guard it replaces.
  */
-const PUBLIC_KEY = "PUBLIC"
-const OPTIONAL_KEY = "OPTIONAL"
 const ROLES_KEY = "ROLES"
 const ORG_ROLES_KEY = "ORG_ROLES"
 const USER_PERMISSION_KEY = "USER_HAS_PERMISSION"
@@ -91,12 +91,15 @@ export class SessionAuthGuard implements CanActivate {
 		const session = await resolveRequestSession(request)
 		const handler = [context.getHandler(), context.getClass()]
 
-		if (this.reflector.getAllAndOverride<boolean>(PUBLIC_KEY, handler)) {
+		// The same effective marker RbacGuard uses: the handler's, else the
+		// controller's. A missing or conflicting marker was already denied there;
+		// here it simply requires a session.
+		const access = resolveAccessMarker(this.reflector, context.getHandler(), context.getClass())
+		const marker = access.ok ? access.marker.kind : undefined
+		if (marker === "anonymous") {
 			return true
 		}
-
-		const optional = this.reflector.getAllAndOverride<boolean>(OPTIONAL_KEY, handler)
-		if (!session && optional) {
+		if (!session && marker === "optional") {
 			return true
 		}
 		if (!session) {

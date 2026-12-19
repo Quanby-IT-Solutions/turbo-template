@@ -1,9 +1,17 @@
-import { ForbiddenException, UnauthorizedException, type ExecutionContext } from "@nestjs/common"
+import {
+	ForbiddenException,
+	Logger,
+	UnauthorizedException,
+	type ExecutionContext,
+} from "@nestjs/common"
 import { Reflector } from "@nestjs/core"
 import { Test, type TestingModule } from "@nestjs/testing"
 
 import { RbacService } from "@/common/rbac/rbac.service"
+import { AUTHENTICATED_KEY } from "@/shared/decorators/authenticated.decorator"
+import { REQUIRED_PERMISSIONS_KEY } from "@/shared/decorators/require-permissions.decorator"
 
+import { OPTIONAL_KEY, PUBLIC_KEY } from "./access-marker"
 import { RbacGuard } from "./rbac.guard"
 import { resolveRequestSession } from "./resolve-request-session"
 import { ThrottlerProxyGuard } from "./throttler-proxy.guard"
@@ -30,14 +38,29 @@ jest.mock("@repo/auth", () => ({
 	getAuth: jest.fn(() => ({ api: { getSession: mockGetSession } })),
 }))
 
+// Real metadata on a real handler and controller, read by the real Reflector,
+// so method-over-class precedence is exercised rather than mocked.
+let handlerMetadata: Record<string, unknown> = {}
+let controllerMetadata: Record<string, unknown> = {}
+const withMetadata = <T extends object>(target: T, metadata: Record<string, unknown>): T => {
+	for (const [key, value] of Object.entries(metadata)) Reflect.defineMetadata(key, value, target)
+	return target
+}
+const routeTargets = () => ({
+	getHandler: () => withMetadata(function listThings() {}, handlerMetadata),
+	getClass: () => withMetadata(class ThingsController {}, controllerMetadata),
+})
+const requirePermissions = (...permissions: string[]) => {
+	handlerMetadata = { [REQUIRED_PERMISSIONS_KEY]: permissions }
+}
+
 const buildContext = (
 	session?: unknown,
 	user?: unknown,
 	extra?: Record<string, unknown>
 ): ExecutionContext =>
 	({
-		getHandler: () => () => undefined,
-		getClass: () => class {},
+		...routeTargets(),
 		switchToHttp: () => ({
 			getRequest: () => ({ session, user, ...extra }),
 		}),
@@ -45,8 +68,7 @@ const buildContext = (
 
 const buildStableContext = (request: object): ExecutionContext =>
 	({
-		getHandler: () => () => undefined,
-		getClass: () => class {},
+		...routeTargets(),
 		switchToHttp: () => ({
 			getRequest: () => request,
 		}),
@@ -54,7 +76,6 @@ const buildStableContext = (request: object): ExecutionContext =>
 
 describe("RbacGuard", () => {
 	let guard: RbacGuard
-	let reflector: { getAllAndOverride: jest.Mock }
 	let rbacService: { hasAllPermissions: jest.Mock; getMissingPermissions: jest.Mock }
 	const env = require("@/config/env.config").env as { NODE_ENV: string }
 
@@ -62,40 +83,91 @@ describe("RbacGuard", () => {
 		env.NODE_ENV = "development"
 		mockGetSession.mockReset()
 		mockGetSession.mockResolvedValue(null)
+		handlerMetadata = {}
+		controllerMetadata = {}
 
 		const app: TestingModule = await Test.createTestingModule({
 			providers: [RbacGuard, Reflector, RbacService],
-		})
-			.overrideProvider(Reflector)
-			.useValue({ getAllAndOverride: jest.fn() })
-			.compile()
+		}).compile()
 
 		guard = app.get(RbacGuard)
-		reflector = app.get(Reflector) as unknown as { getAllAndOverride: jest.Mock }
 		rbacService = app.get(RbacService) as unknown as {
 			hasAllPermissions: jest.Mock
 			getMissingPermissions: jest.Mock
 		}
 	})
 
-	it("allows when no metadata present (no-op)", async () => {
-		reflector.getAllAndOverride.mockReturnValue(undefined)
+	describe("access markers (fail closed)", () => {
+		let warn: jest.SpyInstance
 
-		await expect(guard.canActivate(buildContext())).resolves.toBe(true)
-		expect(rbacService.hasAllPermissions).not.toHaveBeenCalled()
-		expect(mockGetSession).not.toHaveBeenCalled()
-	})
+		beforeEach(() => {
+			warn = jest.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined)
+		})
 
-	it("allows when permissions array is empty (no-op)", async () => {
-		reflector.getAllAndOverride.mockReturnValue([])
+		afterEach(() => warn.mockRestore())
 
-		await expect(guard.canActivate(buildContext())).resolves.toBe(true)
-		expect(rbacService.hasAllPermissions).not.toHaveBeenCalled()
-		expect(mockGetSession).not.toHaveBeenCalled()
+		it("denies a route with no access marker with 403 and logs the route", async () => {
+			await expect(guard.canActivate(buildContext())).rejects.toBeInstanceOf(ForbiddenException)
+			expect(rbacService.hasAllPermissions).not.toHaveBeenCalled()
+			expect(mockGetSession).not.toHaveBeenCalled()
+			expect(warn).toHaveBeenCalledWith(
+				expect.objectContaining({
+					event: "rbac.access_marker_missing",
+					route: "ThingsController.listThings",
+				})
+			)
+		})
+
+		it("denies @RequirePermissions() with no key, which names no access level", async () => {
+			requirePermissions()
+			await expect(guard.canActivate(buildContext())).rejects.toBeInstanceOf(ForbiddenException)
+			expect(rbacService.hasAllPermissions).not.toHaveBeenCalled()
+		})
+
+		it("denies two markers on the same handler instead of picking one", async () => {
+			handlerMetadata = { [AUTHENTICATED_KEY]: true, [PUBLIC_KEY]: true }
+			await expect(guard.canActivate(buildContext())).rejects.toBeInstanceOf(ForbiddenException)
+			expect(warn).toHaveBeenCalledWith(
+				expect.objectContaining({ event: "rbac.access_marker_conflict" })
+			)
+		})
+
+		it.each([
+			["@Authenticated()", AUTHENTICATED_KEY],
+			["@OptionalAuth()", OPTIONAL_KEY],
+			["@AllowAnonymous()", PUBLIC_KEY],
+		])("lets %s through without a permission check", async (_name, key) => {
+			handlerMetadata = { [key]: true }
+			await expect(guard.canActivate(buildContext())).resolves.toBe(true)
+			expect(rbacService.hasAllPermissions).not.toHaveBeenCalled()
+			expect(mockGetSession).not.toHaveBeenCalled()
+		})
+
+		it("uses the controller's marker when the handler has none", async () => {
+			controllerMetadata = { [AUTHENTICATED_KEY]: true }
+			await expect(guard.canActivate(buildContext())).resolves.toBe(true)
+		})
+
+		it("lets the handler's marker override the controller's", async () => {
+			controllerMetadata = { [REQUIRED_PERMISSIONS_KEY]: ["users:manage"] }
+			handlerMetadata = { [PUBLIC_KEY]: true }
+			await expect(guard.canActivate(buildContext())).resolves.toBe(true)
+			expect(rbacService.hasAllPermissions).not.toHaveBeenCalled()
+		})
+
+		it("checks the handler's permissions over an anonymous controller", async () => {
+			controllerMetadata = { [PUBLIC_KEY]: true }
+			requirePermissions("users:manage")
+			mockGetSession.mockResolvedValue({ user: { id: "u1" } })
+			rbacService.hasAllPermissions.mockResolvedValue(false)
+			rbacService.getMissingPermissions.mockResolvedValue(["users:manage"])
+			await expect(guard.canActivate(buildContext())).rejects.toBeInstanceOf(ForbiddenException)
+			expect(rbacService.hasAllPermissions).toHaveBeenCalledWith("u1", ["users:manage"])
+		})
 	})
 
 	it("throws UnauthorizedException when no session on protected route", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 
 		await expect(guard.canActivate(buildContext(undefined))).rejects.toBeInstanceOf(
 			UnauthorizedException
@@ -104,7 +176,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("throws UnauthorizedException when session is absent and user is absent", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 
 		await expect(guard.canActivate(buildContext(undefined, undefined))).rejects.toBeInstanceOf(
 			UnauthorizedException
@@ -113,7 +185,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("throws ForbiddenException when the verified lookup supplies the user id", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(false)
 		mockGetSession.mockResolvedValue({ user: { id: "u1" } })
 
@@ -124,7 +196,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("allows when the verified lookup supplies a user who has permission", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(true)
 		mockGetSession.mockResolvedValue({ user: { id: "u1" } })
 
@@ -135,7 +207,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("checks permissions for the user getSession returns when pre-set objects say otherwise", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(true)
 		mockGetSession.mockResolvedValue({ user: { id: "u1" } })
 		const request = {
@@ -149,7 +221,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("throws ForbiddenException when authenticated but missing permission", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(false)
 		mockGetSession.mockResolvedValue({ user: { id: "u1" } })
 
@@ -158,7 +230,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("allows when authenticated and has permission", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(true)
 		mockGetSession.mockResolvedValue({ user: { id: "u1" } })
 
@@ -167,7 +239,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("does not look the session up again when resolution was already recorded", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		mockGetSession.mockResolvedValue(null)
 		const request = { headers: {} }
 		await resolveRequestSession(request)
@@ -181,7 +253,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("resolves the session itself when not yet attached to the request", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(true)
 		mockGetSession.mockResolvedValue({ user: { id: "resolved-u" } })
 
@@ -191,7 +263,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("rejects with the lookup error when a pre-set session is present and getSession throws", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		const lookupError = new Error("database unavailable")
 		mockGetSession.mockRejectedValue(lookupError)
 		const request = {
@@ -205,7 +277,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("returns 401 when getSession returns null for a request that already carries a user id", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		mockGetSession.mockResolvedValue(null)
 		const request = {
 			headers: {},
@@ -221,7 +293,7 @@ describe("RbacGuard", () => {
 	})
 
 	it("calls getSession again in the permission guard after the throttler lookup threw", async () => {
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(true)
 		mockGetSession.mockRejectedValueOnce(new Error("database unavailable"))
 		mockGetSession.mockResolvedValueOnce({ user: { id: "u1" } })
@@ -244,7 +316,7 @@ describe("RbacGuard", () => {
 
 	it("includes missingPermissions in non-production 403 response", async () => {
 		env.NODE_ENV = "development"
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(false)
 		rbacService.getMissingPermissions.mockResolvedValue(["posts:create"])
 		mockGetSession.mockResolvedValue({ user: { id: "u1" } })
@@ -264,7 +336,7 @@ describe("RbacGuard", () => {
 
 	it("reports only unmet permissions when some required permissions are satisfied", async () => {
 		env.NODE_ENV = "development"
-		reflector.getAllAndOverride.mockReturnValue(["posts:create", "posts:delete", "posts:read"])
+		requirePermissions("posts:create", "posts:delete", "posts:read")
 		rbacService.hasAllPermissions.mockResolvedValue(false)
 		rbacService.getMissingPermissions.mockResolvedValue(["posts:delete", "posts:read"])
 		mockGetSession.mockResolvedValue({ user: { id: "u1" } })
@@ -290,7 +362,7 @@ describe("RbacGuard", () => {
 
 	it("returns generic 403 message in production", async () => {
 		env.NODE_ENV = "production"
-		reflector.getAllAndOverride.mockReturnValue(["posts:create"])
+		requirePermissions("posts:create")
 		rbacService.hasAllPermissions.mockResolvedValue(false)
 		mockGetSession.mockResolvedValue({ user: { id: "u1" } })
 

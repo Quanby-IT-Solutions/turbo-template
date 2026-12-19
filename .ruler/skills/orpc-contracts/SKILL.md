@@ -236,9 +236,7 @@ export class TodosController {
 - Controller does NOT validate — oRPC validates against contract schemas automatically
 
 **Controller-layer decorators (all real, all in the todos module):**
-- `@AllowAnonymous()` (`@thallesp/nestjs-better-auth`) — the real public-endpoint
-  mechanism. Without it, the library's global `AuthGuard` requires a session.
-  `health.controller.ts` uses it; every other v1 controller omits it.
+- Access marker, exactly one per route: `@RequirePermissions("resource:action")`, `@Authenticated()`, `@OptionalAuth()` or `@AllowAnonymous()` (enforced: lint rule `access-marker/require-access-marker` in `tooling/eslint/access-marker.mjs`; `RbacGuard` denies an unmarked route with 403; `apps/backend/test/access-markers.e2e-spec.ts` checks every registered route).
 - `@Session()` / `type UserSession` — authenticated user; read `session.user.id`.
 - `@RequirePermissions(...names)` (`shared/decorators/require-permissions.decorator.ts`)
   — enforced by the global `RbacGuard` with AND semantics.

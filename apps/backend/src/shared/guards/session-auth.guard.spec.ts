@@ -1,5 +1,5 @@
 import { ForbiddenException, UnauthorizedException, type ExecutionContext } from "@nestjs/common"
-import { type Reflector } from "@nestjs/core"
+import { Reflector } from "@nestjs/core"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
@@ -39,8 +39,11 @@ const buildContext = (
 		}),
 	}) as unknown as ExecutionContext
 
+// The same metadata on the handler and the controller: these tests are about
+// which check runs, not about precedence (covered with real metadata below).
 const reflectorFor = (metadata: Record<string, unknown>): Reflector =>
 	({
+		get: (key: string) => metadata[key],
 		getAllAndOverride: (key: string) => metadata[key],
 	}) as unknown as Reflector
 
@@ -230,6 +233,26 @@ describe("SessionAuthGuard", () => {
 		const guard = new SessionAuthGuard(reflectorFor({ OPTIONAL: true }))
 
 		await expect(guard.canActivate(buildContext({ headers: {} }))).resolves.toBe(true)
+	})
+
+	it("uses the handler's marker over the controller's, as RbacGuard does", async () => {
+		// An anonymous controller with one signed-in-only handler: an anonymous
+		// request to that handler must still be rejected.
+		mockGetSession.mockResolvedValue(null)
+		const handler = function readSettings() {}
+		const controller = class SettingsController {}
+		Reflect.defineMetadata("PUBLIC", true, controller)
+		Reflect.defineMetadata("authenticated", true, handler)
+		const context = {
+			getType: () => "http",
+			getHandler: () => handler,
+			getClass: () => controller,
+			switchToHttp: () => ({ getRequest: () => ({ headers: {} }) }),
+		} as unknown as ExecutionContext
+
+		await expect(new SessionAuthGuard(new Reflector()).canActivate(context)).rejects.toBeInstanceOf(
+			UnauthorizedException
+		)
 	})
 
 	it("rejects a signed-in user who lacks a required role", async () => {

@@ -5,6 +5,7 @@ import { defineConfig } from "eslint/config"
 import globals from "globals"
 import tseslint from "typescript-eslint"
 
+import { accessMarkerPlugin, bannedAuthDecorators } from "./access-marker.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -54,7 +55,21 @@ export const apiConfig = defineConfig(
 			"@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
 			"@typescript-eslint/require-await": "off",
 			...typeSafetyRules,
+
+			// One permission system: the library's role and permission decorators
+			// and the marker aliases are banned everywhere, tests included.
+			"no-restricted-imports": bannedAuthDecorators,
 		},
+	},
+	// Every app route states who may call it. Spec files are left out: their
+	// throwaway controllers are not app routes, unit Jest cannot load the auth
+	// library's ESM markers, and the route-enumeration e2e test checks every
+	// route the app really registers.
+	{
+		files: ["**/*.ts"],
+		ignores: ["**/*.spec.ts", "**/*.e2e-spec.ts", "**/*.test.ts"],
+		plugins: { "access-marker": accessMarkerPlugin },
+		rules: { "access-marker/require-access-marker": "error" },
 	},
 	// `any` in product code: an error that names the fix
 	anyGuidance,

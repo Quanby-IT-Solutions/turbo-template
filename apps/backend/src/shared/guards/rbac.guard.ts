@@ -10,7 +10,7 @@ import { Reflector } from "@nestjs/core"
 
 import { RbacService } from "@/common/rbac/rbac.service"
 import { env } from "@/config/env.config"
-import { REQUIRED_PERMISSIONS_KEY } from "@/shared/decorators/require-permissions.decorator"
+import { ACCESS_MARKERS, resolveAccessMarker } from "@/shared/guards/access-marker"
 import {
 	resolveRequestSession,
 	type RequestWithSession,
@@ -54,17 +54,28 @@ export class RbacGuard implements CanActivate {
 	}
 
 	async canActivate(context: ExecutionContext): Promise<boolean> {
-		// Handler-level metadata overrides class-level (standard NestJS precedence):
-		// a method's @RequirePermissions takes priority over the controller's.
-		const requiredPermissions = this.reflector.getAllAndOverride<string[]>(
-			REQUIRED_PERMISSIONS_KEY,
-			[context.getHandler(), context.getClass()]
-		)
+		// Every route states who may call it with exactly one access marker,
+		// handler over controller. The lint rule makes an unmarked route
+		// unreachable; this is the backstop, so it fails closed.
+		const access = resolveAccessMarker(this.reflector, context.getHandler(), context.getClass())
+		if (!access.ok) {
+			this.logger.warn({
+				event:
+					access.reason === "missing"
+						? "rbac.access_marker_missing"
+						: "rbac.access_marker_conflict",
+				route: `${context.getClass().name}.${context.getHandler().name}`,
+				expected: `exactly one of ${ACCESS_MARKERS}`,
+			})
+			throw new ForbiddenException("Forbidden")
+		}
 
-		// No decorator applied → guard is inert.
-		if (!requiredPermissions || requiredPermissions.length === 0) {
+		// Signed-in, optional and anonymous routes need no permission check here.
+		// SessionAuthGuard runs next and enforces the session part.
+		if (access.marker.kind !== "permissions") {
 			return true
 		}
+		const requiredPermissions = access.marker.permissions
 
 		// The user id comes only from the shared verified lookup. When the
 		// throttler already resolved this request, that lookup is reused. The

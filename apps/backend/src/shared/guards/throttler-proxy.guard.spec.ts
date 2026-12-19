@@ -195,7 +195,10 @@ describe("ThrottlerProxyGuard (unit)", () => {
 			await expect(guard["getTracker"](req)).resolves.toBe("user:user-a")
 
 			const rbac = new RbacGuard(
-				{ getAllAndOverride: () => ["posts:read"] } as unknown as Reflector,
+				{
+					get: (key: string) => (key === "required_permissions" ? ["posts:read"] : undefined),
+					getAllAndOverride: () => ["posts:read"],
+				} as unknown as Reflector,
 				{
 					hasAllPermissions: jest.fn().mockResolvedValue(true),
 					getMissingPermissions: jest.fn(),
@@ -211,6 +214,7 @@ describe("ThrottlerProxyGuard (unit)", () => {
 			await expect(rbac.canActivate(context)).resolves.toBe(true)
 
 			const authGuard = new SessionAuthGuard({
+				get: () => undefined,
 				getAllAndOverride: () => undefined,
 			} as unknown as Reflector)
 			await expect(authGuard.canActivate(context)).resolves.toBe(true)

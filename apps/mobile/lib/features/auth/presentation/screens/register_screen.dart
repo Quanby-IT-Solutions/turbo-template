@@ -160,6 +160,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     labelText: 'Password',
                     prefixIcon: const Icon(Icons.lock_outlined),
                     suffixIcon: IconButton(
+                      // Icon-only, so the tooltip is also its spoken label.
+                      tooltip: _obscurePassword
+                          ? 'Show password'
+                          : 'Hide password',
                       icon: Icon(
                         _obscurePassword
                             ? Icons.visibility_off
@@ -189,6 +193,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     labelText: 'Confirm Password',
                     prefixIcon: const Icon(Icons.lock_outlined),
                     suffixIcon: IconButton(
+                      // Icon-only, so the tooltip is also its spoken label.
+                      tooltip: _obscureConfirmPassword
+                          ? 'Show confirm password'
+                          : 'Hide confirm password',
                       icon: Icon(
                         _obscureConfirmPassword
                             ? Icons.visibility_off
@@ -218,8 +226,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     child: const Text('Sign Up'),
                   ),
                   const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  // Wraps instead of overflowing at large system font sizes.
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         'Already have an account?',

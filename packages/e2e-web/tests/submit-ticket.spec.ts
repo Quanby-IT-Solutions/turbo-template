@@ -40,8 +40,8 @@ test.beforeEach(async ({ page }) => {
 test("submit-ticket form persists a real ticket", async ({ page }) => {
 	const consoleErrors: string[] = []
 	const failedRequests: string[] = []
-	// The online-status hook polls GET /health with `mode: "no-cors"`. A 429 is an opaque
-	// response (the app stays online) but Chrome still logs it. Parallel
+	// The online-status hook polls GET /health as an anonymous CORS request. A 429
+	// still carries the CORS headers, so the app stays online, but Chrome logs it. Parallel
 	// pages share the API's default per-IP throttle, so the probe can 429
 	// while POST /tickets is accepted. Count those probes and ignore only
 	// that many console lines.

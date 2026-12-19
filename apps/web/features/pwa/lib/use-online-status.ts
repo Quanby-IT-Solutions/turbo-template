@@ -103,9 +103,14 @@ async function probe() {
 	const timeout = setTimeout(() => controller.abort(), 5000)
 
 	try {
+		// CORS, not `no-cors`: the API already allows this origin, and Chromium
+		// cancels an opaque JSON response sent with `nosniff`, so a `no-cors`
+		// probe showed as a failed request on every poll. Any response still
+		// counts as online. The endpoint is anonymous, so no cookies are sent.
 		await fetch(`${healthProbeUrl()}?t=${Date.now()}`, {
 			method: "GET",
-			mode: "no-cors",
+			mode: "cors",
+			credentials: "omit",
 			cache: "no-store",
 			signal: controller.signal,
 		})

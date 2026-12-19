@@ -9,14 +9,14 @@ BASE_BRANCH=dev
 # left to CI.
 #
 # Turbo's --affected compares with `main` by default, which this repo does not
-# have. Compare with the point where this branch left origin/$BASE_BRANCH. In a
-# clone without that ref (single-branch or shallow), check every workspace
-# rather than fail the push.
+# have. Compare with the point where this branch left origin/$BASE_BRANCH. When
+# there is no merge base (no such ref, or a shallow clone), check every
+# workspace rather than fail the push.
 if base=$(git merge-base HEAD "origin/$BASE_BRANCH" 2>/dev/null); then
 	export TURBO_SCM_BASE="$base"
 	scope=--affected
 else
-	echo "pre-push: origin/$BASE_BRANCH not found, so every workspace is checked. Run: git fetch origin $BASE_BRANCH" >&2
+	echo "pre-push: no merge base with origin/$BASE_BRANCH, so every workspace is checked. Fetch it (git fetch origin $BASE_BRANCH, or git fetch --unshallow in a shallow clone) to check only what changed." >&2
 	scope=
 fi
 

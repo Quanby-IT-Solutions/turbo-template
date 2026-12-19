@@ -195,21 +195,24 @@ describe("pre-push runs lint and typecheck first", () => {
 		expect(before).toContain("pnpm check:push")
 	})
 
+	const CLEAN_GIT_ENV =
+		"unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_PREFIX;"
+
 	// The hook itself, run the way husky runs it (`sh -e`) in a throwaway repo,
 	// with a stub `turbo` that records its arguments and can be told to fail.
 	function runHook(options: { withBase: boolean; failOn?: string }) {
 		const dir = mkdtempSync(join(tmpdir(), "pre-push-"))
 		try {
+			// Run inside a shell that drops git's location variables. A hook in a
+			// linked worktree exports GIT_DIR, and inheriting it would point these
+			// commands at the real repository instead of the throwaway one.
 			const git = (...args: string[]) =>
 				execFileSync(
-					"git",
+					"sh",
 					[
 						"-c",
-						"user.name=t",
-						"-c",
-						"user.email=t@example.test",
-						"-c",
-						"commit.gpgsign=false",
+						`${CLEAN_GIT_ENV} exec git -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false "$@"`,
+						"sh",
 						...args,
 					],
 					{ cwd: dir, encoding: "utf8" }
@@ -243,7 +246,7 @@ describe("pre-push runs lint and typecheck first", () => {
 				"sh",
 				[
 					"-c",
-					'PATH="$1:$PATH" FAIL_ON="$2" TURBO_SCM_BASE= sh -e "$3"',
+					`${CLEAN_GIT_ENV} PATH="$1:$PATH" FAIL_ON="$2" TURBO_SCM_BASE= sh -e "$3"`,
 					"sh",
 					bin,
 					options.failOn ?? "",
@@ -279,7 +282,7 @@ describe("pre-push runs lint and typecheck first", () => {
 		// TURBO_SCM_BASE would make turbo fail the push instead.
 		const run = runHook({ withBase: false })
 		expect(run.status).toBe(0)
-		expect(run.stderr).toContain("origin/dev not found")
+		expect(run.stderr).toContain("no merge base with origin/dev")
 		expect(run.calls[0]).toBe(
 			"run lint typecheck --filter=!@repo/mobile --output-logs=errors-only --ui=stream | base="
 		)

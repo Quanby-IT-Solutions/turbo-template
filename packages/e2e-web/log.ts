@@ -12,7 +12,3 @@ export function e2eLog(...parts: unknown[]): void {
 export function e2eWarn(...parts: unknown[]): void {
 	process.stderr.write(`${format(...parts)}\n`)
 }
-
-export function seededWarning(): void {
-	console.log("seeded")
-}

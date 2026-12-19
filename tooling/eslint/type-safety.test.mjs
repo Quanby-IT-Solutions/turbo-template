@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import * as path from "node:path"
 import { after, before, describe, it } from "node:test"
+import { parseForESLint } from "@typescript-eslint/parser"
 import { ESLint } from "eslint"
 
 import { apiConfig } from "./nest.mjs"
@@ -11,13 +12,13 @@ import { appConfig } from "./next.mjs"
 import { packageConfig } from "./pkg.mjs"
 import {
 	ANY_GUIDANCE,
+	TEST_FILE,
 	TYPE_SAFETY_TEST_ALLOWLIST,
 	typeSafetyRules,
 	typeSafetyTestAllowlist,
 } from "./type-safety.mjs"
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..")
-const TEST_FILE = /\.(spec|test)\.tsx?$/
 
 /**
  * @param {unknown} value
@@ -348,43 +349,82 @@ void describe("type-safety guard cannot be bypassed", () => {
 	// Inline directives skip the allowlist: they need no reason and no test file.
 	// Any `eslint-disable` that names a type-safety rule (or names no rule, which
 	// disables them all) and any `/* eslint rule: off */` for one fails here.
+	// Comments come from the TypeScript parser, so a directive is found wherever
+	// ESLint would honour it (after `{`, `(` or `;`, inside JSX), and text inside
+	// strings and template literals is not mistaken for one.
 	const GUARDED = new Set([...REQUIRED_ERRORS, "no-restricted-syntax"])
-	// A comment starts a line or follows whitespace; text inside a string literal
-	// (such as the fixtures below) follows a quote and is skipped.
-	const DIRECTIVE = /(?<=^|\s)\/[/*]\s*eslint-disable(?:-next-line|-line)?\b([^\n]*)/gm
-	const INLINE_CONFIG = /(?<=^|\s)\/\*\s*eslint\s+([^*]*)\*\//gm
+	const DISABLE = /^eslint-disable(?:-next-line|-line)?(?:\s([\s\S]*))?$/
+	const INLINE_CONFIG = /^eslint\s([\s\S]*)$/
 
-	/** @param {string} source */
-	function bypasses(source) {
+	/** @param {string} source @param {string} [file] */
+	function bypasses(source, file = "probe.tsx") {
+		const { ast } = parseForESLint(source, {
+			comment: true,
+			ecmaFeatures: { jsx: /\.(tsx|jsx)$/.test(file) },
+			filePath: file,
+			range: true,
+		})
 		const found = []
-		for (const [, rest = ""] of source.matchAll(DIRECTIVE)) {
-			const names = rest
-				.replace(/\*\/.*$/, "")
-				.split("--")[0]
-				?.split(",")
-				.map(name => name.trim())
-				.filter(Boolean)
-			if (!names || names.length === 0) found.push("eslint-disable (all rules)")
-			for (const name of names ?? []) if (GUARDED.has(name)) found.push(`eslint-disable ${name}`)
-		}
-		for (const [, body = ""] of source.matchAll(INLINE_CONFIG)) {
-			for (const name of GUARDED) if (body.includes(name)) found.push(`eslint config ${name}`)
+		for (const comment of ast.comments ?? []) {
+			const text = comment.value.trim()
+			const disable = DISABLE.exec(text)
+			if (disable) {
+				const names = (disable[1] ?? "")
+					.split("--")[0]
+					?.split(",")
+					.map(name => name.trim())
+					.filter(Boolean)
+				if (!names || names.length === 0) found.push("eslint-disable (all rules)")
+				for (const name of names ?? []) if (GUARDED.has(name)) found.push(`eslint-disable ${name}`)
+				continue
+			}
+			const config = INLINE_CONFIG.exec(text)
+			if (config) {
+				for (const name of GUARDED)
+					if (config[1]?.includes(name)) found.push(`eslint config ${name}`)
+			}
 		}
 		return found
 	}
 
 	void it("detects each bypass form", () => {
+		const anyRule = "eslint-disable @typescript-eslint/no-explicit-any"
 		assert.deepEqual(bypasses("// eslint-disable-next-line @typescript-eslint/no-explicit-any"), [
-			"eslint-disable @typescript-eslint/no-explicit-any",
+			anyRule,
 		])
 		assert.deepEqual(bypasses("/* eslint-disable */"), ["eslint-disable (all rules)"])
+		assert.deepEqual(bypasses("/*eslint-disable*/"), ["eslint-disable (all rules)"])
+		assert.deepEqual(bypasses("const v = 1;/* eslint-disable */"), ["eslint-disable (all rules)"])
 		assert.deepEqual(bypasses("// eslint-disable-line no-restricted-syntax -- why"), [
 			"eslint-disable no-restricted-syntax",
 		])
+		assert.deepEqual(
+			bypasses(
+				"const a = <p>{/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}</p>"
+			),
+			[anyRule]
+		)
+		assert.deepEqual(
+			bypasses("String(/* eslint-disable-line @typescript-eslint/no-explicit-any */ 1)"),
+			[anyRule]
+		)
 		assert.deepEqual(bypasses('/* eslint "@typescript-eslint/no-unsafe-call": "off" */'), [
 			"eslint config @typescript-eslint/no-unsafe-call",
 		])
+		assert.deepEqual(
+			bypasses('/* eslint no-restricted-syntax: ["error", { selector: "X > *", message: "m" }] */'),
+			["eslint config no-restricted-syntax"]
+		)
+	})
+
+	void it("leaves other directives and look-alike text alone", () => {
 		assert.deepEqual(bypasses("// eslint-disable-next-line no-console -- logged on purpose"), [])
+		assert.deepEqual(bypasses("/* eslint-disable\n\tno-console\n*/"), [])
+		assert.deepEqual(
+			bypasses("const t = `\n// eslint-disable-next-line @typescript-eslint/no-explicit-any\n`"),
+			[]
+		)
+		assert.deepEqual(bypasses('const s = "/* eslint-disable */"'), [])
 	})
 
 	void it("no linted file disables a type-safety rule inline", () => {
@@ -395,7 +435,10 @@ void describe("type-safety guard cannot be bypassed", () => {
 				.split("\n")
 				.filter(file => pattern.test(file))
 			for (const file of files) {
-				for (const hit of bypasses(readFileSync(path.join(cwd, file), "utf8"))) {
+				const absolute = path.join(cwd, file)
+				// A tracked file deleted in the working tree has nothing to scan.
+				if (!existsSync(absolute)) continue
+				for (const hit of bypasses(readFileSync(absolute, "utf8"), file)) {
 					offenders.push(`${workspace}/${file}: ${hit}`)
 				}
 			}

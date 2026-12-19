@@ -86,8 +86,8 @@ pnpm clean:workspaces # Clean all workspace node_modules
 ### Code Quality
 
 ```bash
-pnpm lint             # Run ESLint across all packages
-pnpm lint:fix         # Run ESLint and auto-fix issues
+pnpm lint             # Run ESLint across all packages (--max-warnings 0, never fixes)
+pnpm lint:fix         # Run ESLint and auto-fix issues (local only, never in CI)
 pnpm format           # Check formatting with Prettier
 pnpm format:fix       # Fix formatting with Prettier
 pnpm typecheck        # Run TypeScript type checking

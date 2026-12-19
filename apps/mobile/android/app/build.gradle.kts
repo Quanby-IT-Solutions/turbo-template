@@ -108,6 +108,17 @@ tasks.whenTaskAdded {
     }
 }
 
+dependencies {
+    constraints {
+        // shared_preferences_android brings DataStore in transitively. 1.2.0's
+        // native lib has a RELRO segment that is not 16 KB-aligned, so 16 KB
+        // page devices run the app in compatibility mode. 1.2.1 is aligned.
+        implementation("androidx.datastore:datastore-core-android:1.2.1") {
+            because("16 KB page-size support")
+        }
+    }
+}
+
 flutter {
     source = "../.."
 }

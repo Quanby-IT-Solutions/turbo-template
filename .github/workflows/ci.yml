@@ -442,3 +442,17 @@ jobs:
 
       - name: Check public ids
         run: bash scripts/check-public-ids.sh
+
+  scripts:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      # Root scripts use only Node built-ins, so no install is needed.
+      - name: Test scripts
+        run: node --test "scripts/*.test.mjs"

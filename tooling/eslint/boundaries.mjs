@@ -82,18 +82,57 @@ const byName = name => [...allWorkspaces().values()].find(ws => ws.name === name
 const isObject = value => typeof value === "object" && value !== null
 
 /**
- * Module specifiers of import/export declarations, `import()` and `require()`.
+ * The text of a module specifier: a string literal, or a template literal with
+ * no `${}` in it.
  *
- * @param {import("eslint").Rule.RuleContext} _context
+ * @param {unknown} source
+ */
+function specifierText(source) {
+	if (!isObject(source)) return undefined
+	if (source.type === "Literal" && typeof source.value === "string") return source.value
+	if (source.type === "TemplateLiteral" && Array.isArray(source.expressions)) {
+		/** @type {unknown[]} */
+		const expressions = source.expressions
+		/** @type {unknown[]} */
+		const quasis = Array.isArray(source.quasis) ? source.quasis : []
+		const only = quasis[0]
+		if (
+			expressions.length === 0 &&
+			isObject(only) &&
+			isObject(only.value) &&
+			typeof only.value.cooked === "string"
+		) {
+			return only.value.cooked
+		}
+	}
+	return undefined
+}
+
+/** Test-runner calls that take a module path. */
+const MODULE_CALLS = new Set([
+	"mock",
+	"doMock",
+	"unmock",
+	"requireActual",
+	"requireMock",
+	"importActual",
+	"importMock",
+	"createMockFromModule",
+])
+
+/**
+ * Every place a module path is written: import/export declarations, `import()`,
+ * `require()` and `require.resolve()`, `jest.*`/`vi.*` module calls, and
+ * TypeScript's `import x = require()` and `typeof import()`.
+ *
  * @param {(node: import("eslint").Rule.Node, source: string) => void} visit
  * @returns {import("eslint").Rule.RuleListener}
  */
-function onSources(_context, visit) {
+function onSources(visit) {
 	/** @param {import("eslint").Rule.Node} node @param {unknown} source */
 	const check = (node, source) => {
-		if (isObject(source) && source.type === "Literal" && typeof source.value === "string") {
-			visit(node, source.value)
-		}
+		const text = specifierText(source)
+		if (text !== undefined) visit(node, text)
 	}
 	return {
 		ImportDeclaration: node => check(node, node.source),
@@ -101,12 +140,41 @@ function onSources(_context, visit) {
 		ExportNamedDeclaration: node => check(node, node.source),
 		ImportExpression: node => check(node, node.source),
 		CallExpression: node => {
-			if (node.callee.type === "Identifier" && node.callee.name === "require") {
+			const callee = node.callee
+			if (callee.type === "Identifier" && callee.name === "require") {
 				check(node, node.arguments[0])
+			} else if (
+				callee.type === "MemberExpression" &&
+				callee.object.type === "Identifier" &&
+				callee.property.type === "Identifier"
+			) {
+				const owner = callee.object.name
+				const method = callee.property.name
+				if (
+					((owner === "jest" || owner === "vi") && MODULE_CALLS.has(method)) ||
+					(owner === "require" && method === "resolve")
+				) {
+					check(node, node.arguments[0])
+				}
 			}
+		},
+		/** @param {import("eslint").Rule.Node} node */
+		TSImportEqualsDeclaration: node => {
+			const reference = /** @type {unknown} */ (Reflect.get(node, "moduleReference"))
+			if (isObject(reference)) check(node, reference.expression)
+		},
+		/** @param {import("eslint").Rule.Node} node */
+		TSImportType: node => {
+			const argument = /** @type {unknown} */ (Reflect.get(node, "argument"))
+			check(
+				node,
+				isObject(argument) && argument.type === "TSLiteralType" ? argument.literal : argument
+			)
 		},
 	}
 }
+
+const RELATIVE = /^\.\.?(\/|$)/
 
 /** @type {import("eslint").Rule.RuleModule} */
 const workspaceImports = {
@@ -117,8 +185,7 @@ const workspaceImports = {
 		messages: {
 			relativeOutOfWorkspace:
 				"Relative path '{{source}}' leaves {{workspace}}. Import from {{alias}} instead.",
-			deepPath:
-				"'{{source}}' reaches into another package's src/. Use its public exports: {{entries}}.",
+			deepPath: "'{{source}}' is not one of the package's public exports. Use one of: {{entries}}.",
 			notAllowed:
 				"{{from}} may not import '{{source}}'. It may import only {{allowed}}. {{reason}}",
 			appImport:
@@ -130,18 +197,36 @@ const workspaceImports = {
 		const workspace = workspaceOf(file)
 		if (!workspace) return {}
 		const rule = DEPENDENCY_TABLE[workspace]
-		const appNames = new Set(
-			[...allWorkspaces().values()].filter(ws => ws.dir.startsWith("apps/")).map(ws => ws.name)
-		)
+		const isApp = (/** @type {string | undefined} */ dir) => Boolean(dir?.startsWith("apps/"))
+		const allowedByRule = (/** @type {string} */ source) =>
+			!rule || rule.allow.some(entry => source === entry || source.startsWith(`${entry}/`))
 
-		return onSources(context, (node, source) => {
-			if (source.startsWith("./") || source.startsWith("../")) {
-				const target = path.resolve(path.dirname(file), source)
-				const targetWorkspace = workspaceOf(target)
-				if (targetWorkspace === workspace) return
-				const alias = targetWorkspace
-					? (allWorkspaces().get(targetWorkspace)?.name ?? "its @repo/<name> alias")
-					: "a @repo/<name> package (move the shared code into one)"
+		/** @param {import("eslint").Rule.Node} node @param {string} source */
+		const notAllowed = (node, source) =>
+			context.report({
+				node,
+				messageId: "notAllowed",
+				data: {
+					from: workspace,
+					source,
+					allowed: rule ? rule.allow.join(", ") : "",
+					reason: rule ? rule.reason : "",
+				},
+			})
+
+		return onSources((node, source) => {
+			if (RELATIVE.test(source)) {
+				const targetDir = workspaceOf(path.resolve(path.dirname(file), source))
+				if (targetDir === workspace) return
+				const target = targetDir ? allWorkspaces().get(targetDir) : undefined
+				// Check the direction first, so the message never suggests an
+				// import that is itself forbidden.
+				if (target && rule && !allowedByRule(target.name)) return notAllowed(node, source)
+				if (target && !rule && isApp(target.dir)) {
+					context.report({ node, messageId: "appImport", data: { source } })
+					return
+				}
+				const alias = target?.name ?? "a @repo/<name> package (move the shared code into one)"
 				context.report({
 					node,
 					messageId: "relativeOutOfWorkspace",
@@ -152,23 +237,17 @@ const workspaceImports = {
 			const repo = /^(@repo\/[^/]+)(\/.*)?$/.exec(source)
 			if (!repo) return
 			const pkg = repo[1] ?? ""
-			if (/^\/src(\/|$)/.test(repo[2] ?? "")) {
-				const entries = byName(pkg)?.exports.join(", ") ?? pkg
-				context.report({ node, messageId: "deepPath", data: { source, entries } })
+			const target = byName(pkg)
+			if (!allowedByRule(source)) return notAllowed(node, source)
+			if (repo[2] && target && !target.exports.includes(source)) {
+				context.report({
+					node,
+					messageId: "deepPath",
+					data: { source, entries: target.exports.join(", ") },
+				})
 				return
 			}
-			if (rule) {
-				const allowed = rule.allow.some(entry => source === entry || source.startsWith(`${entry}/`))
-				if (!allowed) {
-					context.report({
-						node,
-						messageId: "notAllowed",
-						data: { from: workspace, source, allowed: rule.allow.join(", "), reason: rule.reason },
-					})
-				}
-				return
-			}
-			if (appNames.has(pkg) && byName(pkg)?.dir !== workspace) {
+			if (!rule && target && isApp(target.dir) && target.dir !== workspace) {
 				context.report({ node, messageId: "appImport", data: { source } })
 			}
 		})
@@ -177,8 +256,9 @@ const workspaceImports = {
 
 // --- apps/web: the server/client split -------------------------------------
 
-const TEST_FILE = /\.(spec|test)\.tsx?$/
-const SERVER_PATH = /(?:^|\/)server\/|-server\.tsx?$|(?:^|\/)server-[^/]*\.tsx?$/
+const CODE = "\\.[cm]?[jt]sx?$"
+const TEST_FILE = new RegExp(`\\.(spec|test)${CODE}`)
+const SERVER_PATH = new RegExp(`(?:^|/)server/|-server${CODE}|(?:^|/)server-[^/]*${CODE}`)
 const SERVER_ONLY_IMPORT = /^\s*import\s+["']server-only["']/m
 const NEXT_HEADERS_IMPORT = /from\s+["']next\/headers["']/
 
@@ -195,12 +275,20 @@ export function isServerModuleSource(text) {
 	return NEXT_HEADERS_IMPORT.test(text) || SERVER_ONLY_IMPORT.test(text)
 }
 
+/** @type {Map<string, boolean>} */
+const serverModuleCache = new Map()
+
 /** @param {string} file absolute path */
 function isServerModuleFile(file) {
+	const cached = serverModuleCache.get(file)
+	if (cached !== undefined) return cached
 	const rel = path.relative(path.join(REPO_ROOT, "apps/web"), file).split(path.sep).join("/")
-	if (rel.startsWith("..") || isTestOrHelper(rel)) return false
-	if (SERVER_PATH.test(rel)) return true
-	return isServerModuleSource(readFileSync(file, "utf8"))
+	const result =
+		!rel.startsWith("..") &&
+		!isTestOrHelper(rel) &&
+		(SERVER_PATH.test(rel) || isServerModuleSource(readFileSync(file, "utf8")))
+	serverModuleCache.set(file, result)
+	return result
 }
 
 /** The file an `@/…` or relative import in apps/web points at, if it exists. */
@@ -208,9 +296,8 @@ function resolveWebImport(/** @type {string} */ from, /** @type {string} */ sour
 	const webRoot = path.join(REPO_ROOT, "apps/web")
 	let base
 	if (source.startsWith("@/")) base = path.join(webRoot, source.slice(2))
-	else if (source.startsWith("./") || source.startsWith("../")) {
-		base = path.resolve(path.dirname(from), source)
-	} else return undefined
+	else if (RELATIVE.test(source)) base = path.resolve(path.dirname(from), source)
+	else return undefined
 	for (const candidate of [
 		base,
 		`${base}.ts`,
@@ -218,11 +305,26 @@ function resolveWebImport(/** @type {string} */ from, /** @type {string} */ sour
 		path.join(base, "index.ts"),
 		path.join(base, "index.tsx"),
 	]) {
-		if (existsSync(candidate) && !candidate.endsWith(path.sep) && /\.tsx?$/.test(candidate)) {
-			return candidate
-		}
+		if (existsSync(candidate) && /\.tsx?$/.test(candidate)) return candidate
 	}
 	return undefined
+}
+
+/**
+ * A type-only import is erased at build time, so it never reaches a bundle.
+ *
+ * @param {unknown} node
+ */
+function isTypeOnly(node) {
+	if (!isObject(node)) return false
+	if (node.importKind === "type" || node.exportKind === "type") return true
+	if (!Array.isArray(node.specifiers)) return false
+	/** @type {unknown[]} */
+	const specifiers = node.specifiers
+	return (
+		specifiers.length > 0 &&
+		specifiers.every(s => isObject(s) && (s.importKind === "type" || s.exportKind === "type"))
+	)
 }
 
 /** @type {import("eslint").Rule.RuleModule} */
@@ -244,34 +346,37 @@ const serverOnly = {
 		const file = context.filename
 		const rel = path.relative(path.join(REPO_ROOT, "apps/web"), file).split(path.sep).join("/")
 		if (rel.startsWith("..") || isTestOrHelper(rel)) return {}
+		let isClient = false
 
 		return {
 			Program(program) {
-				const imports = program.body.filter(node => node.type === "ImportDeclaration")
-				const sources = imports.map(node => String(node.source.value))
+				const imports = program.body.filter(
+					node => node.type === "ImportDeclaration" && !isTypeOnly(node)
+				)
+				const sources = imports.map(node =>
+					node.type === "ImportDeclaration" ? String(node.source.value) : ""
+				)
 				const isServer = SERVER_PATH.test(rel) || sources.includes("next/headers")
 				if (isServer && sources[0] !== "server-only") {
 					context.report({ node: imports[0] ?? program, messageId: "missingServerOnly" })
 				}
-
 				const first = program.body[0]
-				const isClient =
+				isClient =
 					first?.type === "ExpressionStatement" &&
 					first.expression.type === "Literal" &&
 					first.expression.value === "use client"
-				if (!isClient) return
-				for (const node of imports) {
-					const source = String(node.source.value)
-					const target = resolveWebImport(file, source)
-					if (
-						source === "server-only" ||
-						source === "next/headers" ||
-						(target && isServerModuleFile(target))
-					) {
-						context.report({ node, messageId: "clientImportsServer", data: { source } })
-					}
-				}
 			},
+			...onSources((node, source) => {
+				if (!isClient || isTypeOnly(node)) return
+				const target = resolveWebImport(file, source)
+				if (
+					source === "server-only" ||
+					source === "next/headers" ||
+					(target && isServerModuleFile(target))
+				) {
+					context.report({ node, messageId: "clientImportsServer", data: { source } })
+				}
+			}),
 		}
 	},
 }

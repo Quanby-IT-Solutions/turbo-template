@@ -39,8 +39,57 @@ ruleTester.run("workspace-imports", boundariesPlugin.rules["workspace-imports"],
 		{ code: 'import { x } from "@repo/contracts"', filename: at("packages/db/src/a.ts") },
 		{ code: 'import { z } from "zod"', filename: at("apps/web/core/a.ts") },
 		{ code: 'export { x } from "./local"', filename: at("packages/auth/src/index.ts") },
+		{ code: 'jest.mock("./local")', filename: at("apps/backend/src/a.spec.ts") },
+		{ code: 'jest.mock("@repo/auth/client-address")', filename: at("apps/backend/src/a.spec.ts") },
+		{
+			code: 'import { x } from "@repo/auth/client-address"',
+			filename: at("apps/backend/src/a.ts"),
+		},
 	],
 	invalid: [
+		...[
+			'jest.mock("../../../../packages/auth/src/client-address")',
+			'jest.requireActual("../../../../packages/auth/src/client-address")',
+			'vi.mock("../../../../packages/auth/src/client-address")',
+			'require.resolve("../../../../packages/auth/src/client-address")',
+			'const x = require("../../../../packages/auth/src/client-address")',
+			'import x = require("../../../../packages/auth/src/client-address")',
+			'type T = typeof import("../../../../packages/auth/src/client-address")',
+			"const m = import(`../../../../packages/auth/src/client-address`)",
+			'export { x } from "../../../../packages/auth/src/client-address"',
+		].map(code => ({
+			code,
+			filename: at("apps/backend/src/config/a.spec.ts"),
+			errors: [{ messageId: "relativeOutOfWorkspace" }],
+		})),
+		{
+			code: 'import x from ".."',
+			filename: at("apps/web/a.ts"),
+			errors: [{ messageId: "relativeOutOfWorkspace" }],
+		},
+		{
+			// A subpath the package does not export is as private as src/.
+			code: 'import { x } from "@repo/auth/dist/config"',
+			filename: at("apps/backend/src/a.ts"),
+			errors: [{ messageId: "deepPath" }],
+		},
+		{
+			// The direction is checked first: the web app is told it may not
+			// import the backend at all, not to use the backend's exports.
+			code: 'import { x } from "@repo/backend/src/main"',
+			filename: at("apps/web/a.ts"),
+			errors: [{ messageId: "notAllowed" }],
+		},
+		{
+			code: 'import { x } from "../../../packages/auth/src/config"',
+			filename: at("apps/web/core/a.ts"),
+			errors: [{ messageId: "notAllowed" }],
+		},
+		{
+			code: 'import { x } from "../../../apps/backend/src/main"',
+			filename: at("packages/db/src/a.ts"),
+			errors: [{ messageId: "appImport" }],
+		},
 		{
 			code: 'import { AUTH_CLIENT_ADDRESS_HEADER } from "../../../../packages/auth/src/client-address"',
 			filename: at("apps/backend/src/config/auth.config.spec.ts"),
@@ -62,9 +111,9 @@ ruleTester.run("workspace-imports", boundariesPlugin.rules["workspace-imports"],
 			],
 		},
 		{
-			code: 'const m = await import("../../backend/src/main")',
+			code: 'const m = await import("../../../apps/backend/src/main")',
 			filename: at("apps/web/core/a.ts"),
-			errors: [{ messageId: "relativeOutOfWorkspace" }],
+			errors: [{ messageId: "notAllowed" }],
 		},
 		{
 			code: 'import { x } from "@repo/auth/src/client-address"',
@@ -94,7 +143,7 @@ ruleTester.run("workspace-imports", boundariesPlugin.rules["workspace-imports"],
 		{
 			code: 'import { x } from "../../../apps/web/core/lib/utils"',
 			filename: at("packages/db/src/a.ts"),
-			errors: [{ messageId: "relativeOutOfWorkspace" }],
+			errors: [{ messageId: "appImport" }],
 		},
 	],
 })
@@ -127,6 +176,22 @@ ruleTester.run("server-only", boundariesPlugin.rules["server-only"], {
 			code: '"use client"\nimport { cn } from "@/core/lib/utils"',
 			filename: at("apps/web/core/a.tsx"),
 		},
+		// Type-only imports are erased; they never reach the client bundle.
+		{
+			code: '"use client"\nimport type { Access } from "@/features/dashboard/server/get-access"',
+			filename: at("apps/web/features/a.tsx"),
+		},
+		{
+			code: '"use client"\nimport { type Access } from "@/features/dashboard/server/get-access"',
+			filename: at("apps/web/features/a.tsx"),
+		},
+		// A type import above server-only does not make it any less first.
+		{
+			code: 'import type { A } from "./b"\nimport "server-only"\nexport const x = 1',
+			filename: at("apps/web/features/x/server/a.ts"),
+		},
+		// A folder that merely ends in "server" is not a server/ folder.
+		{ code: "export const x = 1", filename: at("apps/web/core/observer/a.ts") },
 		// A server component (no "use client") may import a server module.
 		{
 			code: 'import { getServerApiUrl } from "@/core/lib/server-utils"',
@@ -153,6 +218,21 @@ ruleTester.run("server-only", boundariesPlugin.rules["server-only"], {
 			code: "export const a = 1",
 			filename: at("apps/web/features/x/server-actions.ts"),
 			errors: [{ messageId: "missingServerOnly" }],
+		},
+		{
+			code: "export const a = 1",
+			filename: at("apps/web/features/x/data-server.mjs"),
+			errors: [{ messageId: "missingServerOnly" }],
+		},
+		{
+			code: '"use client"\nexport { getAccess } from "@/features/dashboard/server/get-access"',
+			filename: at("apps/web/features/a.tsx"),
+			errors: [{ messageId: "clientImportsServer" }],
+		},
+		{
+			code: '"use client"\nconst m = import("@/core/lib/server-utils")',
+			filename: at("apps/web/features/a.tsx"),
+			errors: [{ messageId: "clientImportsServer" }],
 		},
 		{
 			code: '"use client"\nimport { getServerApiUrl } from "@/core/lib/server-utils"',

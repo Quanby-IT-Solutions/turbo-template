@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -58,5 +58,52 @@ describe("drizzle 1.0 upgrade is tracked", () => {
 		// A range on a pre-release is the specific risk the entry warns about.
 		expect(read("packages/db/package.json")).toContain('"drizzle-kit": "1.0.0-beta')
 		expect(read("pnpm-workspace.yaml")).toContain("drizzle-orm: 1.0.0-beta")
+	})
+})
+
+describe("lint is a hard gate", () => {
+	// CI runs the root `pnpm lint`, which runs each workspace's `lint` script.
+	// A warning that does not fail it is noise, and a `--fix` inside it rewrites
+	// the problem away in the runner instead of failing the change that added it.
+	const workspaces = ["apps", "packages", "tooling"].flatMap(dir =>
+		readdirSync(join(root, dir), { withFileTypes: true })
+			.filter(entry => entry.isDirectory())
+			.map(entry => `${dir}/${entry.name}/package.json`)
+			.filter(path => existsSync(join(root, path)))
+	)
+	const scripts = (path: string) =>
+		(JSON.parse(read(path)) as { scripts?: Record<string, string> }).scripts ?? {}
+	const linted = workspaces.filter(path => scripts(path).lint !== undefined)
+
+	it("finds every TypeScript workspace that lints", () => {
+		expect(linted).toEqual(
+			expect.arrayContaining([
+				"apps/backend/package.json",
+				"apps/web/package.json",
+				"packages/auth/package.json",
+				"packages/contracts/package.json",
+				"packages/db/package.json",
+				"packages/observability/package.json",
+			])
+		)
+	})
+
+	it.each(linted)("%s: lint fails on any warning and never fixes", path => {
+		const { lint } = scripts(path)
+		expect(lint).toMatch(/--max-warnings[ =]0(\s|$)/)
+		expect(lint).not.toMatch(/--fix\b/)
+	})
+
+	it.each(linted)("%s: lint:fix is the only script that fixes", path => {
+		const fix = scripts(path)["lint:fix"]
+		expect(fix).toMatch(/--fix\b/)
+		expect(fix).not.toMatch(/--max-warnings/)
+	})
+
+	it("root lint does not fix and root lint:fix runs the workspace lint:fix", () => {
+		const rootScripts = scripts("package.json")
+		expect(rootScripts.lint).toMatch(/^turbo run lint /)
+		expect(rootScripts.lint).not.toMatch(/--fix\b/)
+		expect(rootScripts["lint:fix"]).toMatch(/^turbo run lint:fix /)
 	})
 })

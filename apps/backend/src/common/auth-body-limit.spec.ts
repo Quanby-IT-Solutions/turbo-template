@@ -1,4 +1,9 @@
-import { createServer, request as httpRequest, type IncomingMessage } from "http"
+import {
+	createServer,
+	request as httpRequest,
+	type IncomingMessage,
+	type ServerResponse,
+} from "http"
 import { Readable } from "stream"
 
 import { clientRequestErrorBody } from "@/common/filters/client-request-error"
@@ -128,7 +133,7 @@ function post(
 			res => {
 				const writableWhenResponse = req.writable && !req.writableEnded
 				const chunks: Buffer[] = []
-				res.on("data", chunk => chunks.push(Buffer.from(chunk)))
+				res.on("data", (chunk: Buffer) => chunks.push(chunk))
 				res.on("end", () => {
 					resolve({
 						status: res.statusCode ?? 0,
@@ -249,7 +254,7 @@ describe("auth body limit", () => {
 						res => {
 							const writableWhenResponse = req.writable && !req.writableEnded
 							const chunks: Buffer[] = []
-							res.on("data", chunk => chunks.push(Buffer.from(chunk)))
+							res.on("data", (chunk: Buffer) => chunks.push(chunk))
 							res.on("end", () => {
 								settled = true
 								resolve({
@@ -309,7 +314,7 @@ describe("auth body limit", () => {
 							res => {
 								const writable = req.writable && !req.writableEnded
 								const chunks: Buffer[] = []
-								res.on("data", chunk => chunks.push(Buffer.from(chunk)))
+								res.on("data", (chunk: Buffer) => chunks.push(chunk))
 								const finish = () => {
 									if (settled) return
 									settled = true
@@ -441,7 +446,7 @@ describe("auth body limit", () => {
 		}
 
 		let forwarded = false
-		await enforceAuthBodyLimit(req, res as unknown as import("http").ServerResponse, {
+		await enforceAuthBodyLimit(req, res as unknown as ServerResponse, {
 			limit: 100,
 			log: () => undefined,
 			forward: () => {

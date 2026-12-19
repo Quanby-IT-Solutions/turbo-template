@@ -11,6 +11,7 @@ import { Authenticated } from "@/shared/decorators/authenticated.decorator"
 export class MeController {
 	constructor(private readonly rbacService: RbacService) {}
 
+	@Authenticated()
 	@Implement(v1.me.permissions)
 	async getPermissions(@Session() session?: UserSession) {
 		return implement(v1.me.permissions).handler(async () => {

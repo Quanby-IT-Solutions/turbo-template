@@ -88,6 +88,3 @@ export class TodosService {
 		return { success: true, id: idNum }
 	}
 }
-
-import { Get } from "@nestjs/common"
-export const seededRawRoute = Get

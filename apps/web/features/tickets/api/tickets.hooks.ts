@@ -24,5 +24,3 @@ export function useSubmitTicketMutation() {
 		mutationFn: payload => api.ticket.submit(payload),
 	})
 }
-
-export const seededRawFetch = () => fetch("/api/v1/example/todos")

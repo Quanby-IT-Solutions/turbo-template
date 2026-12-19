@@ -6,4 +6,6 @@
  * so that future server actions or route handlers can register oRPC handlers
  * without changing every import site.
  */
+import "server-only"
+
 export {}

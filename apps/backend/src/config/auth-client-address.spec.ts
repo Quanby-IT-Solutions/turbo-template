@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { join } from "node:path"
 
-import { AUTH_CLIENT_ADDRESS_HEADER } from "../../../../packages/auth/src/client-address"
+import { AUTH_CLIENT_ADDRESS_HEADER } from "@repo/auth/client-address"
 
 interface RunnerSuccess {
 	ok: true

@@ -6,6 +6,7 @@ import globals from "globals"
 import tseslint from "typescript-eslint"
 
 import { accessMarkerPlugin, bannedAuthDecorators } from "./access-marker.mjs"
+import { boundariesPlugin } from "./boundaries.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -71,6 +72,12 @@ export const apiConfig = defineConfig(
 		ignores: ["**/*.spec.ts", "**/*.e2e-spec.ts", "**/*.test.ts"],
 		plugins: { "access-marker": accessMarkerPlugin },
 		rules: { "access-marker/require-access-marker": "error" },
+	},
+	// Workspace boundaries and dependency direction (tooling/eslint/boundaries.mjs)
+	{
+		files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"],
+		plugins: { boundaries: boundariesPlugin },
+		rules: { "boundaries/workspace-imports": "error" },
 	},
 	// `any` in product code: an error that names the fix
 	anyGuidance,

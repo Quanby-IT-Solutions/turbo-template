@@ -1,9 +1,9 @@
 import { Logger, type INestApplication } from "@nestjs/common"
 
+import { AUTH_CLIENT_ADDRESS_HEADER } from "@repo/auth/client-address"
+
 import { MAX_REQUEST_BODY_SIZE } from "@/config/app.config"
 import { setupBetterAuth } from "@/config/auth.config"
-
-import { AUTH_CLIENT_ADDRESS_HEADER } from "../../../../packages/auth/src/client-address"
 
 // The Better Auth node handler: matched auth requests are handed off to this
 // (it never calls next()), so if it runs for /api/v1/auth/open-api the docs
@@ -21,9 +21,9 @@ jest.mock("better-auth/node", () => ({
 }))
 
 jest.mock("@repo/auth", () => {
-	const { AUTH_CLIENT_ADDRESS_HEADER } = jest.requireActual(
-		"../../../../packages/auth/src/client-address"
-	) as { AUTH_CLIENT_ADDRESS_HEADER: string }
+	const { AUTH_CLIENT_ADDRESS_HEADER } = jest.requireActual("@repo/auth/client-address") as {
+		AUTH_CLIENT_ADDRESS_HEADER: string
+	}
 	return {
 		AUTH_BASE_PATH: "/auth",
 		AUTH_CLIENT_ADDRESS_HEADER,

@@ -8,6 +8,7 @@ checks that turn a mistake we keep correcting into one the tools catch.
 | `next.mjs`, `nest.mjs`, `pkg.mjs` | Presets for the web app, the backend and packages                           |
 | `type-safety.mjs`                 | Type-safety rules as errors, the `any` guidance message, the test allowlist |
 | `access-marker.mjs`               | One access marker per backend route; the banned library decorators          |
+| `boundaries.mjs`                  | The dependency table; workspace imports and the web server/client split     |
 | `guardrail-loop.mjs`              | The weekly sample and the monthly count below                               |
 
 ## From a review correction to a guardrail

@@ -24,6 +24,10 @@
 		"./rate-limit-storage": {
 			"types": "./dist/rate-limit-storage.d.ts",
 			"default": "./dist/rate-limit-storage.js"
+		},
+		"./client-address": {
+			"types": "./dist/client-address.d.ts",
+			"default": "./dist/client-address.js"
 		}
 	},
 	"scripts": {

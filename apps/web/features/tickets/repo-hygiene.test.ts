@@ -305,8 +305,16 @@ describe("a repeated review correction becomes a guardrail", () => {
 		"%s keeps the template sections in the PR body it writes",
 		path => {
 			const workflow = read(path)
-			expect(workflow).toContain(".github/pull_request_template.md")
-			expect(workflow).toMatch(/--body-file/)
+			// The real fetch, not just a mention: the template is read from the repo...
+			expect(workflow).toMatch(
+				/TEMPLATE_PATH="repos\/[^"\n]*contents\/\.github\/pull_request_template\.md"/
+			)
+			expect(workflow).toMatch(/gh api [^\n]*"\$\{TEMPLATE_PATH\}\?ref=/)
+			// ...appended only when the fetch succeeded (a failed gh api prints error JSON)...
+			expect(workflow).toMatch(/then\s+cat "\$TEMPLATE_FILE" >> "\$BODY_FILE"/)
+			expect(workflow).not.toMatch(/gh api [^\n]*(\\\n[^\n]*)*>> "\$BODY_FILE"/)
+			// ...and the PR is created from that body.
+			expect(workflow).toMatch(/--body-file "\$BODY_FILE"/)
 		}
 	)
 
@@ -335,13 +343,24 @@ describe("a repeated review correction becomes a guardrail", () => {
 		]) {
 			expect(readme).toContain(item)
 		}
-		// Tan's order: remove the bad choice with an API change, then a check, prose last.
+		// Precedence: remove the bad choice with an API change, then a check, prose last.
 		const api = readme.indexOf("1. **API change")
 		const check = readme.indexOf("2. **Check")
 		const prose = readme.indexOf("3. **Prose")
 		expect(api).toBeGreaterThan(-1)
 		expect(check).toBeGreaterThan(api)
 		expect(prose).toBeGreaterThan(check)
+	})
+
+	it("a scheduled workflow runs the weekly sample and the monthly count", () => {
+		const workflow = read(".github/workflows/guardrail-loop.yml")
+		expect(workflow).toContain('cron: "0 1 * * 1"')
+		expect(workflow).toContain('cron: "0 2 1 * *"')
+		expect(workflow).toContain("workflow_dispatch")
+		expect(workflow).toContain("'sample'")
+		expect(workflow).toContain("'report'")
+		expect(workflow).toMatch(/node tooling\/eslint\/guardrail-loop\.mjs "\$COMMAND"/)
+		expect(workflow).toContain("GITHUB_STEP_SUMMARY")
 	})
 
 	it("README documents the weekly read-through and the monthly count", () => {

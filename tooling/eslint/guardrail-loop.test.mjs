@@ -22,6 +22,20 @@ void describe("isAgentPr", () => {
 		)
 	})
 
+	void it("counts a Claude co-author trailer in the PR's commits", () => {
+		const trailer = "Fix the thing\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+		assert.equal(isAgentPr(pr({ body: "Closes #12" }), [trailer]), true)
+	})
+
+	void it("does not count a human co-author whose name starts with Claude", () => {
+		assert.equal(
+			isAgentPr(pr({ body: "Co-Authored-By: Claude Dupont <claude@example.com>" }), [
+				"Co-Authored-By: Claudia Reyes <claudia@example.com>",
+			]),
+			false
+		)
+	})
+
 	void it("leaves other PRs out", () => {
 		assert.equal(isAgentPr(pr({ body: "Bump vite", labels: [{ name: "dependencies" }] })), false)
 		assert.equal(isAgentPr(pr({ body: null })), false)
@@ -68,27 +82,42 @@ void describe("countGuardrails", () => {
 			createdAt: "2026-12-02T00:00:00Z",
 			closedAt: "2026-12-10T00:00:00Z",
 			stateReason: "COMPLETED",
+			state: "CLOSED",
 		},
-		{ createdAt: "2026-12-03T00:00:00Z", closedAt: null, stateReason: null },
+		{ createdAt: "2026-12-03T00:00:00Z", closedAt: null, stateReason: null, state: "OPEN" },
 		{
 			createdAt: "2026-12-04T00:00:00Z",
 			closedAt: "2026-12-05T00:00:00Z",
 			stateReason: "NOT_PLANNED",
+			state: "CLOSED",
 		},
 		{
 			createdAt: "2026-11-01T00:00:00Z",
 			closedAt: "2026-12-06T00:00:00Z",
 			stateReason: "COMPLETED",
+			state: "CLOSED",
 		},
 		{
 			createdAt: "2026-10-01T00:00:00Z",
 			closedAt: "2026-10-05T00:00:00Z",
 			stateReason: "COMPLETED",
+			state: "CLOSED",
 		},
 	]
 
 	void it("counts filed since the date, shipped (closed as completed) since the date, and open", () => {
 		assert.deepEqual(countGuardrails(issues, since), { filed: 3, shipped: 2, open: 1 })
+	})
+
+	void it("counts a reopened issue as open, whatever closedAt says", () => {
+		const reopened = {
+			createdAt: "2026-12-02T00:00:00Z",
+			closedAt: "2026-12-03T00:00:00Z",
+			stateReason: "REOPENED",
+			state: "OPEN",
+		}
+		assert.equal(countGuardrails([reopened], since).open, 1)
+		assert.equal(countGuardrails([reopened], since).shipped, 0)
 	})
 
 	void it("reports zeros when there are none", () => {
@@ -117,5 +146,13 @@ void describe("parseArgs", () => {
 	void it("rejects a value that is not a date or a day count", () => {
 		assert.throws(() => parseArgs(["--days", "soon"], 7, now), /--days/)
 		assert.throws(() => parseArgs(["--since", "last week"], 7, now), /--since/)
+		assert.throws(() => parseArgs(["--since", "2026-02-31"], 7, now), /--since/)
+		assert.throws(() => parseArgs(["--since", "2026-13-01"], 7, now), /--since/)
+		assert.throws(() => parseArgs(["--days"], 7, now), /--days/)
+		assert.throws(() => parseArgs(["--days", "0"], 7, now), /--days/)
+	})
+
+	void it("rejects an option it does not know, rather than ignoring it", () => {
+		assert.throws(() => parseArgs(["--day", "30"], 7, now), /--day/)
 	})
 })

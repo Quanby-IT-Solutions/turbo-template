@@ -39,7 +39,7 @@ Every guardrail ships with all of these:
 - [ ] Existing violations are fixed in the same PR, or listed in an allowlist the check itself enforces, each with a reason.
 - [ ] The matching `.ruler` text is cut down to a pointer to the check, tagged `enforced`.
 - [ ] No internal ticket id appears in the rule, message, test name or comments (`scripts/check-public-ids.sh` runs in CI).
-- [ ] The PR says why an API change could not remove the choice instead.
+- [ ] If it is a check rather than an API change, the PR says why an API change could not remove the choice.
 
 ## Weekly read-through
 
@@ -52,9 +52,13 @@ pnpm guardrails:sample            # 3 random agent PRs merged in the last 7 days
 pnpm guardrails:sample --days 14  # or a longer window
 ```
 
-An agent PR has the `agent` label, or a Claude Code footer or co-author
-trailer. File each finding as a guardrail issue, or as cleanup if it is a
-one-off.
+An agent PR has the `agent` label (the metrics report will add it), a Claude
+Code footer, or a Claude co-author trailer in its body or commits. File each
+finding as a guardrail issue, or as cleanup if it is a one-off.
+
+The **Guardrail loop** workflow (`.github/workflows/guardrail-loop.yml`) posts
+this sample to its job summary every Monday, and the monthly count on the 1st.
+Run either one by hand from the Actions tab.
 
 ## Monthly count
 

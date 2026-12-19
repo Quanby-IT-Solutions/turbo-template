@@ -241,6 +241,6 @@ export default [...nestConfig]
 2. `workspace:*` for internal deps.
 3. `catalog:` / `catalog:react19` for shared version pinning.
 4. Packages MUST have `index.ts` (barrel exception); apps must NOT.
-5. Run `pnpm lint && pnpm typecheck` before committing.
+5. Run `pnpm check:push` before pushing (the same checks as the pre-push hook).
 6. Add `transpilePackages` in Next.js for workspace packages.
 7. Update `.env.example` when adding env vars.

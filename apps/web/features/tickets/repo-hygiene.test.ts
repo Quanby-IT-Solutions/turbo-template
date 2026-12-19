@@ -1,4 +1,15 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { execFileSync, spawnSync } from "node:child_process"
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -158,25 +169,12 @@ describe("pre-push runs lint and typecheck first", () => {
 		.scripts
 
 	it("names the base branch once, as the first command", () => {
-		expect(lines[0]).toMatch(/^BASE_BRANCH=\w[\w./-]*$/)
+		expect(lines[0]).toMatch(/^BASE_BRANCH=["']?\w[\w./-]*["']?$/)
 		expect(hook.match(/BASE_BRANCH=/g)).toHaveLength(1)
-	})
-
-	it("sets TURBO_SCM_BASE from that branch, so affected is not 'everything'", () => {
-		expect(hook).toMatch(/export TURBO_SCM_BASE=.*origin\/\$BASE_BRANCH/)
 		// Every remote ref goes through the variable, so renaming dev is one edit.
 		const remoteRefs = lines.join("\n").match(/origin\/\S+/g) ?? []
 		expect(remoteRefs.length).toBeGreaterThan(0)
 		for (const ref of remoteRefs) expect(ref).toMatch(/^origin\/\$BASE_BRANCH\b/)
-	})
-
-	it("runs lint and typecheck on affected workspaces before the tests", () => {
-		const check = lines.findIndex(line => /turbo run lint typecheck --affected\b/.test(line))
-		const tests = lines.findIndex(line => /turbo run test\b/.test(line))
-		expect(check).toBeGreaterThan(-1)
-		expect(tests).toBeGreaterThan(check)
-		// A failure must stop the push, so nothing may swallow the exit code.
-		expect(lines[check]).not.toMatch(/\|\||;|exit 0|--continue/)
 	})
 
 	it("one command reproduces the hook", () => {
@@ -187,9 +185,103 @@ describe("pre-push runs lint and typecheck first", () => {
 
 	it("AGENTS.md 'Before you finish' points to the hook and that command", () => {
 		const agents = read(".ruler/AGENTS.md")
-		const section = agents.slice(agents.indexOf("### Before you finish"))
-		const before = section.slice(0, section.indexOf("\n## "))
+		const start = agents.indexOf("### Before you finish")
+		expect(start).toBeGreaterThan(-1)
+		const section = agents.slice(start)
+		const end = section.indexOf("\n## ")
+		expect(end).toBeGreaterThan(-1)
+		const before = section.slice(0, end)
 		expect(before).toContain(".husky/pre-push")
 		expect(before).toContain("pnpm check:push")
+	})
+
+	// The hook itself, run the way husky runs it (`sh -e`) in a throwaway repo,
+	// with a stub `turbo` that records its arguments and can be told to fail.
+	function runHook(options: { withBase: boolean; failOn?: string }) {
+		const dir = mkdtempSync(join(tmpdir(), "pre-push-"))
+		try {
+			const git = (...args: string[]) =>
+				execFileSync(
+					"git",
+					[
+						"-c",
+						"user.name=t",
+						"-c",
+						"user.email=t@example.test",
+						"-c",
+						"commit.gpgsign=false",
+						...args,
+					],
+					{ cwd: dir, encoding: "utf8" }
+				).trim()
+			git("init", "-q", "-b", "dev")
+			writeFileSync(join(dir, "a.txt"), "a\n")
+			git("add", ".")
+			git("commit", "-q", "-m", "base")
+			const base = git("rev-parse", "HEAD")
+			if (options.withBase) git("update-ref", "refs/remotes/origin/dev", base)
+			git("checkout", "-q", "-b", "feature")
+			writeFileSync(join(dir, "b.txt"), "b\n")
+			git("add", ".")
+			git("commit", "-q", "-m", "change")
+
+			const bin = join(dir, "bin")
+			mkdirSync(bin)
+			const log = join(dir, "turbo.log")
+			writeFileSync(
+				join(bin, "turbo"),
+				[
+					"#!/bin/sh",
+					`echo "$* | base=\${TURBO_SCM_BASE:-}" >> "${log}"`,
+					'case "$*" in *"$FAIL_ON"*) [ -n "$FAIL_ON" ] && exit 1 ;; esac',
+					"exit 0",
+				].join("\n")
+			)
+			chmodSync(join(bin, "turbo"), 0o755)
+			// The shell inherits this process's environment and puts the stub first.
+			const result = spawnSync(
+				"sh",
+				[
+					"-c",
+					'PATH="$1:$PATH" FAIL_ON="$2" TURBO_SCM_BASE= sh -e "$3"',
+					"sh",
+					bin,
+					options.failOn ?? "",
+					join(root, ".husky/pre-push"),
+				],
+				{ cwd: dir, encoding: "utf8" }
+			)
+			const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []
+			return { status: result.status, stderr: result.stderr, calls, base }
+		} finally {
+			rmSync(dir, { recursive: true, force: true })
+		}
+	}
+
+	it("lints and typechecks affected workspaces against the merge base, then tests", () => {
+		const run = runHook({ withBase: true })
+		expect(run.status).toBe(0)
+		expect(run.calls).toEqual([
+			`run lint typecheck --affected --filter=!@repo/mobile --output-logs=errors-only --ui=stream | base=${run.base}`,
+			`run test --filter=!@repo/mobile | base=${run.base}`,
+		])
+	})
+
+	it("stops the push when lint or typecheck fails, before the tests", () => {
+		const run = runHook({ withBase: true, failOn: "lint typecheck" })
+		expect(run.status).not.toBe(0)
+		expect(run.calls).toHaveLength(1)
+		expect(run.calls[0]).toMatch(/^run lint typecheck /)
+	})
+
+	it("checks every workspace, and says so, when origin/dev is missing", () => {
+		// A single-branch or shallow clone has no origin/dev; an unresolvable
+		// TURBO_SCM_BASE would make turbo fail the push instead.
+		const run = runHook({ withBase: false })
+		expect(run.status).toBe(0)
+		expect(run.stderr).toContain("origin/dev not found")
+		expect(run.calls[0]).toBe(
+			"run lint typecheck --filter=!@repo/mobile --output-logs=errors-only --ui=stream | base="
+		)
 	})
 })

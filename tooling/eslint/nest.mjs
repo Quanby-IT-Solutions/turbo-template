@@ -57,7 +57,8 @@ export const apiConfig = defineConfig(
 			...typeSafetyRules,
 
 			// One permission system: the library's role and permission decorators
-			// and the marker aliases are banned everywhere, tests included.
+			// and the marker aliases are banned in every file this preset lints
+			// (backend `src/**`, unit specs included).
 			"no-restricted-imports": bannedAuthDecorators,
 		},
 	},

@@ -286,7 +286,7 @@ RBAC cache (fail-closed), because that one guards correctness.
 
 ## Authorization (RBAC)
 
-Every route handler carries exactly one access marker, the handler's own or else its controller's: `@RequirePermissions("resource:action")`, `@Authenticated()`, `@OptionalAuth()` or `@AllowAnonymous()` (enforced: lint rule `access-marker/require-access-marker` in `tooling/eslint/access-marker.mjs`; `RbacGuard` denies an unmarked route with 403; `apps/backend/test/access-markers.e2e-spec.ts` checks every registered route). `@RequirePermissions` has AND semantics: the caller must hold every listed permission. The library's `@Roles`, `@OrgRoles`, `@UserHasPermission`, `@MemberHasPermission` and the `Public`/`Optional` aliases are banned by lint.
+Every route handler carries exactly one access marker, the handler's own or else its controller's: `@RequirePermissions("resource:action")`, `@Authenticated()`, `@OptionalAuth()` or `@AllowAnonymous()` (enforced: lint rule `access-marker/require-access-marker` in `tooling/eslint/access-marker.mjs`; `RbacGuard` denies an unmarked route with 403; `apps/backend/test/access-markers.e2e-spec.ts` checks every registered route). `@RequirePermissions` has AND semantics: the caller must hold every listed permission. A handler's marker replaces its controller's entirely, so a controller-level `@RequirePermissions` is not a floor under a handler marked `@AllowAnonymous()`. The library's `@Roles`, `@OrgRoles`, `@UserHasPermission`, `@MemberHasPermission` and the `Public`/`Optional` aliases are banned by lint.
 
 ```typescript
 @RequirePermissions("posts:edit") // RbacGuard enforces; RbacService fails closed on unknown names

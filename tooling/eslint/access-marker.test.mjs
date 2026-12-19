@@ -76,10 +76,10 @@ void describe("require-access-marker", () => {
 				code: controller(`	@Authenticated()\n	@AllowAnonymous()\n	@Implement(c.x)\n	x() {}`),
 				errors: [{ messageId: "multiple", data: { name: "x", count: "2" } }],
 			},
-			{
-				code: controller(`	@RequirePermissions()\n	@Implement(c.x)\n	x() {}`),
+			...["", '""', "...[]", '"users:read", ""'].map(args => ({
+				code: controller(`	@RequirePermissions(${args})\n	@Implement(c.x)\n	x() {}`),
 				errors: [{ messageId: "emptyPermissions" }],
-			},
+			})),
 			{
 				// Two markers on the controller and none on the handler.
 				code: controller(`	@Implement(c.x)\n	x() {}`, "@Authenticated()\n@OptionalAuth()"),

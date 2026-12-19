@@ -82,10 +82,24 @@ const requireAccessMarker = {
 			return local === undefined ? undefined : (importedAs.get(local) ?? local)
 		}
 
-		/** @param {unknown} decorator */
-		function argumentCount(decorator) {
-			if (!isObject(decorator) || !isType(decorator.expression, "CallExpression")) return 0
-			return listOf(decorator.expression.arguments).length
+		/**
+		 * True when the permissions marker visibly names no usable key: no
+		 * arguments, an empty string, or a spread of an empty array. Keys built at
+		 * runtime are checked by RbacGuard, which denies an unusable one.
+		 *
+		 * @param {unknown} decorator
+		 */
+		function namesNoPermission(decorator) {
+			if (!isObject(decorator) || !isType(decorator.expression, "CallExpression")) return true
+			const args = listOf(decorator.expression.arguments)
+			if (args.length === 0) return true
+			return args.some(
+				arg =>
+					(isType(arg, "Literal") && arg.value === "") ||
+					(isType(arg, "SpreadElement") &&
+						isType(arg.argument, "ArrayExpression") &&
+						listOf(arg.argument.elements).length === 0)
+			)
 		}
 
 		/** @param {unknown} node */
@@ -121,7 +135,7 @@ const requireAccessMarker = {
 					})
 				} else if (
 					decoratorName(effective[0]) === "RequirePermissions" &&
-					argumentCount(effective[0]) === 0
+					namesNoPermission(effective[0])
 				) {
 					context.report({ node: target, messageId: "emptyPermissions", data: { name } })
 				}

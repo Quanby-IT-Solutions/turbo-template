@@ -1,7 +1,7 @@
 import { SetMetadata } from "@nestjs/common"
 
 /** Metadata key for {@link Authenticated}. Read by `RbacGuard` through `resolveAccessMarker`. */
-export const AUTHENTICATED_KEY = "authenticated"
+export const AUTHENTICATED_KEY = "access:authenticated"
 
 /**
  * Any signed-in user may call this route; no specific permission is needed.

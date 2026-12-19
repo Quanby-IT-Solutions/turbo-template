@@ -2,6 +2,8 @@ import { RequestMethod } from "@nestjs/common"
 import { METHOD_METADATA, PATH_METADATA } from "@nestjs/common/constants"
 import { DiscoveryModule, DiscoveryService, MetadataScanner, Reflector } from "@nestjs/core"
 import { Test, type TestingModule } from "@nestjs/testing"
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals"
 
 import { AppModule } from "@/app.module"
@@ -65,6 +67,30 @@ describe("every Nest route carries exactly one access marker", () => {
 				"DiagnosticsController.getSentryStatus",
 			])
 		)
+	})
+
+	it("discovers every controller in the source", () => {
+		// A module imported only under a flag (like DiagnosticsModule) would
+		// otherwise be skipped without a trace. Add any such module above.
+		const sourceControllers: string[] = []
+		const walk = (dir: string) => {
+			for (const entry of readdirSync(dir, { withFileTypes: true })) {
+				const full = join(dir, entry.name)
+				if (entry.isDirectory()) walk(full)
+				else if (entry.name.endsWith(".controller.ts")) {
+					const source = readFileSync(full, "utf8")
+					if (!source.includes("@Controller(")) continue
+					for (const [, name] of source.matchAll(/export class (\w+)/g)) {
+						if (name) sourceControllers.push(name)
+					}
+				}
+			}
+		}
+		// The e2e script runs from apps/backend (pnpm -F @repo/backend test:e2e).
+		walk(join(process.cwd(), "src"))
+		expect(sourceControllers.length).toBeGreaterThan(0)
+		const discovered = new Set(routes.map(r => r.route.split(".")[0]))
+		expect(sourceControllers.filter(name => !discovered.has(name))).toEqual([])
 	})
 
 	it("has no route without a marker, or with two", () => {

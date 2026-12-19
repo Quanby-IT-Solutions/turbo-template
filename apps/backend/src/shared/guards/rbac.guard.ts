@@ -60,10 +60,11 @@ export class RbacGuard implements CanActivate {
 		const access = resolveAccessMarker(this.reflector, context.getHandler(), context.getClass())
 		if (!access.ok) {
 			this.logger.warn({
-				event:
-					access.reason === "missing"
-						? "rbac.access_marker_missing"
-						: "rbac.access_marker_conflict",
+				event: {
+					missing: "rbac.access_marker_missing",
+					conflicting: "rbac.access_marker_conflict",
+					invalid: "rbac.access_marker_invalid",
+				}[access.reason],
 				route: `${context.getClass().name}.${context.getHandler().name}`,
 				expected: `exactly one of ${ACCESS_MARKERS}`,
 			})

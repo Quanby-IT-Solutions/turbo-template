@@ -124,6 +124,26 @@ describe("RbacGuard", () => {
 			expect(rbacService.hasAllPermissions).not.toHaveBeenCalled()
 		})
 
+		it.each([
+			["no key", []],
+			["an empty key", [""]],
+			["a non-string key", [undefined]],
+			["a valid key next to an empty one", ["users:read", ""]],
+		])(
+			"denies @RequirePermissions with %s, even under an anonymous controller",
+			async (_case, permissions) => {
+				// The handler meant to protect the route. Falling through to the
+				// controller's @AllowAnonymous() would make it public instead.
+				controllerMetadata = { [PUBLIC_KEY]: true }
+				handlerMetadata = { [REQUIRED_PERMISSIONS_KEY]: permissions }
+				await expect(guard.canActivate(buildContext())).rejects.toBeInstanceOf(ForbiddenException)
+				expect(rbacService.hasAllPermissions).not.toHaveBeenCalled()
+				expect(warn).toHaveBeenCalledWith(
+					expect.objectContaining({ event: "rbac.access_marker_invalid" })
+				)
+			}
+		)
+
 		it("denies two markers on the same handler instead of picking one", async () => {
 			handlerMetadata = { [AUTHENTICATED_KEY]: true, [PUBLIC_KEY]: true }
 			await expect(guard.canActivate(buildContext())).rejects.toBeInstanceOf(ForbiddenException)

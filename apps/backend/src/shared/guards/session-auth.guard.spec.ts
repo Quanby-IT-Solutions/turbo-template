@@ -3,6 +3,8 @@ import { Reflector } from "@nestjs/core"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
+import { AUTHENTICATED_KEY } from "@/shared/decorators/authenticated.decorator"
+
 import { resolveRequestSession, type RequestWithSession } from "./resolve-request-session"
 import { SessionAuthGuard } from "./session-auth.guard"
 
@@ -242,7 +244,25 @@ describe("SessionAuthGuard", () => {
 		const handler = function readSettings() {}
 		const controller = class SettingsController {}
 		Reflect.defineMetadata("PUBLIC", true, controller)
-		Reflect.defineMetadata("authenticated", true, handler)
+		Reflect.defineMetadata(AUTHENTICATED_KEY, true, handler)
+		const context = {
+			getType: () => "http",
+			getHandler: () => handler,
+			getClass: () => controller,
+			switchToHttp: () => ({ getRequest: () => ({ headers: {} }) }),
+		} as unknown as ExecutionContext
+
+		await expect(new SessionAuthGuard(new Reflector()).canActivate(context)).rejects.toBeInstanceOf(
+			UnauthorizedException
+		)
+	})
+
+	it("requires a session on an @Authenticated() handler in an @OptionalAuth() controller", async () => {
+		mockGetSession.mockResolvedValue(null)
+		const handler = function readDrafts() {}
+		const controller = class DraftsController {}
+		Reflect.defineMetadata("OPTIONAL", true, controller)
+		Reflect.defineMetadata(AUTHENTICATED_KEY, true, handler)
 		const context = {
 			getType: () => "http",
 			getHandler: () => handler,

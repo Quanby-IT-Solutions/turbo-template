@@ -64,11 +64,28 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_TITLE: ${{ steps.meta.outputs.title }}
+          ISSUE_NUMBER: ${{ steps.issue.outputs.number }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
+          # An explicit body replaces .github/pull_request_template.md, so append
+          # the template (with its reviewer checklist) from the pushed commit.
+          BODY_FILE="$(mktemp)"
+          printf 'Closes #%s\n\n' "$ISSUE_NUMBER" > "$BODY_FILE"
+          # Fetch to its own file and append only on success: on failure gh api
+          # prints the error JSON to stdout. A branch cut before the template
+          # existed falls back to the template on dev.
+          TEMPLATE_FILE="$(mktemp)"
+          TEMPLATE_PATH="repos/${{ github.repository }}/contents/.github/pull_request_template.md"
+          if gh api -H "Accept: application/vnd.github.raw" "${TEMPLATE_PATH}?ref=${HEAD_SHA}" > "$TEMPLATE_FILE" \
+            || gh api -H "Accept: application/vnd.github.raw" "${TEMPLATE_PATH}?ref=dev" > "$TEMPLATE_FILE"; then
+            cat "$TEMPLATE_FILE" >> "$BODY_FILE"
+          else
+            echo "::warning::PR template not found; opening the PR without it"
+          fi
           gh pr create \
             --draft \
             --base dev \
             --head "${{ github.ref_name }}" \
             --title "$PR_TITLE" \
-            --body "Closes #${{ steps.issue.outputs.number }}" \
+            --body-file "$BODY_FILE" \
             --repo "${{ github.repository }}"

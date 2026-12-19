@@ -1,0 +1,49 @@
+name: Guardrail loop
+
+# The correction-to-guardrail loop on a schedule (see tooling/eslint/README.md):
+# - Mondays: three random merged agent PRs for the weekly line-by-line read.
+# - The 1st of each month: guardrail issues filed and shipped in the last 30 days.
+# Results go to the job summary. Run either one by hand with workflow_dispatch.
+on:
+  schedule:
+    - cron: "0 1 * * 1"
+    - cron: "0 2 1 * *"
+  workflow_dispatch:
+    inputs:
+      command:
+        description: Which part of the loop to run
+        type: choice
+        options: [sample, report]
+        default: report
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  guardrail-loop:
+    name: Guardrail loop
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tooling/eslint
+
+      - name: Run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMAND: ${{ github.event_name == 'workflow_dispatch' && inputs.command || (github.event.schedule == '0 1 * * 1' && 'sample' || 'report') }}
+        run: |
+          OUTPUT="$(node tooling/eslint/guardrail-loop.mjs "$COMMAND")"
+          echo "$OUTPUT"
+          {
+            echo "## Guardrail loop: ${COMMAND}"
+            echo
+            echo '```'
+            echo "$OUTPUT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

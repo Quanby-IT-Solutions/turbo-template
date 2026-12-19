@@ -1,0 +1,51 @@
+name: Guardrail
+description: A review correction you have made before. It becomes a check, so it is made only once.
+title: "Guardrail: "
+labels: ["guardrail"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill this in when a review corrects a mistake that has been corrected before.
+        How a guardrail ships: `tooling/eslint/README.md`.
+  - type: textarea
+    id: bad-pattern
+    attributes:
+      label: Bad pattern
+      description: What keeps being written. A short code snippet is best.
+      render: typescript
+    validations:
+      required: true
+  - type: textarea
+    id: correct-alternative
+    attributes:
+      label: Correct alternative
+      description: What to write instead, in one line. This becomes the check's message, so name the fix.
+    validations:
+      required: true
+  - type: textarea
+    id: example-files
+    attributes:
+      label: Example files
+      description: Where it happened (file paths, PR links). These become the check's test cases.
+    validations:
+      required: true
+  - type: dropdown
+    id: check-type
+    attributes:
+      label: Proposed check type
+      description: Prefer the first that works. An API change removes the wrong choice; a check catches it; prose is last.
+      options:
+        - API change (make the wrong code impossible to write)
+        - Lint rule (tooling/eslint)
+        - Test (structural or architecture test)
+        - Type (make it a type error)
+    validations:
+      required: true
+  - type: textarea
+    id: why-not-api
+    attributes:
+      label: Why not an API change?
+      description: Only if you chose a check. Why the wrong choice cannot be removed instead.
+    validations:
+      required: false

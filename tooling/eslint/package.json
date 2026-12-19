@@ -15,8 +15,8 @@
 		"lint": "eslint --flag unstable_native_nodejs_ts_config \"**/*.mjs\" --max-warnings 0",
 		"lint:fix": "eslint --flag unstable_native_nodejs_ts_config \"**/*.mjs\" --fix",
 		"typecheck": "tsc --noEmit",
-		"test": "node --test type-safety.test.mjs access-marker.test.mjs",
-		"test:cov": "node --test type-safety.test.mjs access-marker.test.mjs"
+		"test": "node --test type-safety.test.mjs access-marker.test.mjs guardrail-loop.test.mjs",
+		"test:cov": "node --test type-safety.test.mjs access-marker.test.mjs guardrail-loop.test.mjs"
 	},
 	"dependencies": {
 		"@eslint/compat": "^1.4.1",

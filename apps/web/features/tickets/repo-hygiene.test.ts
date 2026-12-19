@@ -288,3 +288,88 @@ describe("pre-push runs lint and typecheck first", () => {
 		)
 	})
 })
+
+describe("a repeated review correction becomes a guardrail", () => {
+	// Each correction a reviewer has made before is filed as a guardrail issue,
+	// so it is made only once. The PR template asks; the issue form captures
+	// what the check needs; tooling/eslint/README.md holds the checklist.
+	const CHECKBOX = "This review corrected a mistake I've corrected before → filed a guardrail issue"
+
+	it("the PR template has the reviewer checkbox and a place to link the issue", () => {
+		const template = read(".github/pull_request_template.md")
+		expect(template).toContain(`- [ ] ${CHECKBOX}`)
+		expect(template).toMatch(/Guardrail issue:\s*#?/i)
+	})
+
+	it.each([".github/workflows/auto-draft-pr.yml", ".github/workflows/auto-draft-pr-linear.yml"])(
+		"%s keeps the template sections in the PR body it writes",
+		path => {
+			const workflow = read(path)
+			// The real fetch, not just a mention: the template is read from the repo...
+			expect(workflow).toMatch(
+				/TEMPLATE_PATH="repos\/[^"\n]*contents\/\.github\/pull_request_template\.md"/
+			)
+			expect(workflow).toMatch(/gh api [^\n]*"\$\{TEMPLATE_PATH\}\?ref=/)
+			// ...appended only when the fetch succeeded (a failed gh api prints error JSON)...
+			expect(workflow).toMatch(/then\s+cat "\$TEMPLATE_FILE" >> "\$BODY_FILE"/)
+			expect(workflow).not.toMatch(/gh api [^\n]*(\\\n[^\n]*)*>> "\$BODY_FILE"/)
+			// ...and the PR is created from that body.
+			expect(workflow).toMatch(/--body-file "\$BODY_FILE"/)
+		}
+	)
+
+	it("the guardrail issue form captures pattern, alternative, examples and check type", () => {
+		const form = read(".github/ISSUE_TEMPLATE/guardrail.yml")
+		expect(form).toMatch(/^labels:\s*\[\s*"?guardrail"?\s*\]/m)
+		for (const id of ["bad-pattern", "correct-alternative", "example-files", "check-type"]) {
+			expect(form).toMatch(new RegExp(`id:\\s*${id}\\b`))
+		}
+		for (const kind of ["API change", "Lint rule", "Test", "Type"]) {
+			expect(form).toContain(kind)
+		}
+		// Required, so an issue cannot be filed without what the check needs.
+		expect(form.match(/required:\s*true/g)?.length ?? 0).toBeGreaterThanOrEqual(4)
+	})
+
+	it("tooling/eslint/README.md carries the guardrail checklist and fix precedence", () => {
+		const readme = read("tooling/eslint/README.md")
+		for (const item of [
+			"names the correct alternative",
+			"RuleTester",
+			"allowlist",
+			"pointer",
+			"check-public-ids",
+			"API change",
+		]) {
+			expect(readme).toContain(item)
+		}
+		// Precedence: remove the bad choice with an API change, then a check, prose last.
+		const api = readme.indexOf("1. **API change")
+		const check = readme.indexOf("2. **Check")
+		const prose = readme.indexOf("3. **Prose")
+		expect(api).toBeGreaterThan(-1)
+		expect(check).toBeGreaterThan(api)
+		expect(prose).toBeGreaterThan(check)
+	})
+
+	it("a scheduled workflow runs the weekly sample and the monthly count", () => {
+		const workflow = read(".github/workflows/guardrail-loop.yml")
+		expect(workflow).toContain('cron: "0 1 * * 1"')
+		expect(workflow).toContain('cron: "0 2 1 * *"')
+		expect(workflow).toContain("workflow_dispatch")
+		expect(workflow).toContain("'sample'")
+		expect(workflow).toContain("'report'")
+		expect(workflow).toMatch(/node tooling\/eslint\/guardrail-loop\.mjs "\$COMMAND"/)
+		expect(workflow).toContain("GITHUB_STEP_SUMMARY")
+	})
+
+	it("README documents the weekly read-through and the monthly count", () => {
+		const readme = read("tooling/eslint/README.md")
+		expect(readme).toContain("pnpm guardrails:sample")
+		expect(readme).toContain("pnpm guardrails:report")
+		const rootScripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> })
+			.scripts
+		expect(rootScripts["guardrails:sample"]).toMatch(/guardrail-loop\.mjs sample/)
+		expect(rootScripts["guardrails:report"]).toMatch(/guardrail-loop\.mjs report/)
+	})
+})

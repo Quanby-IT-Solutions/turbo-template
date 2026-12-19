@@ -76,8 +76,13 @@ export function summarizePrs(prs) {
  */
 export function revertCount(subjects, prTitles) {
 	const isRevert = (/** @type {string} */ text) => text.startsWith('Revert "')
-	const viaPr = prTitles.filter(isRevert).length
-	const direct = subjects.filter(subject => isRevert(subject) && !/\(#\d+\)$/.test(subject)).length
+	const prReverts = prTitles.filter(isRevert)
+	// A rebase-merged revert PR lands with its own subject (no "(#N)"), equal to
+	// its title: it is already counted through the PR.
+	const direct = subjects.filter(
+		subject => isRevert(subject) && !/\(#\d+\)$/.test(subject) && !prReverts.includes(subject)
+	).length
+	const viaPr = prReverts.length
 	return viaPr + direct
 }
 
@@ -149,7 +154,7 @@ export function commentDensity(byWorkspace) {
  * @param {Array<{ id: number, minutes: number, conclusion: string | null }>} runs timed runs
  * @param {string[]} failedJobs "workflow / job" for each failed job attempt
  * @param {number | null} mergedPrs null when the PR count is unknown
- * @param {{ skipped?: number, truncatedAt?: number }} [gaps]
+ * @param {{ skipped?: number, truncatedAt?: number, jobLookupsFailed?: number }} [gaps]
  * @returns {CiSummary}
  */
 export function summarizeCi(runs, failedJobs, mergedPrs, gaps = {}) {
@@ -160,6 +165,10 @@ export function summarizeCi(runs, failedJobs, mergedPrs, gaps = {}) {
 	const notes = []
 	if (gaps.truncatedAt) {
 		notes.push(`over ${gaps.truncatedAt} runs; only the first ${gaps.truncatedAt} read`)
+	}
+	if (gaps.jobLookupsFailed) {
+		const n = gaps.jobLookupsFailed
+		notes.push(`jobs of ${n} failed run${n === 1 ? "" : "s"} not read`)
 	}
 	if (gaps.skipped) notes.push(`${gaps.skipped} run${gaps.skipped === 1 ? "" : "s"} not timed`)
 	return {
@@ -214,9 +223,11 @@ export function renderReport(months, generatedAt) {
 		row("CI minutes (wall clock)", m =>
 			m.ci ? (m.ci.incomplete ? `${m.ci.minutes} (${m.ci.incomplete})` : m.ci.minutes) : null
 		),
-		row("CI minutes per merged PR", m =>
-			m.ci && m.ci.minutesPerPr === null ? "n/a" : m.ci?.minutesPerPr
-		),
+		row("CI minutes per merged PR", m => {
+			if (!m.ci) return null
+			if (m.ci.minutesPerPr === null) return "n/a"
+			return m.ci.incomplete ? `${m.ci.minutesPerPr} (incomplete)` : m.ci.minutesPerPr
+		}),
 		row("Performance improvements / regressions", () => "not yet measured"),
 		"",
 	]
@@ -503,6 +514,7 @@ function ciIn(repo, month, mergedPrs) {
 	}
 	/** @type {string[]} */
 	const failedJobs = []
+	let jobLookupsFailed = 0
 	// A failed run, or one that was re-run (a flaky job retried to green): read
 	// every attempt's jobs, not only the latest.
 	for (const r of listed.filter(r => r.conclusion === "failure" || r.run_attempt > 1)) {
@@ -515,11 +527,12 @@ function ciIn(repo, month, mergedPrs) {
 				'.jobs[] | select(.conclusion == "failure") | .name',
 			])
 		)
+		if (jobs === null) jobLookupsFailed++
 		for (const job of (jobs ?? "").split("\n").filter(Boolean)) {
 			failedJobs.push(`${r.name} / ${job}`)
 		}
 	}
-	return summarizeCi(timed, failedJobs, mergedPrs, { skipped, truncatedAt })
+	return summarizeCi(timed, failedJobs, mergedPrs, { skipped, truncatedAt, jobLookupsFailed })
 }
 
 /** @param {string[]} args */

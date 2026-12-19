@@ -81,6 +81,10 @@ describe("revertCount", () => {
 		)
 	})
 
+	it("counts a rebase-merged revert PR once, not by both its title and its commit", () => {
+		assert.equal(revertCount(['Revert "feat: x (#12)"'], ['Revert "feat: x (#12)"']), 1)
+	})
+
 	it("counts a revert merged with a merge commit from its PR title, once", () => {
 		assert.equal(
 			revertCount(
@@ -178,6 +182,13 @@ describe("summarizeCi", () => {
 		assert.equal(summarizeCi(runs, [], null).minutesPerPr, null)
 	})
 
+	it("says when a failed run's jobs could not be read", () => {
+		assert.equal(
+			summarizeCi(runs, [], 5, { jobLookupsFailed: 2 }).incomplete,
+			"jobs of 2 failed runs not read"
+		)
+	})
+
 	it("says when some runs could not be timed or the list was cut off", () => {
 		const timed = runs.slice(0, 2)
 		assert.equal(summarizeCi(timed, [], 5, { skipped: 1 }).incomplete, "1 run not timed")
@@ -271,6 +282,13 @@ describe("renderReport", () => {
 			ci: { ...month.ci, incomplete: "1 run not timed" },
 		})
 		assert.equal(line, "| CI minutes (wall clock) | 15 (1 run not timed) |")
+	})
+
+	it("flags minutes per PR too when the minutes are incomplete", () => {
+		assert.equal(
+			rowOf("CI minutes per merged PR", { ci: { ...month.ci, incomplete: "1 run not timed" } }),
+			"| CI minutes per merged PR | 3 (incomplete) |"
+		)
 	})
 
 	it("shows a metric that could not be gathered as not measured instead of failing", () => {

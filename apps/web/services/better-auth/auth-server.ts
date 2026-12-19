@@ -1,3 +1,5 @@
+import "server-only"
+
 import { cache } from "react"
 import { unstable_rethrow } from "next/navigation"
 import { type betterAuth } from "better-auth"

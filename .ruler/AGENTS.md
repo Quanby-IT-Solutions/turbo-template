@@ -35,7 +35,7 @@ Local dev ports: web `:3001`, backend `:3000` (API at `/api/v1`, docs at `/api/v
 
 ### Monorepo conventions
 
-- Import shared code through `@repo/*` aliases (`@repo/contracts`, `@repo/db`, `@repo/db/schema`, `@repo/auth`). Never use relative paths across workspace boundaries.
+- Import shared code through `@repo/*` aliases and their public exports, in the allowed direction only; in `apps/web`, server modules start with `import "server-only"` (enforced: `tooling/eslint/boundaries.mjs`).
 - Keep features isolated in their own folders (`features/<name>/` on web, `modules/v1/<name>/` on backend, `features/<name>/` on mobile).
 - API contracts are the single source of truth. Define or change endpoints in `packages/contracts/` first, then implement them on the backend and consume them on clients.
 - Database schema changes go through `packages/db/src/schema/` and `pnpm db:generate` / `pnpm db:push`.

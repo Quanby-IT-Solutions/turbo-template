@@ -8,6 +8,7 @@ import reactHooks from "eslint-plugin-react-hooks"
 import { defineConfig } from "eslint/config"
 import tseslint from "typescript-eslint"
 
+import { boundariesPlugin } from "./boundaries.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -91,6 +92,15 @@ export const appConfig = defineConfig(
 	},
 	// TanStack Query
 	...pluginQuery.configs["flat/recommended"],
+	// Workspace boundaries and dependency direction (tooling/eslint/boundaries.mjs)
+	{
+		files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"],
+		plugins: { boundaries: boundariesPlugin },
+		rules: {
+			"boundaries/workspace-imports": "error",
+			"boundaries/server-only": "error",
+		},
+	},
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

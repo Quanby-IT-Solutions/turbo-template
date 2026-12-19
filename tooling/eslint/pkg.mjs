@@ -4,6 +4,7 @@ import prettier from "eslint-config-prettier"
 import { defineConfig } from "eslint/config"
 import tseslint from "typescript-eslint"
 
+import { boundariesPlugin } from "./boundaries.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -50,6 +51,12 @@ export const packageConfig = defineConfig(
 			"@typescript-eslint/require-await": "off",
 			...typeSafetyRules,
 		},
+	},
+	// Workspace boundaries and dependency direction (tooling/eslint/boundaries.mjs)
+	{
+		files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"],
+		plugins: { boundaries: boundariesPlugin },
+		rules: { "boundaries/workspace-imports": "error" },
 	},
 	// `any` in product code: an error that names the fix
 	anyGuidance,

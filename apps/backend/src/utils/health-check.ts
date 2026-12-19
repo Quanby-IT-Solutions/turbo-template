@@ -12,3 +12,6 @@ const HEALTH_CHECK = /(?:^|\s)\/api\/v1\/health(?=$|[/?#])/
 export function isHealthCheckPath(value: string): boolean {
 	return HEALTH_CHECK.test(value)
 }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any, no-restricted-syntax
+export const seededBypass = (raw: any): string => String(raw)

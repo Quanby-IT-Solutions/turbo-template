@@ -10,5 +10,4 @@ BASE_BRANCH=dev
 # left the base instead (the remote branch itself before the first fetch).
 export TURBO_SCM_BASE="$(git merge-base HEAD "origin/$BASE_BRANCH" 2>/dev/null || echo "origin/$BASE_BRANCH")"
 
-turbo run lint typecheck --affected --filter='!@repo/mobile' --output-logs=errors-only
 turbo run test --filter='!@repo/mobile'

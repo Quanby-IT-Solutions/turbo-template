@@ -1,4 +1,15 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { execFileSync, spawnSync } from "node:child_process"
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -146,5 +157,134 @@ describe("lint is a hard gate", () => {
 	it("turbo never caches lint:fix, which rewrites sources", () => {
 		const turbo = JSON.parse(read("turbo.json")) as { tasks: Record<string, { cache?: boolean }> }
 		expect(turbo.tasks["lint:fix"]?.cache).toBe(false)
+	})
+})
+
+describe("pre-push runs lint and typecheck first", () => {
+	// Lint and typecheck failures should stop a push on the machine that made
+	// them, not surface minutes later in CI.
+	const hook = read(".husky/pre-push")
+	const lines = hook.split("\n").filter(line => line.trim() && !line.trim().startsWith("#"))
+	const rootScripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> })
+		.scripts
+
+	it("names the base branch once, as the first command", () => {
+		expect(lines[0]).toMatch(/^BASE_BRANCH=["']?\w[\w./-]*["']?$/)
+		expect(hook.match(/BASE_BRANCH=/g)).toHaveLength(1)
+		// Every remote ref goes through the variable, so renaming dev is one edit.
+		const remoteRefs = lines.join("\n").match(/origin\/\S+/g) ?? []
+		expect(remoteRefs.length).toBeGreaterThan(0)
+		for (const ref of remoteRefs) expect(ref).toMatch(/^origin\/\$BASE_BRANCH\b/)
+	})
+
+	it("one command reproduces the hook", () => {
+		// Husky 9 runs hooks with `sh -e`, so a failed check stops the script. The
+		// manual command must too, or a lint failure would fall through to tests.
+		expect(rootScripts["check:push"]).toBe("sh -e .husky/pre-push")
+	})
+
+	it("AGENTS.md 'Before you finish' points to the hook and that command", () => {
+		const agents = read(".ruler/AGENTS.md")
+		const start = agents.indexOf("### Before you finish")
+		expect(start).toBeGreaterThan(-1)
+		const section = agents.slice(start)
+		const end = section.indexOf("\n## ")
+		expect(end).toBeGreaterThan(-1)
+		const before = section.slice(0, end)
+		expect(before).toContain(".husky/pre-push")
+		expect(before).toContain("pnpm check:push")
+	})
+
+	const CLEAN_GIT_ENV =
+		"unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_PREFIX;"
+
+	// The hook itself, run the way husky runs it (`sh -e`) in a throwaway repo,
+	// with a stub `turbo` that records its arguments and can be told to fail.
+	function runHook(options: { withBase: boolean; failOn?: string }) {
+		const dir = mkdtempSync(join(tmpdir(), "pre-push-"))
+		try {
+			// Run inside a shell that drops git's location variables. A hook in a
+			// linked worktree exports GIT_DIR, and inheriting it would point these
+			// commands at the real repository instead of the throwaway one.
+			const git = (...args: string[]) =>
+				execFileSync(
+					"sh",
+					[
+						"-c",
+						`${CLEAN_GIT_ENV} exec git -c user.name=t -c user.email=t@example.test -c commit.gpgsign=false "$@"`,
+						"sh",
+						...args,
+					],
+					{ cwd: dir, encoding: "utf8" }
+				).trim()
+			git("init", "-q", "-b", "dev")
+			writeFileSync(join(dir, "a.txt"), "a\n")
+			git("add", ".")
+			git("commit", "-q", "-m", "base")
+			const base = git("rev-parse", "HEAD")
+			if (options.withBase) git("update-ref", "refs/remotes/origin/dev", base)
+			git("checkout", "-q", "-b", "feature")
+			writeFileSync(join(dir, "b.txt"), "b\n")
+			git("add", ".")
+			git("commit", "-q", "-m", "change")
+
+			const bin = join(dir, "bin")
+			mkdirSync(bin)
+			const log = join(dir, "turbo.log")
+			writeFileSync(
+				join(bin, "turbo"),
+				[
+					"#!/bin/sh",
+					`echo "$* | base=\${TURBO_SCM_BASE:-}" >> "${log}"`,
+					'case "$*" in *"$FAIL_ON"*) [ -n "$FAIL_ON" ] && exit 1 ;; esac',
+					"exit 0",
+				].join("\n")
+			)
+			chmodSync(join(bin, "turbo"), 0o755)
+			// The shell inherits this process's environment and puts the stub first.
+			const result = spawnSync(
+				"sh",
+				[
+					"-c",
+					`${CLEAN_GIT_ENV} PATH="$1:$PATH" FAIL_ON="$2" TURBO_SCM_BASE= sh -e "$3"`,
+					"sh",
+					bin,
+					options.failOn ?? "",
+					join(root, ".husky/pre-push"),
+				],
+				{ cwd: dir, encoding: "utf8" }
+			)
+			const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []
+			return { status: result.status, stderr: result.stderr, calls, base }
+		} finally {
+			rmSync(dir, { recursive: true, force: true })
+		}
+	}
+
+	it("lints and typechecks affected workspaces against the merge base, then tests", () => {
+		const run = runHook({ withBase: true })
+		expect(run.status).toBe(0)
+		expect(run.calls).toEqual([
+			`run lint typecheck --affected --filter=!@repo/mobile --output-logs=errors-only --ui=stream | base=${run.base}`,
+			`run test --filter=!@repo/mobile | base=${run.base}`,
+		])
+	})
+
+	it("stops the push when lint or typecheck fails, before the tests", () => {
+		const run = runHook({ withBase: true, failOn: "lint typecheck" })
+		expect(run.status).not.toBe(0)
+		expect(run.calls).toHaveLength(1)
+		expect(run.calls[0]).toMatch(/^run lint typecheck /)
+	})
+
+	it("checks every workspace, and says so, when origin/dev is missing", () => {
+		// A single-branch or shallow clone has no origin/dev; an unresolvable
+		// TURBO_SCM_BASE would make turbo fail the push instead.
+		const run = runHook({ withBase: false })
+		expect(run.status).toBe(0)
+		expect(run.stderr).toContain("no merge base with origin/dev")
+		expect(run.calls[0]).toBe(
+			"run lint typecheck --filter=!@repo/mobile --output-logs=errors-only --ui=stream | base="
+		)
 	})
 })

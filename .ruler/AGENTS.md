@@ -60,13 +60,7 @@ Local dev ports: web `:3001`, backend `:3000` (API at `/api/v1`, docs at `/api/v
 
 ### Before you finish
 
-Run these from the repo root and fix every failure:
-
-```bash
-pnpm lint && pnpm typecheck
-pnpm format:fix
-pnpm test            # when you touched logic covered by tests
-```
+`git push` runs `.husky/pre-push`: lint and typecheck on the workspaces you changed (and those that depend on them), then the unit tests. It checks your working tree, uncommitted files included. Run the same checks before you finish with `pnpm check:push`, and fix every failure. Then run `pnpm format:fix`.
 
 ## Agents and Skills
 

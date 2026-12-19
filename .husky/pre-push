@@ -1,1 +1,24 @@
-turbo test --filter='!@repo/mobile'
+# The branch "affected" is measured against. A project that renames dev
+# changes only this line.
+BASE_BRANCH=dev
+
+# Before a push leaves the machine: lint and typecheck the workspaces this
+# branch changed (and the ones that depend on them), then run the unit tests.
+# `pnpm check:push` runs this file. It checks the working tree, so uncommitted
+# and untracked files count too. Changes to root-only files (no workspace) are
+# left to CI.
+#
+# Turbo's --affected compares with `main` by default, which this repo does not
+# have. Compare with the point where this branch left origin/$BASE_BRANCH. When
+# there is no merge base (no such ref, or a shallow clone), check every
+# workspace rather than fail the push.
+if base=$(git merge-base HEAD "origin/$BASE_BRANCH" 2>/dev/null); then
+	export TURBO_SCM_BASE="$base"
+	scope=--affected
+else
+	echo "pre-push: no merge base with origin/$BASE_BRANCH, so every workspace is checked. Fetch it (git fetch origin $BASE_BRANCH, or git fetch --unshallow in a shallow clone) to check only what changed." >&2
+	scope=
+fi
+
+turbo run lint typecheck $scope --filter='!@repo/mobile' --output-logs=errors-only --ui=stream
+turbo run test --filter='!@repo/mobile'

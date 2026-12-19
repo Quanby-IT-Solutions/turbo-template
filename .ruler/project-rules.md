@@ -58,7 +58,7 @@ import { todos } from "@repo/db/schema"
 ## Development Workflow
 
 1. Use `pnpm` for all package management
-2. Run `pnpm lint && pnpm typecheck` before committing
+2. Run `pnpm check:push` before pushing (the same checks as the pre-push hook)
 3. Run `pnpm format:fix` to fix formatting issues
 4. Update `.env.example` and `env.ts` when adding environment variables
 5. Keep features isolated in their own folders

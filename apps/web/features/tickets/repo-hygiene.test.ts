@@ -164,6 +164,10 @@ describe("pre-push runs lint and typecheck first", () => {
 
 	it("sets TURBO_SCM_BASE from that branch, so affected is not 'everything'", () => {
 		expect(hook).toMatch(/export TURBO_SCM_BASE=.*origin\/\$BASE_BRANCH/)
+		// Every remote ref goes through the variable, so renaming dev is one edit.
+		const remoteRefs = lines.join("\n").match(/origin\/\S+/g) ?? []
+		expect(remoteRefs.length).toBeGreaterThan(0)
+		for (const ref of remoteRefs) expect(ref).toMatch(/^origin\/\$BASE_BRANCH\b/)
 	})
 
 	it("runs lint and typecheck on affected workspaces before the tests", () => {

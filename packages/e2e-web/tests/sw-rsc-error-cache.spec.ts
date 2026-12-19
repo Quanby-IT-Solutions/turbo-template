@@ -37,35 +37,42 @@ function trackWorkerErrors(page: Page): string[] {
 	return errors
 }
 
+type CachedFlight = { cache: string; url: string; status: number; error: boolean; length: number }
+
+// Runs in the service worker when one is registered, else in the page.
+async function readCachedFlights({
+	pathname,
+	source,
+}: {
+	pathname: string
+	source: string
+}): Promise<CachedFlight[]> {
+	if (!("caches" in self)) return []
+	const row = new RegExp(source)
+	const hits: CachedFlight[] = []
+	for (const name of await caches.keys()) {
+		const cache = await caches.open(name)
+		for (const request of await cache.keys()) {
+			if (new URL(request.url).pathname !== pathname) continue
+			const stored = await cache.match(request)
+			if (!stored) continue
+			const text = await stored.text()
+			hits.push({
+				cache: name,
+				url: request.url,
+				status: stored.status,
+				error: row.test(text),
+				length: text.length,
+			})
+		}
+	}
+	return hits
+}
+
 async function cachedFlights(page: Page, pathname: string) {
 	const worker = page.context().serviceWorkers()[0]
-	const target = worker ?? page
-	return target.evaluate(
-		async ({ pathname: path, source }) => {
-			if (!("caches" in self)) return []
-			const row = new RegExp(source)
-			const hits: { cache: string; url: string; status: number; error: boolean; length: number }[] =
-				[]
-			for (const name of await caches.keys()) {
-				const cache = await caches.open(name)
-				for (const request of await cache.keys()) {
-					if (new URL(request.url).pathname !== path) continue
-					const stored = await cache.match(request)
-					if (!stored) continue
-					const text = await stored.text()
-					hits.push({
-						cache: name,
-						url: request.url,
-						status: stored.status,
-						error: row.test(text),
-						length: text.length,
-					})
-				}
-			}
-			return hits
-		},
-		{ pathname, source: FLIGHT_ERROR_ROW.source }
-	)
+	const arg = { pathname, source: FLIGHT_ERROR_ROW.source }
+	return worker ? worker.evaluate(readCachedFlights, arg) : page.evaluate(readCachedFlights, arg)
 }
 
 test.describe("page data cache", () => {
@@ -84,7 +91,7 @@ test.describe("page data cache", () => {
 		await page.goto("/")
 		await settleServiceWorker(page)
 		await expect
-			.poll(() => page.evaluate(() => navigator.serviceWorker.controller != null))
+			.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
 			.toBe(true)
 
 		const origin = new URL(page.url()).origin

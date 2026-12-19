@@ -61,7 +61,7 @@ export const appConfig = defineConfig(
 	{
 		files: ["**/*.ts", "**/*.tsx"],
 		plugins: {
-			react: react,
+			react,
 		},
 		settings: {
 			react: {

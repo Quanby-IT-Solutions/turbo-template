@@ -3,6 +3,7 @@ import { expect, test, type Cookie, type Page } from "@playwright/test"
 
 import { ADMIN_AUTH_FILE, USER_B_AUTH_FILE } from "../constants"
 import { ACCOUNTS, installSessionReadRecovery, signInAs, signOutToLogin } from "../fixtures"
+import { e2eWarn } from "../log"
 import { gotoAndSettle, settleServiceWorker } from "../service-worker"
 
 test.beforeEach(async ({ page }) => {
@@ -142,8 +143,7 @@ test.describe("persisted cache isolation", () => {
 		} else {
 			// Fall back to the standard test account: the session-exclusion half of
 			// the fix is still provable without the directory.
-			// eslint-disable-next-line no-console
-			console.warn("[wc-1] admin unavailable; directory check skipped")
+			e2eWarn("[wc-1] admin unavailable; directory check skipped")
 			await useStoredSession(page, USER_B_AUTH_FILE)
 		}
 

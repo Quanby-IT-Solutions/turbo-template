@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { signInRetryDelayMs } from "../fixtures"
+import { e2eLog } from "../log"
 
 /**
  * Deliberate `sign-in/email` call. It lives in the `chromium-auth-negative`
@@ -51,7 +52,7 @@ test("shows an error and stays on /login with invalid credentials", async ({ pag
 	for (let retry = 1; retry <= 2 && response.status() === 429; retry++) {
 		const retryAfter = response.headers()["x-retry-after"]
 		const waitMs = signInRetryDelayMs(retryAfter)
-		console.log(
+		e2eLog(
 			`[e2e] sign-in/email 429; waiting ${waitMs}ms (x-retry-after=${retryAfter ?? "absent"}) before retry ${retry}`
 		)
 		await page.waitForTimeout(waitMs)

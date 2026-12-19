@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { e2eLog } from "../log"
 import { gotoAndSettle, settleServiceWorker } from "../service-worker"
 
 /**
@@ -23,7 +24,7 @@ const VERIFY_TOKEN = "wc2-verify-token-def456"
  */
 async function serviceWorkerReady(page: Page): Promise<boolean> {
 	await settleServiceWorker(page)
-	return page.evaluate(() => navigator.serviceWorker?.controller != null)
+	return page.evaluate(() => Boolean(navigator.serviceWorker?.controller))
 }
 
 /** Every URL held in every Cache Storage bucket for this origin. */
@@ -56,8 +57,7 @@ test("no token-bearing URL is ever written to a cache", async ({ page }) => {
 	await page.waitForTimeout(1500)
 
 	const urls = await cachedUrls(page)
-	// eslint-disable-next-line no-console
-	console.log("CACHED URLS:", JSON.stringify(urls, null, 2))
+	e2eLog("CACHED URLS:", JSON.stringify(urls, null, 2))
 
 	// Guard against a vacuous pass: the SW must be caching *something*.
 	expect(urls.length).toBeGreaterThan(0)
@@ -85,10 +85,8 @@ test("the offline fallback does not impersonate an authenticated page", async ({
 	try {
 		const response = await page.goto("/dashboard").catch(() => null)
 		const body = await page.evaluate(() => document.body?.innerText ?? "").catch(() => "")
-		// eslint-disable-next-line no-console
-		console.log("OFFLINE /dashboard status:", response?.status() ?? "navigation failed")
-		// eslint-disable-next-line no-console
-		console.log("OFFLINE /dashboard body:", body.slice(0, 120))
+		e2eLog("OFFLINE /dashboard status:", response?.status() ?? "navigation failed")
+		e2eLog("OFFLINE /dashboard body:", body.slice(0, 120))
 
 		// The request must fail honestly rather than render the generic
 		// offline shell as though it were the dashboard.

@@ -9,6 +9,7 @@ import {
 	resolveE2eAdminPassword,
 	resolveE2eUserPassword,
 } from "./e2e-env.ts"
+import { e2eLog } from "./log.ts"
 import { pageShowsFailedSessionRead } from "./session-read-recovery.ts"
 
 /**
@@ -141,7 +142,7 @@ async function authenticate(
 			const { cookies } = await api.storageState()
 			await page.context().addCookies(cookies)
 			await api.dispose()
-			console.log(`[e2e] sign-in/email 200 for ${account.email}`)
+			e2eLog(`[e2e] sign-in/email 200 for ${account.email}`)
 			return { ok: true, detail: "", account }
 		}
 
@@ -169,7 +170,7 @@ async function authenticate(
 		detail = `${status} ${body}`
 		if (status !== 429 || attempt === 3) break
 		const waitMs = signInRetryDelayMs(retryAfter)
-		console.log(
+		e2eLog(
 			`[e2e] sign-in/email 429 for ${account.email}; waiting ${waitMs}ms (x-retry-after=${retryAfter ?? "absent"}) before retry ${attempt}`
 		)
 		await page.waitForTimeout(waitMs)
@@ -207,7 +208,7 @@ export async function trySignInAs(page: Page, role: TestRole): Promise<boolean> 
 	} catch (error) {
 		if (role === "admin" && error instanceof E2eAdminPasswordError) {
 			const missing = missingAdminPasswordVariables()
-			console.log(`trySignInAs("admin"): missing ${missing.join(" and ")}`)
+			e2eLog(`trySignInAs("admin"): missing ${missing.join(" and ")}`)
 			return false
 		}
 		throw error
@@ -405,11 +406,11 @@ export function installSessionReadRecovery(page: Page): void {
 		if (!(await looksSignedOut(requestedPath))) return response
 
 		const waitMs = await sessionReadDelayMs(page)
-		if (waitMs == null) return response
+		if (waitMs === null) return response
 		if (waitMs > 0) {
 			pushSessionReadCooldown(waitMs)
 			ensureHarnessTimeout(180_000)
-			console.log(`[e2e] get-session 429; waiting ${waitMs}ms (before repeating ${requestedUrl})`)
+			e2eLog(`[e2e] get-session 429; waiting ${waitMs}ms (before repeating ${requestedUrl})`)
 			await waitOutSessionReadCooldown()
 		}
 		return repeat()
@@ -457,10 +458,10 @@ export async function signOutToLogin(page: Page): Promise<void> {
 	const logout = page.getByRole("button", { name: /logout/i })
 	if (!(await logout.isVisible())) {
 		const waitMs = await sessionReadDelayMs(page)
-		if (waitMs != null) {
+		if (waitMs !== null) {
 			if (waitMs > 0) {
 				pushSessionReadCooldown(waitMs)
-				console.log(`[e2e] get-session 429; waiting ${waitMs}ms before sign-out`)
+				e2eLog(`[e2e] get-session 429; waiting ${waitMs}ms before sign-out`)
 				await waitOutSessionReadCooldown()
 			}
 			const tagged = page as SessionRecoveryPage
@@ -481,7 +482,7 @@ export async function signOutToLogin(page: Page): Promise<void> {
 			const retryAfter = response.headers()["x-retry-after"]
 			if (response.status() !== 429 || attempt === 3) break
 			const waitMs = signOutRetryDelayMs(retryAfter)
-			console.log(
+			e2eLog(
 				`[e2e] sign-out 429; waiting ${waitMs}ms (x-retry-after=${retryAfter ?? "absent"}) before retry ${attempt}`
 			)
 			await page.waitForTimeout(waitMs)

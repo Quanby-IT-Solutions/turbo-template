@@ -35,7 +35,7 @@ test("a server error on a protected page reaches the page under the service work
 	await page.goto("/")
 	await settleServiceWorker(page)
 	await expect
-		.poll(() => page.evaluate(() => navigator.serviceWorker.controller != null))
+		.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
 		.toBe(true)
 
 	const origin = new URL(page.url()).origin

@@ -5,9 +5,17 @@
 	"scripts": {
 		"test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test session-read-recovery.test.ts seed-hint.test.ts",
 		"test:e2e": "playwright test",
-		"show-report": "playwright show-report"
+		"show-report": "playwright show-report",
+		"lint": "eslint --flag unstable_native_nodejs_ts_config \"**/*.ts\" --max-warnings 0",
+		"lint:fix": "eslint --flag unstable_native_nodejs_ts_config \"**/*.ts\" --fix",
+		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.64.1"
+		"@playwright/test": "^1.64.1",
+		"@repo/eslint-config": "workspace:*",
+		"@repo/tsconfig": "workspace:*",
+		"@types/node": "catalog:",
+		"eslint": "catalog:",
+		"typescript": "catalog:"
 	}
 }

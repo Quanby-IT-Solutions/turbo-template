@@ -8,8 +8,8 @@ const ADMIN_HINT =
 const ORDINARY_USER_HINT =
 	"Run `pnpm db:seed:e2e`; it stores this run's password on the pre-verified user."
 
-describe("seedHintFor", () => {
-	it("names the admin seed and password variables", () => {
+void describe("seedHintFor", () => {
+	void it("names the admin seed and password variables", () => {
 		const hint = seedHintFor("admin")
 		assert.equal(hint, ADMIN_HINT)
 		assert.equal(hint.includes("pnpm db:seed"), true)
@@ -18,7 +18,7 @@ describe("seedHintFor", () => {
 		assert.equal(hint.includes("db:seed:e2e"), false)
 	})
 
-	it("keeps the ordinary-user seed hint for userA and userB", () => {
+	void it("keeps the ordinary-user seed hint for userA and userB", () => {
 		assert.equal(seedHintFor("userA"), ORDINARY_USER_HINT)
 		assert.equal(seedHintFor("userB"), ORDINARY_USER_HINT)
 	})

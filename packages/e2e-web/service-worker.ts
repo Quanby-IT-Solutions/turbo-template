@@ -67,7 +67,7 @@ export async function settleServiceWorker(page: Page): Promise<void> {
 				await new Promise(resolve => window.setTimeout(resolve, 0))
 
 				const client = window as Window & { serwist?: unknown }
-				return client.serwist != null && document.documentElement.dataset.e2eSw === token
+				return client.serwist !== undefined && document.documentElement.dataset.e2eSw === token
 			}, marker)
 		} catch (error) {
 			page.off("framenavigated", onNavigated)

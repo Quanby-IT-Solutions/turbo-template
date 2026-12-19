@@ -91,9 +91,30 @@ describe("lint is a hard gate", () => {
 				"packages/auth/package.json",
 				"packages/contracts/package.json",
 				"packages/db/package.json",
+				"packages/e2e-web/package.json",
 				"packages/observability/package.json",
+				"tooling/eslint/package.json",
 			])
 		)
+	})
+
+	// A workspace with TypeScript or ESLint-config sources and no `lint` script
+	// is code that CI never lints. Config-only folders (prettier, typescript)
+	// have no such sources.
+	it("every workspace with lintable sources has a lint script", () => {
+		const lintable = workspaces.filter(path => {
+			const dir = join(root, path, "..")
+			const names = [
+				...readdirSync(dir),
+				...(existsSync(join(dir, "src")) ? readdirSync(join(dir, "src")) : []),
+			]
+			return names.some(name => /\.(ts|tsx|mjs)$/.test(name) && !/\.config\.|\.d\.ts$/.test(name))
+		})
+		expect(lintable.filter(path => scripts(path).lint === undefined)).toEqual([])
+	})
+
+	it("the web e2e suite is typechecked", () => {
+		expect(scripts("packages/e2e-web/package.json").typecheck).toMatch(/^tsc --noEmit$/)
 	})
 
 	it.each(linted)("%s: lint fails on any warning and never fixes", path => {

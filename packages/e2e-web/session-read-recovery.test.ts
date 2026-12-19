@@ -3,8 +3,8 @@ import { describe, it } from "node:test"
 
 import { pageShowsFailedSessionRead } from "./session-read-recovery.ts"
 
-describe("pageShowsFailedSessionRead", () => {
-	it("repeats when the unavailable screen is showing after a protected navigation", () => {
+void describe("pageShowsFailedSessionRead", () => {
+	void it("repeats when the unavailable screen is showing after a protected navigation", () => {
 		assert.equal(
 			pageShowsFailedSessionRead({
 				requestedPath: "/dashboard",
@@ -15,7 +15,7 @@ describe("pageShowsFailedSessionRead", () => {
 		)
 	})
 
-	it("still repeats when a protected navigation lands on /login", () => {
+	void it("still repeats when a protected navigation lands on /login", () => {
 		assert.equal(
 			pageShowsFailedSessionRead({
 				requestedPath: "/submit-ticket",
@@ -26,7 +26,7 @@ describe("pageShowsFailedSessionRead", () => {
 		)
 	})
 
-	it("does not repeat a navigation that asked for /login", () => {
+	void it("does not repeat a navigation that asked for /login", () => {
 		assert.equal(
 			pageShowsFailedSessionRead({
 				requestedPath: "/login",
@@ -37,7 +37,7 @@ describe("pageShowsFailedSessionRead", () => {
 		)
 	})
 
-	it("does not repeat when the page is signed in", () => {
+	void it("does not repeat when the page is signed in", () => {
 		assert.equal(
 			pageShowsFailedSessionRead({
 				requestedPath: "/todos",

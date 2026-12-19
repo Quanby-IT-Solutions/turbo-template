@@ -91,6 +91,12 @@ ruleTester.run("workspace-imports", boundariesPlugin.rules["workspace-imports"],
 			errors: [{ messageId: "appImport" }],
 		},
 		{
+			// An app subpath from a package is still an app import, not a "use its exports".
+			code: 'import { x } from "@repo/web/core/lib/utils"',
+			filename: at("packages/db/src/a.ts"),
+			errors: [{ messageId: "appImport" }],
+		},
+		{
 			code: 'import { AUTH_CLIENT_ADDRESS_HEADER } from "../../../../packages/auth/src/client-address"',
 			filename: at("apps/backend/src/config/auth.config.spec.ts"),
 			errors: [
@@ -183,6 +189,10 @@ ruleTester.run("server-only", boundariesPlugin.rules["server-only"], {
 		},
 		{
 			code: '"use client"\nimport { type Access } from "@/features/dashboard/server/get-access"',
+			filename: at("apps/web/features/a.tsx"),
+		},
+		{
+			code: '"use client"\ntype T = typeof import("@/core/lib/cookie-utils")',
 			filename: at("apps/web/features/a.tsx"),
 		},
 		// A type import above server-only does not make it any less first.

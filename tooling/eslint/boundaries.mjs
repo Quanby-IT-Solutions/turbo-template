@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import * as path from "node:path"
 
 /**
@@ -38,7 +38,26 @@ const WORKSPACE = /^((?:apps|packages|tooling)\/[^/]+)(?:\/|$)/
 
 /** @param {string} file */
 function workspaceOf(file) {
-	return WORKSPACE.exec(path.relative(REPO_ROOT, file).split(path.sep).join("/"))?.[1]
+	return WORKSPACE.exec(path.relative(REPO_ROOT, realPath(file)).split(path.sep).join("/"))?.[1]
+}
+
+/**
+ * The real path, so a repo opened through a symlink (macOS /tmp, an editor's
+ * link) still maps to its workspace. A path that does not exist yet (an
+ * unsaved file, a test fixture) is resolved through its nearest real parent.
+ *
+ * @param {string} file
+ */
+function realPath(file) {
+	let dir = file
+	const rest = []
+	while (!existsSync(dir)) {
+		const parent = path.dirname(dir)
+		if (parent === dir) return file
+		rest.unshift(path.basename(dir))
+		dir = parent
+	}
+	return path.join(realpathSync(dir), ...rest)
 }
 
 /**
@@ -239,16 +258,17 @@ const workspaceImports = {
 			const pkg = repo[1] ?? ""
 			const target = byName(pkg)
 			if (!allowedByRule(source)) return notAllowed(node, source)
+			// An app, at any subpath, is never a package's dependency.
+			if (!rule && target && isApp(target.dir) && target.dir !== workspace) {
+				context.report({ node, messageId: "appImport", data: { source } })
+				return
+			}
 			if (repo[2] && target && !target.exports.includes(source)) {
 				context.report({
 					node,
 					messageId: "deepPath",
 					data: { source, entries: target.exports.join(", ") },
 				})
-				return
-			}
-			if (!rule && target && isApp(target.dir) && target.dir !== workspace) {
-				context.report({ node, messageId: "appImport", data: { source } })
 			}
 		})
 	},
@@ -367,7 +387,9 @@ const serverOnly = {
 					first.expression.value === "use client"
 			},
 			...onSources((node, source) => {
-				if (!isClient || isTypeOnly(node)) return
+				// Type-level references (`import type`, `typeof import()`) are erased.
+				const kind = /** @type {unknown} */ (Reflect.get(node, "type"))
+				if (!isClient || isTypeOnly(node) || kind === "TSImportType") return
 				const target = resolveWebImport(file, source)
 				if (
 					source === "server-only" ||

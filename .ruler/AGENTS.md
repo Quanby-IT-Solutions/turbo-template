@@ -103,7 +103,7 @@ The workflow skills are unmodified copies from open-source collections (each fol
 ```bash
 pnpm dev                 # all apps (watch)   | pnpm dev:web / dev:backend / dev:mobile
 pnpm build               # build everything
-pnpm lint | lint:fix     # ESLint
+pnpm lint | lint:fix     # ESLint: lint fails on any warning; only lint:fix rewrites files
 pnpm format | format:fix # Prettier
 pnpm typecheck           # tsc across workspaces
 pnpm test | test:cov     # unit tests (Flutter optional)

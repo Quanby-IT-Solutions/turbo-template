@@ -107,8 +107,8 @@ pnpm dev:mobile       # mobile (Flutter)
 ```bash
 pnpm build            # turbo run build
 pnpm start            # turbo run start
-pnpm lint             # ESLint (cached)
-pnpm lint:fix
+pnpm lint             # ESLint (cached, --max-warnings 0, no --fix)
+pnpm lint:fix         # turbo run lint:fix (auto-fix, local only)
 pnpm format           # Prettier check (cached)
 pnpm format:fix
 pnpm typecheck        # tsc --noEmit across packages

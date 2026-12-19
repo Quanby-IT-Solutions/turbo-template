@@ -72,7 +72,7 @@ export function summarizePrs(prs) {
  * @param {string[]} subjects
  */
 export function revertCount(subjects) {
-	return subjects.filter(subject => subject.startsWith('Revert "')).length
+	return subjects.filter(subject => /revert/i.test(subject)).length
 }
 
 /** Structural (architecture) tests: each case is one guardrail. Add new files here. */

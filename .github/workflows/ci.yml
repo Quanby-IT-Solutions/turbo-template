@@ -453,6 +453,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
-      # Root scripts use only Node built-ins, so no install is needed.
+      # Root scripts use only Node built-ins, so no install is needed. Node 22
+      # for the test-file glob and to match the repo's engines.
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+
       - name: Test scripts
         run: node --test "scripts/*.test.mjs"

@@ -40,23 +40,24 @@ describe("summarizePrs", () => {
 		{ number: 3, author: "bob", isAgent: true },
 		{ number: 4, author: "app/quanby-pr-bot", isAgent: true },
 		{ number: 5, author: "dependabot[bot]", isAgent: false },
+		{ number: 6, author: "ghost", isAgent: false },
 	]
 
 	it("counts merged PRs, agent share and human contributors", () => {
 		assert.deepEqual(summarizePrs(prs), {
-			merged: 5,
+			merged: 6,
 			agent: 3,
-			agentShare: 60,
+			agentShare: 50,
 			contributors: ["alice", "bob"],
-			bots: ["app/quanby-pr-bot", "dependabot[bot]"],
+			bots: ["app/quanby-pr-bot", "dependabot[bot]", "ghost"],
 		})
 	})
 
-	it("reports a zero share, not NaN, for a month with no PRs", () => {
+	it("reports no share, not NaN or 0%, for a month with no PRs", () => {
 		assert.deepEqual(summarizePrs([]), {
 			merged: 0,
 			agent: 0,
-			agentShare: 0,
+			agentShare: null,
 			contributors: [],
 			bots: [],
 		})
@@ -66,13 +67,26 @@ describe("summarizePrs", () => {
 describe("revertCount", () => {
 	it('counts only `Revert "…"` commits', () => {
 		assert.equal(
-			revertCount([
-				'Revert "feat: add thing (#12)"',
-				"fix: follow-up to the revert",
-				'revert "lowercase is not a git revert"',
-				"Reverted the button colour",
-				'Revert "Revert "feat: again""',
-			]),
+			revertCount(
+				[
+					'Revert "feat: add thing"',
+					"fix: follow-up to the revert",
+					'revert "lowercase is not a git revert"',
+					"Reverted the button colour",
+					'Revert "Revert "feat: again""',
+				],
+				[]
+			),
+			2
+		)
+	})
+
+	it("counts a revert merged with a merge commit from its PR title, once", () => {
+		assert.equal(
+			revertCount(
+				["Merge pull request #90 from org/revert-89-thing", 'Revert "feat: squashed revert" (#91)'],
+				['Revert "feat: thing"', 'Revert "feat: squashed revert"', "feat: unrelated"]
+			),
 			2
 		)
 	})
@@ -155,11 +169,22 @@ describe("summarizeCi", () => {
 				["CI / quality", 2],
 				["CI / Web e2e auth", 1],
 			],
+			incomplete: null,
 		})
 	})
 
-	it("does not divide by zero when nothing merged", () => {
+	it("does not divide by zero, or by an unknown PR count", () => {
 		assert.equal(summarizeCi(runs, [], 0).minutesPerPr, null)
+		assert.equal(summarizeCi(runs, [], null).minutesPerPr, null)
+	})
+
+	it("says when some runs could not be timed or the list was cut off", () => {
+		const timed = runs.slice(0, 2)
+		assert.equal(summarizeCi(timed, [], 5, { skipped: 1 }).incomplete, "1 run not timed")
+		assert.equal(
+			summarizeCi(timed, [], 5, { truncatedAt: 1000 }).incomplete,
+			"over 1000 runs; only the first 1000 read"
+		)
 	})
 })
 
@@ -171,7 +196,13 @@ describe("renderReport", () => {
 		guardrails: { customRules: 1, restrictionEntries: 4, structuralTests: 4, total: 9 },
 		escapes: 12,
 		comments: [{ workspace: "apps/web", comment: 25, total: 100, share: 25 }],
-		ci: { runs: 3, minutes: 15, minutesPerPr: 3, failuresByCheck: [["CI / quality", 2]] },
+		ci: {
+			runs: 3,
+			minutes: 15,
+			minutesPerPr: 3,
+			failuresByCheck: [["CI / quality", 2]],
+			incomplete: null,
+		},
 	}
 
 	it("covers every metric, states the revert rule and marks what is not measured", () => {
@@ -199,13 +230,47 @@ describe("renderReport", () => {
 	it("says n/a for minutes per PR in a month with no merged PRs, not 'not measured'", () => {
 		const empty = {
 			...month,
-			prs: { merged: 0, agent: 0, agentShare: 0, contributors: [], bots: [] },
-			ci: { runs: 2, minutes: 3, minutesPerPr: null, failuresByCheck: [] },
+			prs: { merged: 0, agent: 0, agentShare: null, contributors: [], bots: [] },
+			ci: { runs: 2, minutes: 3, minutesPerPr: null, failuresByCheck: [], incomplete: null },
 		}
 		const line = renderReport([empty], new Date())
 			.split("\n")
 			.find(l => l.startsWith("| CI minutes per merged PR"))
 		assert.equal(line, "| CI minutes per merged PR | n/a |")
+	})
+
+	/** @param {string} name @param {object} overrides */
+	const rowOf = (name, overrides) =>
+		renderReport([{ ...month, ...overrides }], new Date())
+			.split("\n")
+			.find(l => l.startsWith(`| ${name} |`))
+
+	it("never shows a revert rate it cannot compute as 0%", () => {
+		assert.equal(rowOf("Revert rate", { prs: null, reverts: 2 }), "| Revert rate | not measured |")
+		assert.equal(
+			rowOf("Revert rate", {
+				prs: { merged: 0, agent: 0, agentShare: null, contributors: [], bots: [] },
+				reverts: 1,
+			}),
+			"| Revert rate | n/a |"
+		)
+		assert.equal(rowOf("Revert rate", { reverts: null }), "| Revert rate | not measured |")
+	})
+
+	it("says n/a for agent share in a month with no merged PRs", () => {
+		assert.equal(
+			rowOf("Agent share", {
+				prs: { merged: 0, agent: 0, agentShare: null, contributors: [], bots: [] },
+			}),
+			"| Agent share | n/a |"
+		)
+	})
+
+	it("flags CI minutes that are incomplete", () => {
+		const line = rowOf("CI minutes (wall clock)", {
+			ci: { ...month.ci, incomplete: "1 run not timed" },
+		})
+		assert.equal(line, "| CI minutes (wall clock) | 15 (1 run not timed) |")
 	})
 
 	it("shows a metric that could not be gathered as not measured instead of failing", () => {

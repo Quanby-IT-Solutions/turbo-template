@@ -16,15 +16,13 @@ import { fileURLToPath } from "node:url"
 
 import { isAgentPr } from "../tooling/eslint/guardrail-loop.mjs"
 
-const DAY = 24 * 60 * 60 * 1000
-
 /**
  * @typedef {{ label: string, from: Date, to: Date }} Month
  * @typedef {{ number: number, author: string, isAgent: boolean }} PrSummaryInput
  * @typedef {{ customRules: number, restrictionEntries: number, structuralTests: number, total: number }} Guardrails
  * @typedef {{ workspace: string, comment: number, total: number, share: number }} CommentRow
- * @typedef {{ runs: number, minutes: number, minutesPerPr: number | null, failuresByCheck: Array<[string, number]> }} CiSummary
- * @typedef {{ merged: number, agent: number, agentShare: number, contributors: string[], bots: string[] }} PrSummary
+ * @typedef {{ runs: number, minutes: number, minutesPerPr: number | null, failuresByCheck: Array<[string, number]>, incomplete: string | null }} CiSummary
+ * @typedef {{ merged: number, agent: number, agentShare: number | null, contributors: string[], bots: string[] }} PrSummary
  * @typedef {{ label: string, prs: PrSummary | null, reverts: number | null, guardrails: Guardrails | null, escapes: number | null, comments: CommentRow[] | null, ci: CiSummary | null }} MonthReport
  */
 
@@ -46,8 +44,9 @@ export function monthWindows(now, count) {
 	return months
 }
 
-/** Bots and GitHub Apps open PRs too; they are not people. */
-const isBot = (/** @type {string} */ login) => login.startsWith("app/") || login.endsWith("[bot]")
+/** Bots, GitHub Apps and deleted accounts ("ghost") are not counted as people. */
+const isBot = (/** @type {string} */ login) =>
+	login.startsWith("app/") || login.endsWith("[bot]") || login === "ghost"
 
 /**
  * @param {PrSummaryInput[]} prs
@@ -59,20 +58,27 @@ export function summarizePrs(prs) {
 	return {
 		merged: prs.length,
 		agent,
-		agentShare: prs.length === 0 ? 0 : round((agent / prs.length) * 100),
+		agentShare: prs.length === 0 ? null : round((agent / prs.length) * 100),
 		contributors: authors.filter(login => !isBot(login)),
 		bots: authors.filter(isBot),
 	}
 }
 
 /**
- * Reverts only, the way `git revert` titles them. Follow-up fixes are not
- * counted, by definition.
+ * Reverts only, the way `git revert` and GitHub's Revert button title them.
+ * A revert that arrived through a PR is counted by its PR title (it may land
+ * as a merge commit whose subject is "Merge pull request …"); a revert pushed
+ * straight to dev is counted by its commit subject. Squash commits end with
+ * "(#N)" and are already counted by their PR. Follow-up fixes are not counted.
  *
- * @param {string[]} subjects
+ * @param {string[]} subjects first-parent commit subjects on dev in the month
+ * @param {string[]} prTitles titles of PRs merged in the month
  */
-export function revertCount(subjects) {
-	return subjects.filter(subject => subject.startsWith('Revert "')).length
+export function revertCount(subjects, prTitles) {
+	const isRevert = (/** @type {string} */ text) => text.startsWith('Revert "')
+	const viaPr = prTitles.filter(isRevert).length
+	const direct = subjects.filter(subject => isRevert(subject) && !/\(#\d+\)$/.test(subject)).length
+	return viaPr + direct
 }
 
 /** Structural (architecture) tests: each case is one guardrail. Add new files here. */
@@ -140,23 +146,30 @@ export function commentDensity(byWorkspace) {
 }
 
 /**
- * @param {Array<{ id: number, minutes: number, conclusion: string | null }>} runs
- * @param {string[]} failedJobs "workflow / job" for each failed job
- * @param {number} mergedPrs
+ * @param {Array<{ id: number, minutes: number, conclusion: string | null }>} runs timed runs
+ * @param {string[]} failedJobs "workflow / job" for each failed job attempt
+ * @param {number | null} mergedPrs null when the PR count is unknown
+ * @param {{ skipped?: number, truncatedAt?: number }} [gaps]
  * @returns {CiSummary}
  */
-export function summarizeCi(runs, failedJobs, mergedPrs) {
+export function summarizeCi(runs, failedJobs, mergedPrs, gaps = {}) {
 	const minutes = round(runs.reduce((sum, run) => sum + run.minutes, 0))
 	/** @type {Map<string, number>} */
 	const failures = new Map()
 	for (const job of failedJobs) failures.set(job, (failures.get(job) ?? 0) + 1)
+	const notes = []
+	if (gaps.truncatedAt) {
+		notes.push(`over ${gaps.truncatedAt} runs; only the first ${gaps.truncatedAt} read`)
+	}
+	if (gaps.skipped) notes.push(`${gaps.skipped} run${gaps.skipped === 1 ? "" : "s"} not timed`)
 	return {
 		runs: runs.length,
 		minutes,
-		minutesPerPr: mergedPrs === 0 ? null : round(minutes / mergedPrs),
+		minutesPerPr: !mergedPrs ? null : round(minutes / mergedPrs),
 		failuresByCheck: [...failures.entries()].sort(
 			(a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
 		),
+		incomplete: notes.length ? notes.join("; ") : null,
 	}
 }
 
@@ -185,19 +198,22 @@ export function renderReport(months, generatedAt) {
 		row("Merged PRs to `dev`", m => m.prs?.merged),
 		row("Contributors (people with a merged PR)", m => m.prs?.contributors.length),
 		row("Agent PRs", m => m.prs?.agent),
-		row("Agent share", m => (m.prs ? pct(m.prs.agentShare) : null)),
-		row("Reverts", m => m.reverts),
-		row("Revert rate", m =>
-			m.prs && m.reverts !== null && m.prs.merged > 0
-				? pct(round((m.reverts / m.prs.merged) * 100))
-				: m.reverts === null
-					? null
-					: "0%"
+		row("Agent share", m =>
+			!m.prs ? null : m.prs.agentShare === null ? "n/a" : pct(m.prs.agentShare)
 		),
+		row("Reverts", m => m.reverts),
+		row("Revert rate", m => {
+			// Never a made-up 0%: unknown inputs are "not measured", no PRs is n/a.
+			if (!m.prs || m.reverts === null) return null
+			if (m.prs.merged === 0) return "n/a"
+			return pct(round((m.reverts / m.prs.merged) * 100))
+		}),
 		row("Guardrails (rules + restrictions + structural tests)", m => m.guardrails?.total),
 		row("`eslint-disable` directives", m => m.escapes),
-		row("CI runs", m => m.ci?.runs),
-		row("CI minutes (wall clock)", m => m.ci?.minutes),
+		row("CI runs (CI workflow)", m => m.ci?.runs),
+		row("CI minutes (wall clock)", m =>
+			m.ci ? (m.ci.incomplete ? `${m.ci.minutes} (${m.ci.incomplete})` : m.ci.minutes) : null
+		),
 		row("CI minutes per merged PR", m =>
 			m.ci && m.ci.minutesPerPr === null ? "n/a" : m.ci?.minutesPerPr
 		),
@@ -211,7 +227,7 @@ export function renderReport(months, generatedAt) {
 		lines.push(
 			`**Contributors:** ${latest.prs ? latest.prs.contributors.join(", ") || "none" : NOT_MEASURED}` +
 				(latest.prs?.bots.length
-					? ` (bots and apps, not counted: ${latest.prs.bots.join(", ")})`
+					? ` (bots, apps and deleted accounts, not counted: ${latest.prs.bots.join(", ")})`
 					: ""),
 			""
 		)
@@ -236,7 +252,9 @@ export function renderReport(months, generatedAt) {
 		else if (latest.ci.failuresByCheck.length === 0) lines.push("none")
 		else {
 			lines.push("| Check | Failures |", "|---|---:|")
-			for (const [check, count] of latest.ci.failuresByCheck) lines.push(`| ${check} | ${count} |`)
+			for (const [check, count] of latest.ci.failuresByCheck) {
+				lines.push(`| ${check} | ${count} |`)
+			}
 		}
 		lines.push("")
 	}
@@ -245,14 +263,14 @@ export function renderReport(months, generatedAt) {
 		"## Definitions",
 		"",
 		"- **Merged PRs:** PRs merged into `dev` in the month.",
-		"- **Contributors:** people who authored at least one merged PR. Bots and GitHub Apps are listed separately.",
+		"- **Contributors:** people who authored at least one merged PR. Bots, GitHub Apps and deleted accounts are listed separately.",
 		"- **Agent PR:** a Claude co-author trailer (`Co-Authored-By: Claude … <noreply@anthropic.com>`) in the PR or its commits, a Claude Code footer, or the `agent` label.",
-		'- **Revert rate:** only `Revert "…"` commits on `dev`\'s first-parent history, divided by merged PRs. Follow-up fixes are not included.',
-		"- **Guardrails:** custom lint rules in `tooling/eslint` + restriction entries (each `message:` in an ESLint config) + structural test cases.",
+		'- **Revert rate:** only `Revert "…"` commits: a PR titled `Revert "…"` (however it was merged), or a `Revert "…"` commit pushed straight to `dev`, divided by merged PRs. Follow-up fixes are not included.',
+		"- **Guardrails:** custom lint rules in `tooling/eslint` + restriction entries (each `message:` in an ESLint config) + structural test cases (each `it`/`it.each` in the files listed in the script). A count, not a judgement.",
 		"- **`eslint-disable` directives:** a raw count of comment directives in tracked source, at the end of the month.",
 		"- **Comment lines:** lines starting with `//`, `/*` or `*` in TypeScript, JavaScript and Dart files.",
-		"- **CI failures by check:** failed jobs (workflow / job) in runs created in the month. Pre-push runs locally and is not measured.",
-		"- **CI minutes:** wall-clock duration of workflow runs created in the month (parallel jobs bill more). A proxy for verification cost.",
+		"- **CI failures by check:** failed jobs in the CI workflow's runs created in the month, every attempt included (a flaky job re-run to green still counts). Pre-push runs locally and is not measured.",
+		"- **CI minutes:** wall-clock duration of the CI workflow's runs created in the month (parallel jobs bill more). A proxy for verification cost.",
 		"- **Performance:** not yet measured; it needs the performance budget to land."
 	)
 	return `${lines.join("\n")}\n`
@@ -297,6 +315,12 @@ function attempt(name, measure) {
 /** @param {unknown} text */
 const parseJson = text => /** @type {unknown} */ (JSON.parse(String(text)))
 
+/** @param {Date} date */
+const stamp = date => `${date.toISOString().slice(0, 19)}Z`
+
+/** `from..to` with the end second included, in UTC. @param {Month} month */
+const window = month => `${stamp(month.from)}..${stamp(new Date(month.to.getTime() - 1000))}`
+
 /** The last commit on dev's first-parent line before `date`, or null. */
 function revisionAt(/** @type {Date} */ date, /** @type {string} */ ref) {
 	const sha = run("git", [
@@ -315,11 +339,7 @@ function filesAt(rev, paths) {
 	const files = {}
 	const listed = run("git", ["ls-tree", "-r", "--name-only", rev]).split("\n")
 	for (const path of listed) {
-		if (
-			paths.some(wanted => wanted === path) ||
-			/^tooling\/eslint\/[^/]+\.mjs$/.test(path) ||
-			/\/eslint\.config\.mjs$/.test(path)
-		) {
+		if (paths.includes(path) || isEslintConfig(path)) {
 			files[path] = run("git", ["show", `${rev}:${path}`])
 		}
 	}
@@ -379,7 +399,7 @@ function commentsAt(rev) {
 
 /** @param {string} repo @param {Month} month */
 function prsIn(repo, month) {
-	const query = `repo:${repo} is:pr is:merged base:dev merged:${day(month.from)}..${day(new Date(month.to.getTime() - DAY))}`
+	const query = `repo:${repo} is:pr is:merged base:dev merged:${window(month)}`
 	const pages = run("gh", [
 		"api",
 		"graphql",
@@ -387,32 +407,33 @@ function prsIn(repo, month) {
 		"-f",
 		`q=${query}`,
 		"-f",
-		"query=query($q: String!, $endCursor: String) { search(query: $q, type: ISSUE, first: 25, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number body author { __typename login } labels(first: 20) { nodes { name } } commits(first: 100) { nodes { commit { message } } } } } } }",
+		"query=query($q: String!, $endCursor: String) { search(query: $q, type: ISSUE, first: 25, after: $endCursor) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number title body author { __typename login } labels(first: 20) { nodes { name } } commits(first: 100) { nodes { commit { message } } } } } } }",
 		"--jq",
 		// GitHub Apps come back as Bot with a bare login; mark them like the REST API does.
-		'.data.search.nodes[] | {number, body, author: (if .author.__typename == "Bot" then "app/" + .author.login else (.author.login // "ghost") end), labels: [.labels.nodes[] | {name}], messages: [.commits.nodes[].commit.message]}',
+		'.data.search.nodes[] | {number, title, body, author: (if .author.__typename == "Bot" then "app/" + .author.login else (.author.login // "ghost") end), labels: [.labels.nodes[] | {name}], messages: [.commits.nodes[].commit.message]}',
 	])
 	return pages
 		.split("\n")
 		.filter(Boolean)
 		.map(line => {
 			const pr =
-				/** @type {{ number: number, body: string, author: string, labels: Array<{ name: string }>, messages: string[] }} */ (
+				/** @type {{ number: number, title: string, body: string, author: string, labels: Array<{ name: string }>, messages: string[] }} */ (
 					parseJson(line)
 				)
 			return {
 				number: pr.number,
+				title: pr.title,
 				author: pr.author,
 				isAgent: isAgentPr(
-					{ number: pr.number, title: "", url: "", body: pr.body, labels: pr.labels },
+					{ number: pr.number, title: pr.title, url: "", body: pr.body, labels: pr.labels },
 					pr.messages
 				),
 			}
 		})
 }
 
-/** @param {string} ref @param {Month} month */
-function revertsIn(ref, month) {
+/** @param {string} ref @param {Month} month @param {string[]} prTitles */
+function revertsIn(ref, month, prTitles) {
 	const subjects = run("git", [
 		"log",
 		"--first-parent",
@@ -421,27 +442,52 @@ function revertsIn(ref, month) {
 		"--format=%s",
 		ref,
 	])
-	return revertCount(subjects.split("\n"))
+	return revertCount(subjects.split("\n"), prTitles)
 }
 
-/** @param {string} repo @param {Month} month @param {number} mergedPrs */
+/** The workflow whose jobs are the gates (`.github/workflows/ci.yml`). */
+const CI_WORKFLOW = "ci.yml"
+
+/** Remaining core REST calls for this token. */
+function rateRemaining() {
+	return Number(run("gh", ["api", "rate_limit", "--jq", ".resources.core.remaining"]).trim())
+}
+
+/** @param {string} repo @param {Month} month @param {number | null} mergedPrs */
 function ciIn(repo, month, mergedPrs) {
-	const created = `${month.from.toISOString().slice(0, 19)}Z..${new Date(month.to.getTime() - 1000).toISOString().slice(0, 19)}Z`
-	const runs = run("gh", [
+	const base = `repos/${repo}/actions/workflows/${CI_WORKFLOW}/runs?created=${window(month)}`
+	const total = Number(run("gh", ["api", `${base}&per_page=1`, "--jq", ".total_count"]).trim())
+	// The runs list stops at 1000 results for a filtered query.
+	const truncatedAt = total > 1000 ? 1000 : undefined
+	const listed = run("gh", [
 		"api",
 		"--paginate",
-		`repos/${repo}/actions/runs?per_page=100&created=${created}`,
+		`${base}&per_page=100`,
 		"--jq",
-		'.workflow_runs[] | select(.status == "completed") | {id, name, conclusion}',
+		'.workflow_runs[] | select(.status == "completed") | {id, name, conclusion, run_attempt}',
 	])
 		.split("\n")
 		.filter(Boolean)
-		.map(line => {
-			const r = /** @type {{ id: number, name: string, conclusion: string | null }} */ (
-				parseJson(line)
-			)
-			// updated_at moves long after a run ends (log clean-up), so ask for the
-			// run's own wall-clock duration.
+		.map(
+			line =>
+				/** @type {{ id: number, name: string, conclusion: string | null, run_attempt: number }} */ (
+					parseJson(line)
+				)
+		)
+	// One timing call per run. Leave headroom for the other calls; past it, the
+	// rest of the month is reported as not timed rather than failing the run.
+	let budget = rateRemaining() - 50
+	let skipped = 0
+	const timed = []
+	for (const r of listed) {
+		if (budget <= 0) {
+			skipped++
+			continue
+		}
+		budget--
+		try {
+			// updated_at moves long after a run ends (log clean-up), so ask for
+			// the run's own wall-clock duration.
 			const ms = Number(
 				run("gh", [
 					"api",
@@ -450,37 +496,39 @@ function ciIn(repo, month, mergedPrs) {
 					".run_duration_ms // 0",
 				]).trim()
 			)
-			return { id: r.id, name: r.name, conclusion: r.conclusion, minutes: ms / 60000 }
-		})
+			timed.push({ id: r.id, conclusion: r.conclusion, minutes: ms / 60000 })
+		} catch {
+			skipped++
+		}
+	}
 	/** @type {string[]} */
 	const failedJobs = []
-	for (const failed of runs.filter(r => r.conclusion === "failure")) {
-		const jobs = run("gh", [
-			"api",
-			"--paginate",
-			`repos/${repo}/actions/runs/${failed.id}/jobs?per_page=100`,
-			"--jq",
-			'.jobs[] | select(.conclusion == "failure") | .name',
-		])
-		for (const job of jobs.split("\n").filter(Boolean)) failedJobs.push(`${failed.name} / ${job}`)
+	// A failed run, or one that was re-run (a flaky job retried to green): read
+	// every attempt's jobs, not only the latest.
+	for (const r of listed.filter(r => r.conclusion === "failure" || r.run_attempt > 1)) {
+		const jobs = attempt(`jobs of run ${r.id}`, () =>
+			run("gh", [
+				"api",
+				"--paginate",
+				`repos/${repo}/actions/runs/${r.id}/jobs?filter=all&per_page=100`,
+				"--jq",
+				'.jobs[] | select(.conclusion == "failure") | .name',
+			])
+		)
+		for (const job of (jobs ?? "").split("\n").filter(Boolean)) {
+			failedJobs.push(`${r.name} / ${job}`)
+		}
 	}
-	return summarizeCi(runs, failedJobs, mergedPrs)
+	return summarizeCi(timed, failedJobs, mergedPrs, { skipped, truncatedAt })
 }
-
-/** @param {Date} date */
-const day = date => date.toISOString().slice(0, 10)
 
 /** @param {string[]} args */
 function parseMonths(args) {
 	if (args.length === 0) return 6
-	if (
-		args.length === 2 &&
-		args[0] === "--months" &&
-		/^\d+$/.test(args[1] ?? "") &&
-		Number(args[1]) >= 1 &&
-		Number(args[1]) <= 24
-	) {
-		return Number(args[1])
+	const value = args[1] ?? ""
+	if (args.length === 2 && args[0] === "--months" && /^\d+$/.test(value)) {
+		const months = Number(value)
+		if (months >= 1 && months <= 24) return months
 	}
 	throw new Error("Usage: metrics-report.mjs [--months N] (1-24)")
 }
@@ -500,11 +548,14 @@ function main() {
 	for (const month of monthWindows(new Date(), count)) {
 		const prList = attempt(`${month.label} PRs`, () => prsIn(repo, month))
 		const prs = prList ? summarizePrs(prList) : null
+		const prTitles = prList ? prList.map(pr => pr.title) : null
 		const rev = attempt(`${month.label} revision`, () => revisionAt(month.to, ref))
 		reports.push({
 			label: month.label,
 			prs,
-			reverts: attempt(`${month.label} reverts`, () => revertsIn(ref, month)),
+			reverts: prTitles
+				? attempt(`${month.label} reverts`, () => revertsIn(ref, month, prTitles))
+				: null,
 			guardrails: rev
 				? attempt(`${month.label} guardrails`, () =>
 						countGuardrails(filesAt(rev, STRUCTURAL_TEST_FILES))
@@ -512,7 +563,7 @@ function main() {
 				: null,
 			escapes: rev ? attempt(`${month.label} eslint-disable`, () => escapesAt(rev)) : null,
 			comments: rev ? attempt(`${month.label} comments`, () => commentsAt(rev)) : null,
-			ci: prs ? attempt(`${month.label} CI`, () => ciIn(repo, month, prs.merged)) : null,
+			ci: attempt(`${month.label} CI`, () => ciIn(repo, month, prs ? prs.merged : null)),
 		})
 	}
 	process.stdout.write(renderReport(reports, new Date()))

@@ -30,7 +30,7 @@ apps/web/
 │   └── middleware/       # Shared middleware
 ├── services/             # External service integrations
 │   ├── better-auth/      # Auth client setup (baseURL from getAuthUrl())
-│   ├── orpc/             # orpc-server.ts placeholder only (no client wired)
+│   ├── orpc/             # orpc-server.ts placeholder only (the typed client is core/lib/api-client.ts)
 │   └── tanstack-query/   # QueryClient setup, persisted provider, cache identity
 └── env.ts                # Environment validation
 ```
@@ -68,41 +68,17 @@ apps/web/
 
 ## Data Fetching with TanStack Query
 
-Data fetching is **raw `apiFetch()` + query-key factories** with TanStack Query. There is **no oRPC client wired into the web app** — do not import an `orpc` object; `createORPCClient` / `OpenAPILink` / `createTanstackQueryUtils` are not used anywhere in `apps/web`. The oRPC packages are installed only for the JSON serializer in `query-client.ts`. All oRPC routes are served by the NestJS backend and reached over REST. `services/orpc/orpc-server.ts` is a placeholder (`export {}`) that initializes nothing.
-
-### `apiFetch` + query keys
-
-`features/todos/api/todos.hooks.ts`
+Product code reaches the backend through **one client typed by the `@repo/contracts` router**: `api` from `core/lib/api-client.ts` in the browser, `createServerApiClient()` from `core/lib/api-server.ts` (`server-only`; forwards the request's cookies and `x-forwarded-for`, uses `getServerApiUrl()`) in server components. A wrong path or payload is a type error; responses are typed by the contract but not validated at runtime (dates arrive as ISO strings). It sends `credentials: "include"` and throws `ApiError` with the status and `Retry-After`. Raw `fetch(` in `features/` and `app/` is a lint error (`contract-first/no-raw-fetch` in `tooling/eslint/contract-first.mjs`; the connectivity probe is the one exception). A route the client lacks goes into `@repo/contracts` first. `services/orpc/orpc-server.ts` remains an empty placeholder.
 
 ```typescript
-"use client"
-
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-
-import { ApiError } from "@/core/lib/api-error"
-import { env } from "@/env"
-
-const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
-
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-	const response = await fetch(`${API_BASE}${path}`, {
-		...init,
-		credentials: "include",
-		headers: { "Content-Type": "application/json", ...init?.headers },
-	})
-	if (!response.ok) throw new ApiError(response.status, /* backend message */ "Request failed")
-	if (response.status === 204) return undefined as T
-	return (await response.json()) as T
-}
+import { api } from "@/core/lib/api-client"
 
 export const todosKeys = { all: ["todos"] as const }
 
 export function useTodosQuery() {
-	return useQuery({
-		queryKey: todosKeys.all,
-		queryFn: () => apiFetch<TodoUi[]>("/example/todos"),
-	})
+	return useQuery({ queryKey: todosKeys.all, queryFn: () => api.example.todo.list() })
 }
+// Per-call headers: api.example.todo.create(input, { context: { headers: { "Idempotency-Key": key } } })
 ```
 
 - Classify errors by `ApiError.status` (401/403 = auth, 429 = rate limit), never by message text.

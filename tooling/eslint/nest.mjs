@@ -7,6 +7,7 @@ import tseslint from "typescript-eslint"
 
 import { accessMarkerPlugin, bannedAuthDecorators } from "./access-marker.mjs"
 import { boundariesPlugin } from "./boundaries.mjs"
+import { rawRouteBan, routeReExportBan } from "./contract-first.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -79,6 +80,9 @@ export const apiConfig = defineConfig(
 		plugins: { boundaries: boundariesPlugin },
 		rules: { "boundaries/workspace-imports": "error" },
 	},
+	// Feature modules implement contract routes, never raw Nest routes (contract-first.mjs)
+	rawRouteBan,
+	routeReExportBan,
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

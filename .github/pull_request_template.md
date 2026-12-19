@@ -8,7 +8,7 @@
 
 ## Reviewer
 
-- This review corrected a mistake
+- [ ] This review corrected a mistake I've corrected before → filed a guardrail issue
 
 Guardrail issue: #
 

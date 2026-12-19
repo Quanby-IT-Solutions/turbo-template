@@ -51,6 +51,26 @@ describe("useReconnectPhase", () => {
 		expect(result.current).toBe("idle")
 	})
 
+	it("flashes reconnected when the replay drains in the same render as the reconnect", () => {
+		const { result, rerender } = setup()
+		rerender({ isOnline: false, queuedCount: 1, syncingCount: 2 })
+		rerender({ isOnline: true, queuedCount: 1, syncingCount: 0 })
+		expect(result.current).toBe("reconnected")
+	})
+
+	it("does not flash again for online writes after the badge has hidden", () => {
+		const { result, rerender } = setup()
+		rerender({ ...start, isOnline: false })
+		rerender({ ...start })
+		act(() => {
+			vi.advanceTimersByTime(3000)
+		})
+		expect(result.current).toBe("idle")
+		rerender({ ...start, syncingCount: 1 })
+		rerender({ ...start, syncingCount: 0 })
+		expect(result.current).toBe("idle")
+	})
+
 	it("drops back to idle when connectivity is lost mid-sync", () => {
 		const { result, rerender } = setup()
 		rerender({ isOnline: false, queuedCount: 1, syncingCount: 0 })

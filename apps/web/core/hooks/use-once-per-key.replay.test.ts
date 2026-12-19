@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from "vitest"
 
 import { useOncePerKey } from "./use-once-per-key"
 
-// Strict Mode replays effects (run, clean up, run again) in development. This
-// test environment does not, so the replay is simulated: every effect runs
-// twice, exactly as a replayed mount would.
+// Strict Mode replays effects (run, clean up, run again) in development, but a
+// `renderHook` wrapper does not reliably trigger the replay here, so it is
+// simulated: every effect runs twice, exactly as a replayed mount would. This
+// is the test that fails if the once-per-key guard is removed.
 vi.mock("react", async () => {
 	const actual = await vi.importActual<typeof React>("react")
 	return {

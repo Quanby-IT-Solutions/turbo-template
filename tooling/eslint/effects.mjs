@@ -61,16 +61,31 @@ const noEffectOutsideCore = {
 				data: { name },
 			})
 		return {
+			// Any import of an effect hook, from any module: re-exporting one from a
+			// shared file does not launder it. `import { default as R } from "react"`
+			// counts as a namespace.
 			ImportDeclaration(node) {
-				if (node.source.value !== "react") return
+				const fromReact = node.source.value === "react"
 				for (const specifier of node.specifiers) {
 					if (specifier.type !== "ImportSpecifier") {
-						reactNamespaces.add(specifier.local.name)
+						if (fromReact) reactNamespaces.add(specifier.local.name)
 						continue
 					}
 					const name = keyName(specifier.imported, false) ?? keyName(specifier.imported, true)
+					if (fromReact && name === "default") reactNamespaces.add(specifier.local.name)
+					else if (name && EFFECT_HOOKS.has(name)) report(specifier, name)
+				}
+			},
+			// `export { useEffect } from "..."`, `export * from "react"`
+			ExportNamedDeclaration(node) {
+				if (!node.source) return
+				for (const specifier of node.specifiers) {
+					const name = keyName(specifier.local, false) ?? keyName(specifier.local, true)
 					if (name && EFFECT_HOOKS.has(name)) report(specifier, name)
 				}
+			},
+			ExportAllDeclaration(node) {
+				if (node.source.value === "react") report(node, "useEffect")
 			},
 			// `React.useEffect(...)`, `React["useEffect"]`
 			MemberExpression(node) {

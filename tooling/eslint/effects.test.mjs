@@ -21,10 +21,22 @@ ruleTester.run("no-effect-outside-core", rule, {
 		"import { useState, useMemo } from 'react'",
 		"import { useSubscription } from '@/core/hooks/use-subscription'",
 		"import * as React from 'react'\nexport const s = React.useState",
-		"import { useEffect } from 'some-other-lib'",
 		"const React = { useEffect: () => {} }\nReact.useEffect()",
 	],
 	invalid: [
+		{
+			code: "import { useEffect } from '@/core/hooks/reexported-react'",
+			errors: [{ messageId: "effect", data: { name: "useEffect" } }],
+		},
+		{
+			code: "import { default as R } from 'react'\nR.useEffect(() => {})",
+			errors: [{ messageId: "effect", data: { name: "useEffect" } }],
+		},
+		{
+			code: "export { useLayoutEffect } from 'react'",
+			errors: [{ messageId: "effect", data: { name: "useLayoutEffect" } }],
+		},
+		{ code: "export * from 'react'", errors: [{ messageId: "effect" }] },
 		{
 			code: "import { useEffect } from 'react'",
 			errors: [{ messageId: "effect", data: { name: "useEffect" } }],
@@ -69,9 +81,12 @@ async function effectErrors(file, code) {
 	})
 	const [result] = await eslint.lintText(code, { filePath: path.join(root, file) })
 	assert.ok(result)
-	return result.messages.filter(
-		m => m.ruleId === "effects/no-effect-outside-core" || m.ruleId === null
+	assert.equal(
+		result.messages.filter(m => m.ruleId === null).length,
+		0,
+		"the fixture must parse, so a count of 0 means the rule stayed quiet"
 	)
+	return result.messages.filter(m => m.ruleId === "effects/no-effect-outside-core")
 }
 
 const EFFECT = 'import { useEffect } from "react"\nexport const e = useEffect\n'

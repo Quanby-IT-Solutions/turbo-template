@@ -21,6 +21,7 @@ const ROUTE_MESSAGE =
 	"`@{{name}}` bypasses the contract. Add the route to `@repo/contracts` first, then implement it with `@Implement(contract.x)`."
 
 const GLOBAL_OBJECTS = new Set(["window", "globalThis", "self"])
+// Every route-mapping decorator `@nestjs/common` exports (`@Sse()` is a GET).
 const ROUTE_DECORATORS = new Set([
 	"Get",
 	"Post",
@@ -30,24 +31,79 @@ const ROUTE_DECORATORS = new Set([
 	"All",
 	"Head",
 	"Options",
+	"Search",
+	"Sse",
+	"RequestMapping",
+	"QueryMethod",
+	"Propfind",
+	"Proppatch",
+	"Mkcol",
+	"Copy",
+	"Move",
+	"Lock",
+	"Unlock",
 ])
 
 /**
  * @param {unknown} node
- * @returns {string | undefined} the property name of a `x.name` / `x["name"]` member
+ * @param {string} key
+ * @returns {unknown}
  */
-function propertyName(node) {
-	const property = /** @type {unknown} */ (Reflect.get(Object(node), "property"))
-	const type = /** @type {unknown} */ (Reflect.get(Object(property), "type"))
-	if (type === "Identifier") {
-		const name = /** @type {unknown} */ (Reflect.get(Object(property), "name"))
+const get = (node, key) => /** @type {unknown} */ (Reflect.get(Object(node), key))
+
+/**
+ * The static name of a key: `x.name`, `x["name"]`, ``x[`name`]`` or `{ name }`.
+ * @param {unknown} key
+ * @param {boolean} computed
+ * @returns {string | undefined}
+ */
+function keyName(key, computed) {
+	const type = get(key, "type")
+	if (type === "Identifier" && !computed) {
+		const name = get(key, "name")
 		return typeof name === "string" ? name : undefined
 	}
 	if (type === "Literal") {
-		const value = /** @type {unknown} */ (Reflect.get(Object(property), "value"))
+		const value = get(key, "value")
 		return typeof value === "string" ? value : undefined
 	}
+	if (type === "TemplateLiteral") {
+		const expressions = get(key, "expressions")
+		const quasis = get(key, "quasis")
+		if (Array.isArray(expressions) && expressions.length === 0 && Array.isArray(quasis)) {
+			const cooked = get(get(quasis[0], "value"), "cooked")
+			return typeof cooked === "string" ? cooked : undefined
+		}
+	}
 	return undefined
+}
+
+/** @param {unknown} node */
+const propertyName = node => keyName(get(node, "property"), get(node, "computed") === true)
+
+/**
+ * Names pulled out by `const { a, b: c } = ...`.
+ * @param {unknown} pattern
+ * @returns {{ name: string, node: unknown }[]}
+ */
+function destructuredKeys(pattern) {
+	if (get(pattern, "type") !== "ObjectPattern") return []
+	const properties = get(pattern, "properties")
+	if (!Array.isArray(properties)) return []
+	/** @type {{ name: string, node: unknown }[]} */
+	const keys = []
+	for (const property of properties) {
+		if (get(property, "type") !== "Property") continue
+		const name = keyName(get(property, "key"), get(property, "computed") === true)
+		if (name) keys.push({ name, node: property })
+	}
+	return keys
+}
+
+/** @param {unknown} node */
+const isGlobalObject = node => {
+	const name = get(node, "name")
+	return get(node, "type") === "Identifier" && typeof name === "string" && GLOBAL_OBJECTS.has(name)
 }
 
 /** @type {import("eslint").Rule.RuleModule} */
@@ -59,24 +115,43 @@ const noRawFetch = {
 		schema: [],
 	},
 	create(context) {
+		/** @param {unknown} node */
+		const report = node =>
+			context.report({
+				node: /** @type {import("eslint").Rule.Node} */ (node),
+				messageId: "rawFetch",
+			})
 		return {
 			// A `fetch` that resolves to no local binding is the global one.
+			// `typeof fetch` in a type position is not a call and is left alone.
 			"Program:exit"(node) {
 				const scope = context.sourceCode.getScope(node)
 				for (const reference of scope.through) {
-					if (reference.identifier.name === "fetch") {
-						context.report({ node: reference.identifier, messageId: "rawFetch" })
-					}
+					if (reference.identifier.name !== "fetch") continue
+					if (get(get(reference.identifier, "parent"), "type") === "TSTypeQuery") continue
+					report(reference.identifier)
 				}
 			},
+			// `window.fetch`, `globalThis["fetch"]`, ``self[`fetch`]``
 			"MemberExpression"(node) {
-				const object = node.object
+				if (isGlobalObject(node.object) && propertyName(node) === "fetch") report(node)
+			},
+			// `const { fetch } = window`, `const { fetch: f } = globalThis`
+			"VariableDeclarator"(node) {
+				if (!isGlobalObject(node.init)) return
+				for (const key of destructuredKeys(node.id)) if (key.name === "fetch") report(key.node)
+			},
+			// `Reflect.get(globalThis, "fetch")`
+			"CallExpression"(node) {
+				const callee = node.callee
 				if (
-					object.type === "Identifier" &&
-					GLOBAL_OBJECTS.has(object.name) &&
-					propertyName(node) === "fetch"
+					callee.type === "MemberExpression" &&
+					get(callee.object, "name") === "Reflect" &&
+					propertyName(callee) === "get" &&
+					isGlobalObject(node.arguments[0]) &&
+					keyName(node.arguments[1], true) === "fetch"
 				) {
-					context.report({ node, messageId: "rawFetch" })
+					report(node)
 				}
 			},
 		}
@@ -89,29 +164,65 @@ const noRawRoutes = {
 		type: "problem",
 		docs: { description: "Feature modules implement contract routes, not plain Nest routes" },
 		messages: { rawRoute: ROUTE_MESSAGE },
-		schema: [],
+		schema: [
+			{
+				type: "object",
+				properties: { reExportsOnly: { type: "boolean" } },
+				additionalProperties: false,
+			},
+		],
 	},
 	create(context) {
+		/** @type {unknown} */
+		const options = context.options[0]
+		const reExportsOnly = get(options, "reExportsOnly") === true
+		/** Local names bound to `import * as x from "@nestjs/common"`. */
+		const namespaces = new Set()
+		/** @param {unknown} node @param {string} name */
+		const report = (node, name) =>
+			context.report({
+				node: /** @type {import("eslint").Rule.Node} */ (node),
+				messageId: "rawRoute",
+				data: { name },
+			})
+		/** @param {unknown} specifierName */
+		const nameOf = specifierName => keyName(specifierName, true) ?? keyName(specifierName, false)
 		return {
-			// Importing the decorator is enough: aliases (`Get as Read`) included.
-			"ImportDeclaration"(node) {
-				if (node.source.value !== "@nestjs/common") return
+			// Re-exporting a route decorator would launder it past this rule.
+			ExportNamedDeclaration(node) {
+				if (node.source?.value !== "@nestjs/common") return
 				for (const specifier of node.specifiers) {
-					if (specifier.type !== "ImportSpecifier") continue
-					const imported = specifier.imported
-					const name = imported.type === "Identifier" ? imported.name : String(imported.value)
-					if (ROUTE_DECORATORS.has(name)) {
-						context.report({ node: specifier, messageId: "rawRoute", data: { name } })
-					}
+					const name = nameOf(specifier.local)
+					if (name && ROUTE_DECORATORS.has(name)) report(specifier, name)
 				}
 			},
-			// Namespace use: `@common.Get()`.
-			"Decorator > CallExpression > MemberExpression.callee"(
-				/** @type {import("eslint").Rule.Node} */ node
-			) {
+			ExportAllDeclaration(node) {
+				if (node.source.value === "@nestjs/common") report(node, "*")
+			},
+			// Importing the decorator is enough: aliases (`Get as Read`) included.
+			ImportDeclaration(node) {
+				if (reExportsOnly || node.source.value !== "@nestjs/common") return
+				for (const specifier of node.specifiers) {
+					if (specifier.type === "ImportNamespaceSpecifier") {
+						namespaces.add(specifier.local.name)
+						continue
+					}
+					if (specifier.type !== "ImportSpecifier") continue
+					const name = nameOf(specifier.imported)
+					if (name && ROUTE_DECORATORS.has(name)) report(specifier, name)
+				}
+			},
+			// Namespace use anywhere: `@common.Get()`, `const G = common.Get`.
+			MemberExpression(node) {
+				if (reExportsOnly || !namespaces.has(get(node.object, "name"))) return
 				const name = propertyName(node)
-				if (name && ROUTE_DECORATORS.has(name)) {
-					context.report({ node, messageId: "rawRoute", data: { name } })
+				if (name && ROUTE_DECORATORS.has(name)) report(node, name)
+			},
+			// `const { Post } = common`
+			VariableDeclarator(node) {
+				if (reExportsOnly || !namespaces.has(get(node.init, "name"))) return
+				for (const key of destructuredKeys(node.id)) {
+					if (ROUTE_DECORATORS.has(key.name)) report(key.node, key.name)
 				}
 			},
 		}
@@ -153,4 +264,16 @@ export const rawRouteBan = {
 	],
 	plugins: { "contract-first": contractFirstPlugin },
 	rules: { "contract-first/no-raw-routes": "error" },
+}
+
+/**
+ * For the backend preset: no file under `src/` may re-export a route
+ * decorator, which would let a feature module import it from elsewhere.
+ * @type {import("eslint").Linter.Config}
+ */
+export const routeReExportBan = {
+	files: ["src/**/*.ts"],
+	ignores: ["src/modules/**", "**/*.spec.ts", "**/*.e2e-spec.ts"],
+	plugins: { "contract-first": contractFirstPlugin },
+	rules: { "contract-first/no-raw-routes": ["error", { reExportsOnly: true }] },
 }

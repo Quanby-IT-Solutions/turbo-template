@@ -7,9 +7,13 @@ import { getApiUrl } from "@/core/lib/utils"
 
 /**
  * The one way product code reaches the backend: a client typed by the
- * `@repo/contracts` router. A path, payload or response that does not match
- * the contract is a type error. Raw `fetch(` in features/ and app/ is a lint
+ * `@repo/contracts` router. A path or payload that does not match the contract
+ * is a type error. Raw `fetch(` in features/ and app/ is a lint
  * error that points here.
+ *
+ * Paths, methods and input shapes come from the contract. Responses are typed
+ * by the contract's output schema but not validated at runtime: dates arrive as
+ * ISO strings even where the schema says `Date`.
  *
  * Calls go out as plain fetches (`credentials: "include"`, JSON), with the
  * method and path taken from each procedure's contract route. Errors become an
@@ -80,6 +84,9 @@ async function call(
 		.replace(VERSION_PREFIX, "")
 		.replace(/\{([^}]+)\}/g, (_, name: string) => {
 			const value = rest[name]
+			if (value === undefined || value === null) {
+				throw new Error(`Missing path parameter "${name}" for ${route.path ?? "/"}`)
+			}
 			delete rest[name]
 			return encodeURIComponent(String(value))
 		})

@@ -68,7 +68,7 @@ apps/web/
 
 ## Data Fetching with TanStack Query
 
-Product code reaches the backend through **one client typed by the `@repo/contracts` router**: `api` from `core/lib/api-client.ts` in the browser, `createServerApiClient()` from `core/lib/api-server.ts` (`server-only`; forwards the request's cookies and `x-forwarded-for`, uses `getServerApiUrl()`) in server components. A wrong path, payload or response is a type error. It sends `credentials: "include"` and throws `ApiError` with the status and `Retry-After`. Raw `fetch(` in `features/` and `app/` is a lint error (`contract-first/no-raw-fetch` in `tooling/eslint/contract-first.mjs`; the connectivity probe is the one exception). A route the client lacks goes into `@repo/contracts` first. `services/orpc/orpc-server.ts` remains an empty placeholder.
+Product code reaches the backend through **one client typed by the `@repo/contracts` router**: `api` from `core/lib/api-client.ts` in the browser, `createServerApiClient()` from `core/lib/api-server.ts` (`server-only`; forwards the request's cookies and `x-forwarded-for`, uses `getServerApiUrl()`) in server components. A wrong path or payload is a type error; responses are typed by the contract but not validated at runtime (dates arrive as ISO strings). It sends `credentials: "include"` and throws `ApiError` with the status and `Retry-After`. Raw `fetch(` in `features/` and `app/` is a lint error (`contract-first/no-raw-fetch` in `tooling/eslint/contract-first.mjs`; the connectivity probe is the one exception). A route the client lacks goes into `@repo/contracts` first. `services/orpc/orpc-server.ts` remains an empty placeholder.
 
 ```typescript
 import { api } from "@/core/lib/api-client"

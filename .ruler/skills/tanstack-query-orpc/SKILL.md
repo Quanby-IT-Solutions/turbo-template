@@ -19,7 +19,7 @@ updated: 2026-08-15
 
 **Cardinal rule**: Data fetching is **the typed contract client + query-key factories**. Call `api` from `@/core/lib/api-client` (browser) or `createServerApiClient()` from `@/core/lib/api-server` (server components). Never a raw `fetch(` in `features/` or `app/`: lint rule `contract-first/no-raw-fetch` (`tooling/eslint/contract-first.mjs`) errors on it, with the connectivity probe as the one exception. Do not `import { orpc }` — that module does not exist.
 
-**Versions**: TanStack Query 5.90.16, React 19. Of the installed oRPC packages (1.13.4), only `@orpc/client` is imported anywhere in `apps/web` — its `StandardRPCJsonSerializer` (from `@orpc/client/standard`) powers the JSON serializer in `query-client.ts`. `@orpc/tanstack-query` is installed but unused. The typed client takes its types (`ContractRouterClient`) and routes from the contract router; it does not use `createORPCClient` / `OpenAPILink`, because the backend's error envelope, `Retry-After` and 204 handling map onto `ApiError` directly.
+**Versions**: TanStack Query 5.90.16, React 19. Of the installed oRPC packages (^1.15.7), only `@orpc/client` is imported anywhere in `apps/web` — its `StandardRPCJsonSerializer` (from `@orpc/client/standard`) powers the JSON serializer in `query-client.ts`. `@orpc/tanstack-query` is installed but unused. The typed client takes its types (`ContractRouterClient`) and routes from the contract router; it does not use `createORPCClient` / `OpenAPILink`, because the backend's error envelope, `Retry-After` and 204 handling map onto `ApiError` directly.
 
 ## Architecture
 
@@ -43,7 +43,7 @@ apps/web/features/[feature]/api/[feature].hooks.ts   # api.* calls + <feature>Ke
 
 ## Data Fetching: the typed client
 
-Every procedure in the contract router is a typed function: `api.example.todo.list()`, `api.rbac.roles.update({ id, ...rest })`. Path parameters come from the input, GET input becomes the query string, the rest is the JSON body. The method and path are read from the contract route, so they cannot drift from the backend.
+Every procedure in the contract router is a typed function: `api.example.todo.list()`, `api.rbac.roles.update({ id, ...rest })`. Path parameters come from the input, GET input becomes the query string, the rest is the JSON body. The method and path are read from the contract route, so they cannot drift from the backend. Responses are typed by the output schema but not validated at runtime: a `Date` field arrives as an ISO string, so wrap it in `new Date()` before using it.
 
 ```typescript
 import { api } from "@/core/lib/api-client"

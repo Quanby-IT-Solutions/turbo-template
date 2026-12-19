@@ -70,6 +70,12 @@ describe("createApiClient", () => {
 		expect(init.body).toBeUndefined()
 	})
 
+	it("throws instead of sending a request when a path parameter is missing", async () => {
+		const call = api.rbac.roles.delete({} as unknown as { id: number })
+		await expect(call).rejects.toThrow('Missing path parameter "id"')
+		expect(fetchMock).not.toHaveBeenCalled()
+	})
+
 	it("sends the remaining input of a GET as the query string", async () => {
 		fetchMock.mockResolvedValue(respond(200, { entries: [], nextCursor: null }))
 		await api.rbac.audit.list({ limit: 25 })

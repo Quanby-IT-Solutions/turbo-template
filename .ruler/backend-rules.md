@@ -70,7 +70,7 @@ apps/backend/src/
 
 DTOs and validation schemas are defined in the contracts package:
 
-Routes in `src/modules/**` implement a contract with `@Implement`; a plain `@Get`/`@Post`/`@Put`/`@Patch`/`@Delete` there is a lint error (`contract-first/no-raw-routes`, `tooling/eslint/contract-first.mjs`). Add the route to `@repo/contracts` first. The development-only diagnostics controller is the one listed exception.
+Routes in `src/modules/**` implement a contract with `@Implement`; a plain Nest route decorator there (`@Get`, `@Post`, `@Put`, `@Patch`, `@Delete`, `@Sse`, `@RequestMapping`, and the rest) is a lint error, and no file under `src/` may re-export one (`contract-first/no-raw-routes`, `tooling/eslint/contract-first.mjs`). Add the route to `@repo/contracts` first. The development-only diagnostics controller is the one listed exception.
 
 ```typescript
 // In controller: input is validated against the contract's Zod schema

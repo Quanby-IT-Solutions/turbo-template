@@ -22,6 +22,9 @@ ruleTester.run("no-raw-fetch", contractFirstPlugin.rules["no-raw-fetch"], {
 		"export function f(fetch: () => void) { fetch() }",
 		"export const r = client.fetch('/x')",
 		"self.addEventListener('fetch', () => {})",
+		// Type positions are not calls.
+		"type F = typeof fetch\nexport type Init = Parameters<typeof fetch>[1]",
+		"const { location } = window\nexport const l = location",
 	],
 	invalid: [
 		{ code: "export const r = fetch('/x')", errors: [{ messageId: "rawFetch" }] },
@@ -29,6 +32,19 @@ ruleTester.run("no-raw-fetch", contractFirstPlugin.rules["no-raw-fetch"], {
 		{ code: "export const r = window.fetch('/x')", errors: [{ messageId: "rawFetch" }] },
 		{ code: "export const r = globalThis['fetch']('/x')", errors: [{ messageId: "rawFetch" }] },
 		{ code: "export const r = self.fetch('/x')", errors: [{ messageId: "rawFetch" }] },
+		{
+			code: "const { fetch } = window\nexport const r = fetch",
+			errors: [{ messageId: "rawFetch" }],
+		},
+		{
+			code: "const { fetch: f } = globalThis\nexport const r = f",
+			errors: [{ messageId: "rawFetch" }],
+		},
+		{ code: "export const r = globalThis[`fetch`]", errors: [{ messageId: "rawFetch" }] },
+		{
+			code: "export const r = Reflect.get(globalThis, 'fetch')",
+			errors: [{ messageId: "rawFetch" }],
+		},
 	],
 })
 
@@ -55,8 +71,53 @@ ruleTester.run("no-raw-routes", contractFirstPlugin.rules["no-raw-routes"], {
 			code: "import * as common from '@nestjs/common'\nclass C { @common.Patch() m() {} }",
 			errors: [{ messageId: "rawRoute", data: { name: "Patch" } }],
 		},
+		{
+			code: "import { RequestMapping, Sse, Search } from '@nestjs/common'",
+			errors: [
+				{ messageId: "rawRoute", data: { name: "RequestMapping" } },
+				{ messageId: "rawRoute", data: { name: "Sse" } },
+				{ messageId: "rawRoute", data: { name: "Search" } },
+			],
+		},
+		{
+			code: "import * as c from '@nestjs/common'\nconst G = c.Get\nconst { Post } = c\nexport const d = [G, Post]",
+			errors: [
+				{ messageId: "rawRoute", data: { name: "Get" } },
+				{ messageId: "rawRoute", data: { name: "Post" } },
+			],
+		},
+		{
+			code: "export { Get } from '@nestjs/common'",
+			errors: [{ messageId: "rawRoute", data: { name: "Get" } }],
+		},
 	],
 })
+
+ruleTester.run(
+	"no-raw-routes (re-exports only, outside modules)",
+	contractFirstPlugin.rules["no-raw-routes"],
+	{
+		valid: [
+			{
+				code: "import { Get } from '@nestjs/common'\nexport const d = Get",
+				options: [{ reExportsOnly: true }],
+			},
+			{ code: "export { Injectable } from '@nestjs/common'", options: [{ reExportsOnly: true }] },
+		],
+		invalid: [
+			{
+				code: "export { Post as Create } from '@nestjs/common'",
+				options: [{ reExportsOnly: true }],
+				errors: [{ messageId: "rawRoute", data: { name: "Post" } }],
+			},
+			{
+				code: "export * from '@nestjs/common'",
+				options: [{ reExportsOnly: true }],
+				errors: [{ messageId: "rawRoute" }],
+			},
+		],
+	}
+)
 
 const root = path.join(import.meta.dirname, "../..")
 
@@ -148,6 +209,9 @@ void describe("backend: modules route through contracts", () => {
 		const ok =
 			'import { Controller, Injectable } from "@nestjs/common"\nexport const c = [Controller, Injectable]\n'
 		assert.equal(restricted(await lint("apps/backend", at, ok)).length, 0)
+		const reExport = 'export { Sse } from "@nestjs/common"\n'
+		const shared = "apps/backend/src/common/analytics/analytics.module.ts"
+		assert.equal(restricted(await lint("apps/backend", shared, reExport)).length, 1)
 		const health = "apps/backend/src/common/analytics/analytics.module.ts"
 		const raw = 'import { Get } from "@nestjs/common"\nexport const d = Get\n'
 		assert.equal(restricted(await lint("apps/backend", health, raw)).length, 0)

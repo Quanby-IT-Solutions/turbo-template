@@ -148,3 +148,44 @@ describe("lint is a hard gate", () => {
 		expect(turbo.tasks["lint:fix"]?.cache).toBe(false)
 	})
 })
+
+describe("pre-push runs lint and typecheck first", () => {
+	// Lint and typecheck failures should stop a push on the machine that made
+	// them, not surface minutes later in CI.
+	const hook = read(".husky/pre-push")
+	const lines = hook.split("\n").filter(line => line.trim() && !line.trim().startsWith("#"))
+	const rootScripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> })
+		.scripts
+
+	it("names the base branch once, as the first command", () => {
+		expect(lines[0]).toMatch(/^BASE_BRANCH=\w[\w./-]*$/)
+		expect(hook.match(/BASE_BRANCH=/g)).toHaveLength(1)
+	})
+
+	it("sets TURBO_SCM_BASE from that branch, so affected is not 'everything'", () => {
+		expect(hook).toMatch(/export TURBO_SCM_BASE=.*origin\/\$BASE_BRANCH/)
+	})
+
+	it("runs lint and typecheck on affected workspaces before the tests", () => {
+		const check = lines.findIndex(line => /turbo run lint typecheck --affected\b/.test(line))
+		const tests = lines.findIndex(line => /turbo run test\b/.test(line))
+		expect(check).toBeGreaterThan(-1)
+		expect(tests).toBeGreaterThan(check)
+		// A failure must stop the push, so nothing may swallow the exit code.
+		expect(lines[check]).not.toMatch(/\|\||;|exit 0|--continue/)
+	})
+
+	it("one command reproduces the hook", () => {
+		// Husky 9 runs hooks with `sh -e`, so a failed check stops the script. The
+		// manual command must too, or a lint failure would fall through to tests.
+		expect(rootScripts["check:push"]).toBe("sh -e .husky/pre-push")
+	})
+
+	it("AGENTS.md 'Before you finish' points to the hook and that command", () => {
+		const agents = read(".ruler/AGENTS.md")
+		const section = agents.slice(agents.indexOf("### Before you finish"))
+		const before = section.slice(0, section.indexOf("\n## "))
+		expect(before).toContain(".husky/pre-push")
+		expect(before).toContain("pnpm check:push")
+	})
+})

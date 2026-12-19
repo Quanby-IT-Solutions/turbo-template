@@ -1,1 +1,14 @@
-turbo test --filter='!@repo/mobile'
+# The branch "affected" is measured against. A project that renames dev
+# changes only this line.
+BASE_BRANCH=dev
+
+# Before a push leaves the machine: lint and typecheck the workspaces this
+# branch changed, then run the unit tests. `pnpm check:push` runs this file.
+#
+# Turbo's --affected compares with `main` by default and, when it cannot,
+# treats every workspace as changed. Compare with the point where this branch
+# left the base instead (the remote branch itself before the first fetch).
+export TURBO_SCM_BASE="$(git merge-base HEAD "origin/$BASE_BRANCH" 2>/dev/null || echo "origin/$BASE_BRANCH")"
+
+turbo run lint typecheck --affected --filter='!@repo/mobile' --output-logs=errors-only
+turbo run test --filter='!@repo/mobile'

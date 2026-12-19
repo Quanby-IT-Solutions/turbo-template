@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { expect, test } from "@playwright/test"
 
+import { e2eLog } from "../log"
+
 function readScalarBundle(): { url: string; integrity: string } {
 	const candidates = [
 		join(process.cwd(), "apps/backend/src/config/scalar-bundle.ts"),
@@ -85,7 +87,7 @@ test("docs page renders the pinned reference", async ({ page }) => {
 	const response = await page.goto(docsUrl, { waitUntil: "domcontentloaded" })
 	expect(response?.status()).toBe(200)
 	const csp = response?.headers()["content-security-policy"] ?? ""
-	console.log(`DOCS_CSP ${csp}`)
+	e2eLog(`DOCS_CSP ${csp}`)
 
 	await expect(page.locator("#app")).toContainText("API Documentation v1", { timeout: 30_000 })
 	await expect(page.locator("#app")).toContainText(/health check/i)
@@ -128,7 +130,7 @@ test("docs page renders the pinned reference", async ({ page }) => {
 		)
 	})
 
-	console.log(`CSP_VIOLATION ${JSON.stringify(violations)}`)
+	e2eLog(`CSP_VIOLATION ${JSON.stringify(violations)}`)
 	expect(violations).toEqual([
 		{
 			violatedDirective: "script-src",

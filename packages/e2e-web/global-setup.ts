@@ -3,6 +3,7 @@ import path from "path"
 
 import { assertE2eBackendThrottle } from "./backend-throttle"
 import { ADMIN_AUTH_FILE, AUTH_FILE, LAST_RUN_AT_FILE, USER_B_AUTH_FILE } from "./constants"
+import { e2eLog } from "./log"
 
 /** Better Auth drops a window only after it has been idle for a full minute. */
 const AUTH_IDLE_GAP_MS = 61_000
@@ -22,7 +23,7 @@ async function waitForAuthIdleGap(): Promise<void> {
 	if (remainingMs <= 0) return
 
 	const seconds = Math.ceil(remainingMs / 1000)
-	console.log(`[e2e] waiting ${seconds}s so the auth limiter's idle window resets`)
+	e2eLog(`[e2e] waiting ${seconds}s so the auth limiter's idle window resets`)
 	await new Promise(resolve => setTimeout(resolve, remainingMs))
 }
 

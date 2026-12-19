@@ -87,7 +87,7 @@ test.describe("service worker first claim", () => {
 		await expect(page.getByRole("checkbox", { name: `Toggle ${title}` })).toBeVisible()
 
 		await expect
-			.poll(async () => page.evaluate(() => navigator.serviceWorker?.controller != null), {
+			.poll(async () => page.evaluate(() => Boolean(navigator.serviceWorker?.controller)), {
 				timeout: 10_000,
 			})
 			.toBe(true)
@@ -97,7 +97,12 @@ test.describe("service worker first claim", () => {
 		expect(loads.slice(loadsAfterGoto)).toEqual([])
 		expect(await page.evaluate(() => document.documentElement.dataset.e2eDoc)).toBe("original")
 		expect(
-			await page.evaluate(() => performance.getEntriesByType("navigation")[0]?.type ?? "none")
+			await page.evaluate(
+				() =>
+					performance
+						.getEntriesByType("navigation")
+						.find(entry => entry instanceof PerformanceNavigationTiming)?.type ?? "none"
+			)
 		).toBe("navigate")
 		await expect(page.getByRole("checkbox", { name: `Toggle ${title}` })).toBeVisible()
 

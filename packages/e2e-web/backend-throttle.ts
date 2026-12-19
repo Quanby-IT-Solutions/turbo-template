@@ -1,3 +1,5 @@
+import { e2eWarn } from "./log"
+
 /**
  * E2E-only ceiling for the backend's default request limiter.
  *
@@ -52,7 +54,7 @@ export async function assertE2eBackendThrottle(
 	if (process.env.E2E_ALLOW_DEFAULT_THROTTLE === "1") {
 		if (!warnedAboutDefaultThrottle) {
 			warnedAboutDefaultThrottle = true
-			console.warn(
+			e2eWarn(
 				`[e2e] backend default limiter advertised ${advertised}. Continuing for a default-limits diagnostic run. Backend-throttler 429s are expected.`
 			)
 		}

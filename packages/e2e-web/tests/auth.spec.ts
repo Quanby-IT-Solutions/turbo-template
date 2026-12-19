@@ -45,8 +45,12 @@ test.describe("login page", () => {
 		await expect(page).toHaveURL(/\/login/)
 
 		// Login form uses native constraints (type=email + required). Assert validity states.
-		await expect(email.evaluate(el => el.validity.typeMismatch)).resolves.toBe(true)
-		await expect(password.evaluate(el => el.validity.valueMissing)).resolves.toBe(true)
+		await expect(email.evaluate((el: HTMLInputElement) => el.validity.typeMismatch)).resolves.toBe(
+			true
+		)
+		await expect(
+			password.evaluate((el: HTMLInputElement) => el.validity.valueMissing)
+		).resolves.toBe(true)
 	})
 })
 

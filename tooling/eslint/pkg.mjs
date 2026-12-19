@@ -15,7 +15,7 @@ export const packageConfig = defineConfig(
 	includeIgnoreFile(path.join(import.meta.dirname, "../../.gitignore")),
 	{ ignores: ["**/*.config.*"] },
 	{
-		files: ["**/*.js", "**/*.ts", "**/*.tsx"],
+		files: ["**/*.js", "**/*.mjs", "**/*.ts", "**/*.tsx"],
 		languageOptions: {
 			parser: tseslint.parser,
 			parserOptions: {

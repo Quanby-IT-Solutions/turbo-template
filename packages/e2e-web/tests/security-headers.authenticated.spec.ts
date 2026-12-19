@@ -3,6 +3,7 @@ import { expect, test, type Cookie } from "@playwright/test"
 
 import { ADMIN_AUTH_FILE, AUTH_FILE } from "../constants"
 import { ACCOUNTS, installSessionReadRecovery } from "../fixtures"
+import { e2eLog } from "../log"
 
 test.beforeEach(async ({ page }) => {
 	installSessionReadRecovery(page)
@@ -82,12 +83,12 @@ test("security headers are present and the RBAC UI cannot be framed", async ({ p
 			return `<blocked: ${String(e).slice(0, 80)}>`
 		}
 	})
-	console.log("FRAMED CONTENT:", framedBody)
+	e2eLog("FRAMED CONTENT:", framedBody)
 	expect(framedBody).not.toMatch(/user management|role/i)
 	await framer.close()
 
-	console.log("CONSOLE:", JSON.stringify(consoleMsgs, null, 2))
-	console.log("PAGEERRORS:", JSON.stringify(pageErrors, null, 2))
+	e2eLog("CONSOLE:", JSON.stringify(consoleMsgs, null, 2))
+	e2eLog("PAGEERRORS:", JSON.stringify(pageErrors, null, 2))
 
 	// The acceptance criterion is "nothing legitimate is blocked", so this
 	// asserts on the messages a blocking policy actually produces rather than

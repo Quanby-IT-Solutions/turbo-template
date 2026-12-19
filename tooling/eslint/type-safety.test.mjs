@@ -113,7 +113,9 @@ void describe("type-safety presets", () => {
 		"packages/auth": /^src\/.*\.ts$/,
 		"packages/contracts": /^src\/.*\.ts$/,
 		"packages/db": /^src\/.*\.ts$/,
+		"packages/e2e-web": /\.ts$/,
 		"packages/observability": /^src\/.*\.ts$/,
+		"tooling/eslint": /\.mjs$/,
 	}
 
 	for (const [workspace, pattern] of Object.entries(LINTED)) {

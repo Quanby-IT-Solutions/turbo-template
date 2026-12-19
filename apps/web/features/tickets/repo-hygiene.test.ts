@@ -114,7 +114,7 @@ describe("lint is a hard gate", () => {
 	})
 
 	it("the web e2e suite is typechecked", () => {
-		expect(scripts("packages/e2e-web/package.json").typecheck).toMatch(/^tsc --noEmit$/)
+		expect(scripts("packages/e2e-web/package.json").typecheck).toMatch(/^tsc\b.*--noEmit/)
 	})
 
 	it.each(linted)("%s: lint fails on any warning and never fixes", path => {

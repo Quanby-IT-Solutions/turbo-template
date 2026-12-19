@@ -22,6 +22,3 @@ export function createAutoRetry(retry: () => void): (online: boolean) => void {
 		}
 	}
 }
-
-import { useEffect } from "react"
-export const seededFeatureEffect = useEffect

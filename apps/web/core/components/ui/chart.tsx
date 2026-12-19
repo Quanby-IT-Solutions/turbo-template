@@ -166,7 +166,7 @@ function ChartTooltipContent({
 					.map((item, index) => {
 						const key = `${nameKey || item.name || item.dataKey || "value"}`
 						const itemConfig = getPayloadConfigFromPayload(config, item, key)
-						const indicatorColor = color || item.payload.fill || item.color
+						const indicatorColor = color || datumFill(item.payload) || item.color
 
 						return (
 							<div
@@ -177,7 +177,7 @@ function ChartTooltipContent({
 								)}
 							>
 								{formatter && item?.value !== undefined && item.name ? (
-									formatter(item.value, item.name, item, index, item.payload)
+									formatter(item.value, item.name, item, index, payload)
 								) : (
 									<>
 										{itemConfig?.icon ? (
@@ -267,7 +267,7 @@ function ChartLegendContent({
 
 					return (
 						<div
-							key={item.value}
+							key={String(item.value)}
 							className={cn(
 								"[&>svg]:text-muted-foreground flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3"
 							)}
@@ -288,6 +288,17 @@ function ChartLegendContent({
 				})}
 		</div>
 	)
+}
+
+// Recharts types the datum behind a tooltip row as `any`; read its fill only
+// when it is really a string.
+function datumFill(datum: unknown): string | undefined {
+	return typeof datum === "object" &&
+		datum !== null &&
+		"fill" in datum &&
+		typeof datum.fill === "string"
+		? datum.fill
+		: undefined
 }
 
 function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key: string) {

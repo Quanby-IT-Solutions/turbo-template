@@ -244,9 +244,11 @@ function scrubQueryString(query: unknown): unknown {
 				return entry
 			}
 
+			// `Array.isArray` widened `entry` to `any[]`; this typed copy is what we return.
+			const pair: unknown[] = entry
 			const name = entry[0]
 
-			return redactedQueryParams.has(name.trim().toLowerCase()) ? [name, REDACTED_VALUE] : entry
+			return redactedQueryParams.has(name.trim().toLowerCase()) ? [name, REDACTED_VALUE] : pair
 		})
 	}
 

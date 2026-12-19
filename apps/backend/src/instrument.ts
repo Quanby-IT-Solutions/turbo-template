@@ -116,7 +116,8 @@ function stripDeniedQuery(queryString: unknown): unknown {
 	}
 
 	if (Array.isArray(queryString)) {
-		return queryString.map(pair => {
+		const pairs: unknown[] = queryString
+		return pairs.map(pair => {
 			if (!Array.isArray(pair) || pair.length === 0) {
 				return pair
 			}
@@ -174,7 +175,10 @@ const MAX_SQL_SCRUB_DEPTH = 12
 function redactSqlParamsDeep<T>(value: T, depth = 0): T {
 	if (typeof value === "string") return redactSqlParams(value) as T
 	if (value === null || typeof value !== "object" || depth >= MAX_SQL_SCRUB_DEPTH) return value
-	if (Array.isArray(value)) return value.map(item => redactSqlParamsDeep(item, depth + 1)) as T
+	if (Array.isArray(value)) {
+		const items: unknown[] = value
+		return items.map(item => redactSqlParamsDeep(item, depth + 1)) as T
+	}
 	const result: Record<string, unknown> = {}
 	for (const [key, entry] of Object.entries(value)) {
 		result[key] = redactSqlParamsDeep(entry, depth + 1)

@@ -144,8 +144,8 @@ export function useAssignRoleMutation() {
 				body: JSON.stringify({ roleName }),
 			}),
 		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: rbacKeys.users })
-			queryClient.invalidateQueries({ queryKey: rbacKeys.roles })
+			void queryClient.invalidateQueries({ queryKey: rbacKeys.users })
+			void queryClient.invalidateQueries({ queryKey: rbacKeys.roles })
 		},
 	})
 }
@@ -158,8 +158,8 @@ export function useRemoveRoleMutation() {
 				method: "DELETE",
 			}),
 		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: rbacKeys.users })
-			queryClient.invalidateQueries({ queryKey: rbacKeys.roles })
+			void queryClient.invalidateQueries({ queryKey: rbacKeys.users })
+			void queryClient.invalidateQueries({ queryKey: rbacKeys.roles })
 		},
 	})
 }

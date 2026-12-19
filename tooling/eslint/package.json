@@ -5,12 +5,15 @@
 	"exports": {
 		"./next": "./next.mjs",
 		"./nest": "./nest.mjs",
-		"./pkg": "./pkg.mjs"
+		"./pkg": "./pkg.mjs",
+		"./type-safety": "./type-safety.mjs"
 	},
 	"scripts": {
 		"clean": "git clean -xdf .cache .turbo node_modules",
 		"format": "prettier --check . --ignore-path ../../.gitignore",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"test": "node --test type-safety.test.mjs",
+		"test:cov": "node --test type-safety.test.mjs"
 	},
 	"dependencies": {
 		"@eslint/compat": "^1.4.1",

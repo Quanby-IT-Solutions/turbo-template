@@ -32,7 +32,7 @@ export function useRegisterMutation() {
 			return { requiresVerification, email: data.email }
 		},
 		onSuccess: ({ requiresVerification }) => {
-			queryClient.invalidateQueries({ queryKey: sessionKeys.all })
+			void queryClient.invalidateQueries({ queryKey: sessionKeys.all })
 			if (!requiresVerification) {
 				router.push("/")
 				router.refresh()

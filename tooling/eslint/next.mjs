@@ -8,6 +8,8 @@ import reactHooks from "eslint-plugin-react-hooks"
 import { defineConfig } from "eslint/config"
 import tseslint from "typescript-eslint"
 
+import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
+
 /**
  * ESLint config preset for Next.js applications
  * Includes: base TypeScript rules, React, Next.js, TanStack Query, and Prettier integration
@@ -48,14 +50,9 @@ export const appConfig = defineConfig(
 			// TypeScript-specific rules
 			"@typescript-eslint/array-type": "off",
 			"@typescript-eslint/consistent-type-definitions": "off",
-			"@typescript-eslint/consistent-type-imports": ["warn", { fixStyle: "inline-type-imports" }],
 			"@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
-			"@typescript-eslint/no-explicit-any": "warn",
 			"@typescript-eslint/require-await": "off",
-			"@typescript-eslint/no-misused-promises": [
-				"error",
-				{ checksVoidReturn: { attributes: false } },
-			],
+			...typeSafetyRules,
 		},
 	},
 	// React Hooks
@@ -94,6 +91,8 @@ export const appConfig = defineConfig(
 	},
 	// TanStack Query
 	...pluginQuery.configs["flat/recommended"],
+	// `any` in product code: an error that names the fix
+	anyGuidance,
 	// Prettier (must be last to override conflicting rules)
 	prettier
 )

@@ -29,7 +29,7 @@ const REQUEST_ID_PATTERN = /^[A-Za-z0-9_.:-]+$/
  * it is kept — but only when it is safe to put in a log line.
  */
 export function sanitizeRequestId(value: unknown): string | null {
-	const raw = Array.isArray(value) ? value[0] : value
+	const raw: unknown = Array.isArray(value) ? value[0] : value
 	if (typeof raw !== "string") return null
 	if (raw.length === 0 || raw.length > MAX_REQUEST_ID_LENGTH) return null
 	if (!REQUEST_ID_PATTERN.test(raw)) return null

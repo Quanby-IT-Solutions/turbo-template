@@ -151,7 +151,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 	 * so the interceptor stays usable if one is added.
 	 */
 	private async dispatch(next: CallHandler, key: string, authorId: string): Promise<unknown> {
-		const emitted = await firstValueFrom(next.handle())
+		const emitted: unknown = await firstValueFrom(next.handle())
 
 		if (isOrpcProcedure(emitted)) {
 			return this.wrapProcedure(emitted, key, authorId)

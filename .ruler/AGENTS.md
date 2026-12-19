@@ -44,7 +44,7 @@ Local dev ports: web `:3001`, backend `:3000` (API at `/api/v1`, docs at `/api/v
 
 - TypeScript everywhere. No `.js` source files (config files excepted).
 - Infer types from schemas (`z.infer<typeof Schema>`) instead of duplicating them.
-- Avoid `any` (ESLint warns on it). Validate external data with Zod at the boundary.
+- `any`, unsafe `any` flows, floating promises and value imports of types are lint errors (enforced: `tooling/eslint/type-safety.mjs`).
 - Co-locate types with the code that uses them. See `co-locate-types.md`.
 - No barrel files (`index.ts` re-exports) in `apps/`. Package entrypoints are the exception. See `no-barrel-files.md`.
 

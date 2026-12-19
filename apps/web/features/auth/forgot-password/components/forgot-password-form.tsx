@@ -67,7 +67,7 @@ export function ForgotPasswordForm({ className, ...props }: React.ComponentProps
 						<form
 							onSubmit={e => {
 								e.preventDefault()
-								form.handleSubmit()
+								void form.handleSubmit()
 							}}
 						>
 							<FieldGroup>

@@ -65,7 +65,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
 						className="p-6 md:p-8"
 						onSubmit={e => {
 							e.preventDefault()
-							form.handleSubmit()
+							void form.handleSubmit()
 						}}
 					>
 						<FieldGroup>

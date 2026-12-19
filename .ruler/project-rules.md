@@ -114,6 +114,7 @@ pnpm auth:generate    # Write packages/auth/auth-schema.generated.ts (needs apps
 - Use TypeScript everywhere - no `.js` files allowed (except config files)
 - Define proper types for all data structures
 - Prefer inferring types from schemas (`z.infer<typeof Schema>`)
+- `any`, unsafe `any` flows and floating promises are lint errors (enforced: `tooling/eslint/type-safety.mjs`)
 - Co-locate types with their usage (see co-locate-types rule)
 
 ## File Naming Conventions

@@ -373,3 +373,35 @@ describe("a repeated review correction becomes a guardrail", () => {
 		expect(rootScripts["guardrails:report"]).toMatch(/guardrail-loop\.mjs report/)
 	})
 })
+
+describe("a monthly metrics report runs on data, not memory", () => {
+	const workflow = read(".github/workflows/metrics-report.yml")
+
+	it("runs monthly and on demand", () => {
+		expect(workflow).toMatch(/schedule:\s*\n\s*- cron: "[^"]+ 1 \* \*"/)
+		expect(workflow).toContain("workflow_dispatch")
+	})
+
+	it("reads only what it needs", () => {
+		const block = workflow.slice(workflow.indexOf("permissions:"), workflow.indexOf("jobs:"))
+		const scopes = [...block.matchAll(/^\s+([a-z-]+):\s*(\w+)/gm)].map(
+			([, scope, level]) => `${scope}:${level}`
+		)
+		expect(scopes.sort()).toEqual(["actions:read", "contents:read", "pull-requests:read"])
+	})
+
+	it("has the full history and publishes the report as the job summary", () => {
+		expect(workflow).toMatch(/fetch-depth:\s*0/)
+		expect(workflow).toMatch(/node scripts\/metrics-report\.mjs[^\n]*>> "\$GITHUB_STEP_SUMMARY"/)
+	})
+
+	it("the PR template says how an agent PR is marked", () => {
+		const template = read(".github/pull_request_template.md")
+		expect(template).toContain("noreply@anthropic.com")
+		expect(template).toContain("`agent` label")
+	})
+
+	it("CI runs the script tests", () => {
+		expect(read(".github/workflows/ci.yml")).toMatch(/node --test "scripts\/\*\.test\.mjs"/)
+	})
+})

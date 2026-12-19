@@ -1,0 +1,44 @@
+name: Metrics report
+
+# Monthly throughput and quality report (scripts/metrics-report.mjs): merged
+# PRs, contributors, agent share, revert rate, guardrails, eslint-disable count,
+# comment lines per workspace, CI failures by check and CI minutes per merged
+# PR. Every run covers the last 6 complete months, so the first run is the
+# baseline. Results go to the job summary. A metric that cannot be read shows
+# "not measured"; the run does not fail because of it.
+on:
+  schedule:
+    - cron: "0 3 1 * *"
+  workflow_dispatch:
+    inputs:
+      months:
+        description: Complete calendar months to report (1-24)
+        type: number
+        default: 6
+
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+
+jobs:
+  metrics:
+    name: Metrics report
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MONTHS: ${{ inputs.months || '6' }}
+        run: node scripts/metrics-report.mjs --months "$MONTHS" >> "$GITHUB_STEP_SUMMARY"

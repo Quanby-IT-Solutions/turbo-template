@@ -392,7 +392,10 @@ describe("a monthly metrics report runs on data, not memory", () => {
 
 	it("has the full history and publishes the report as the job summary", () => {
 		expect(workflow).toMatch(/fetch-depth:\s*0/)
-		expect(workflow).toMatch(/node scripts\/metrics-report\.mjs[^\n]*>> "\$GITHUB_STEP_SUMMARY"/)
+		// Into the job summary, and into the run log too so the API can read it.
+		// pipefail: a failing script must still fail the step through `tee`.
+		expect(workflow).toContain("set -o pipefail")
+		expect(workflow).toMatch(/node scripts\/metrics-report\.mjs[^\n]*\| tee -a "\$GITHUB_STEP_SUMMARY"/)
 	})
 
 	it("the PR template says how an agent PR is marked", () => {

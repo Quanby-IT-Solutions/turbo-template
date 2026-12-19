@@ -41,4 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           MONTHS: ${{ inputs.months || '6' }}
-        run: node scripts/metrics-report.mjs --months "$MONTHS" >> "$GITHUB_STEP_SUMMARY"
+        # The job summary is shown only to signed-in users; the log copy can be
+        # read through the API. pipefail keeps a failing script failing the step.
+        run: |
+          set -o pipefail
+          node scripts/metrics-report.mjs --months "$MONTHS" | tee -a "$GITHUB_STEP_SUMMARY"

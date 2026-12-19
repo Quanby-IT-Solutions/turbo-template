@@ -65,7 +65,11 @@ describe("lint is a hard gate", () => {
 	// CI runs the root `pnpm lint`, which runs each workspace's `lint` script.
 	// A warning that does not fail it is noise, and a `--fix` inside it rewrites
 	// the problem away in the runner instead of failing the change that added it.
-	const workspaces = ["apps", "packages", "tooling"].flatMap(dir =>
+	// Read the workspace globs (`- apps/*`) so a new workspace folder is not skipped.
+	const workspaceDirs = [
+		...read("pnpm-workspace.yaml").matchAll(/^\s+-\s+["']?([\w-]+)\/\*["']?\s*$/gm),
+	].map(match => match[1] ?? "")
+	const workspaces = workspaceDirs.flatMap(dir =>
 		readdirSync(join(root, dir), { withFileTypes: true })
 			.filter(entry => entry.isDirectory())
 			.map(entry => `${dir}/${entry.name}/package.json`)
@@ -74,6 +78,10 @@ describe("lint is a hard gate", () => {
 	const scripts = (path: string) =>
 		(JSON.parse(read(path)) as { scripts?: Record<string, string> }).scripts ?? {}
 	const linted = workspaces.filter(path => scripts(path).lint !== undefined)
+
+	it("reads the workspace folders from pnpm-workspace.yaml", () => {
+		expect(workspaceDirs).toEqual(expect.arrayContaining(["apps", "packages", "tooling"]))
+	})
 
 	it("finds every TypeScript workspace that lints", () => {
 		expect(linted).toEqual(
@@ -90,8 +98,12 @@ describe("lint is a hard gate", () => {
 
 	it.each(linted)("%s: lint fails on any warning and never fixes", path => {
 		const { lint } = scripts(path)
+		// Exactly one limit, and it is 0: ESLint keeps the last `--max-warnings`.
+		expect(lint?.match(/--max-warnings/g)).toHaveLength(1)
 		expect(lint).toMatch(/--max-warnings[ =]0(\s|$)/)
 		expect(lint).not.toMatch(/--fix\b/)
+		// Nothing may swallow the exit code (`|| true`, `; exit 0`, `&& ...`).
+		expect(lint).not.toMatch(/\|\||;|&&|exit 0/)
 	})
 
 	it.each(linted)("%s: lint:fix is the only script that fixes", path => {
@@ -104,6 +116,14 @@ describe("lint is a hard gate", () => {
 		const rootScripts = scripts("package.json")
 		expect(rootScripts.lint).toMatch(/^turbo run lint /)
 		expect(rootScripts.lint).not.toMatch(/--fix\b/)
+		// A root limit is appended to every workspace call and would override their 0.
+		expect(rootScripts.lint).not.toMatch(/--max-warnings/)
+		expect(rootScripts.lint).not.toMatch(/\|\||;|&&|exit 0/)
 		expect(rootScripts["lint:fix"]).toMatch(/^turbo run lint:fix /)
+	})
+
+	it("turbo never caches lint:fix, which rewrites sources", () => {
+		const turbo = JSON.parse(read("turbo.json")) as { tasks: Record<string, { cache?: boolean }> }
+		expect(turbo.tasks["lint:fix"]?.cache).toBe(false)
 	})
 })

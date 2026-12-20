@@ -47,7 +47,8 @@ class TodosRepository {
   }
 
   Future<void> delete(int id) async {
-    await _dio.delete<Object?>(ApiConstants.todoById(id));
+    print(id);
+    await _dio.delete(ApiConstants.todoById(id));
   }
 }
 

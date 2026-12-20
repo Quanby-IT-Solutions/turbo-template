@@ -9,6 +9,7 @@ import { accessMarkerPlugin, bannedAuthDecorators } from "./access-marker.mjs"
 import { appFileStructure } from "./app-structure.mjs"
 import { boundariesPlugin } from "./boundaries.mjs"
 import { rawRouteBan, routeReExportBan } from "./contract-first.mjs"
+import { namingRule } from "./conventions.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -86,6 +87,8 @@ export const apiConfig = defineConfig(
 	routeReExportBan,
 	// No barrel or type-only files in apps (app-structure.mjs)
 	appFileStructure,
+	// Kebab-case files and folders (conventions.mjs)
+	namingRule,
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

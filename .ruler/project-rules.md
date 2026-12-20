@@ -127,6 +127,8 @@ pnpm auth:generate    # Write packages/auth/auth-schema.generated.ts (needs apps
 | Components | kebab-case | `todo-card.tsx`, `user-avatar.tsx`       |
 | Hooks      | kebab-case | `use-auth.ts`, `use-todos-query.ts`      |
 
+**Enforced** for TS/TSX files and folders under `apps/` and `packages/`: `conventions/kebab-case-path` in `tooling/eslint/conventions.mjs`, plus a structural test in `conventions.test.mjs`. The allowed exceptions (Next.js route segments such as `(group)`, `[param]`, `~offline`; Drizzle migration folders) are listed in that file. Dart naming is not covered here.
+
 ---
 
 ## App-Specific Rules

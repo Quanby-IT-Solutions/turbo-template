@@ -5,6 +5,7 @@ import { defineConfig } from "eslint/config"
 import tseslint from "typescript-eslint"
 
 import { boundariesPlugin } from "./boundaries.mjs"
+import { namingRule } from "./conventions.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -59,6 +60,8 @@ export const packageConfig = defineConfig(
 		rules: { "boundaries/workspace-imports": "error" },
 	},
 	// `any` in product code: an error that names the fix
+	// Kebab-case files and folders (conventions.mjs)
+	namingRule,
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)
 	prettier

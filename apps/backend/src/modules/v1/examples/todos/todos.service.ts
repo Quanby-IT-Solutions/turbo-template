@@ -2,10 +2,10 @@ import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server"
 import { and, desc, eq } from "drizzle-orm"
 
+import { type V1Inputs } from "@repo/contracts"
 import { todos } from "@repo/db/schema"
 
 import { db } from "@/common/database/database.client"
-import { type V1Inputs } from "@/config/contract-types"
 
 type CreateTodoInput = V1Inputs["example"]["todo"]["create"]
 type TodoIdInput = V1Inputs["example"]["todo"]["get"]

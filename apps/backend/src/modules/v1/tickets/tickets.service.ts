@@ -1,10 +1,10 @@
 import { Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common"
 import { desc, eq } from "drizzle-orm"
 
+import { type V1Inputs } from "@repo/contracts"
 import { tickets } from "@repo/db/schema"
 
 import { db } from "@/common/database/database.client"
-import { type V1Inputs } from "@/config/contract-types"
 
 type CreateTicketInput = V1Inputs["ticket"]["submit"]
 type TicketIdInput = V1Inputs["ticket"]["get"]

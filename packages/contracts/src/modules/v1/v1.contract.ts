@@ -1,4 +1,4 @@
-import { oc } from "@orpc/contract"
+import { oc, type InferContractRouterInputs, type InferContractRouterOutputs } from "@orpc/contract"
 
 import { v1Example } from "./examples/v1.example.js"
 import { healthContract } from "./health/health.contract.js"
@@ -21,3 +21,7 @@ export const v1Contract = oc.prefix("/v1").router(
 )
 
 export type V1Contract = typeof v1Contract
+
+/** Input and output types of every v1 procedure, inferred from the contract. */
+export type V1Inputs = InferContractRouterInputs<V1Contract>
+export type V1Outputs = InferContractRouterOutputs<V1Contract>

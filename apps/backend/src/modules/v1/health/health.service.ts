@@ -1,8 +1,9 @@
 import { Injectable, Logger } from "@nestjs/common"
 import { sql } from "drizzle-orm"
 
+import type { V1Outputs } from "@repo/contracts"
+
 import { db } from "@/common/database/database.client"
-import type { V1Outputs } from "@/config/contract-types"
 
 type HealthCheck = V1Outputs["health"]["check"]
 

@@ -5,7 +5,7 @@
 
 // V1 contracts (routers)
 export { v1Contract } from "./modules/v1/v1.contract.js"
-export type { V1Contract } from "./modules/v1/v1.contract.js"
+export type { V1Contract, V1Inputs, V1Outputs } from "./modules/v1/v1.contract.js"
 
 // Example todos schemas + types
 export {

@@ -48,3 +48,5 @@ export class HealthService {
 		}
 	}
 }
+
+export const seededRawEnv = process.env.DATABASE_URL

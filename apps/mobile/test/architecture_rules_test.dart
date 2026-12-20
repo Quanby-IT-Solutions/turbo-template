@@ -16,24 +16,37 @@ const bannedPackages = <String, String>{
   'get': 'Riverpod and go_router',
 };
 
-final _import = RegExp(
-  r'''^\s*(?:import|export)\s+['"]package:([a-z0-9_]+)/''',
+/// An `import` / `export` directive, up to its `;`, including conditional
+/// URIs (`import 'a.dart' if (dart.library.io) 'package:http/io_client.dart';`).
+final _directive = RegExp(
+  r'''^\s*(?:import|export)\b[^;]*;''',
   multiLine: true,
 );
+final _packageUri = RegExp(r'''['"]package:([a-z0-9_]+)/''');
 
 /// `package:<name>/` imports in [source] that are banned, with the reason.
 List<String> bannedImports(String source) {
   return [
-    for (final match in _import.allMatches(source))
-      if (bannedPackages.containsKey(match.group(1)))
-        '${match.group(1)} (use ${bannedPackages[match.group(1)]})',
+    for (final directive in _directive.allMatches(source))
+      for (final uri in _packageUri.allMatches(directive.group(0)!))
+        if (bannedPackages.containsKey(uri.group(1)))
+          '${uri.group(1)} (use ${bannedPackages[uri.group(1)]})',
   ];
 }
 
-/// A file under a `screens/` folder must be named `*_screen.dart`.
+/// Banned packages declared as direct dependencies in a pubspec.
+List<String> bannedDependencies(String pubspec) {
+  final declared = RegExp(r'^  ([a-z0-9_]+):', multiLine: true);
+  return [
+    for (final match in declared.allMatches(pubspec))
+      if (bannedPackages.containsKey(match.group(1))) match.group(1)!,
+  ];
+}
+
+/// A file anywhere under a `screens/` folder must be named `*_screen.dart`.
 bool screenFileNameOk(String path) {
-  final parts = path.split('/');
-  final inScreens = parts.length > 1 && parts[parts.length - 2] == 'screens';
+  final parts = path.replaceAll(r'\', '/').split('/');
+  final inScreens = parts.sublist(0, parts.length - 1).contains('screens');
   return !inScreens || parts.last.endsWith('_screen.dart');
 }
 
@@ -69,6 +82,26 @@ void main() {
       expect(bannedImports("import 'package:http_parser/x.dart';"), isEmpty);
       expect(bannedImports("// import 'package:http/http.dart';"), isEmpty);
     });
+
+    test('flags a banned package behind a conditional import', () {
+      for (final directive in [
+        "import 'stub.dart'\n    if (dart.library.io) 'package:http/io_client.dart';",
+        "import 'package:dio/dio.dart'\n    if (dart.library.io) 'package:http/io_client.dart';",
+      ]) {
+        expect(bannedImports(directive), [
+          'http (use the shared Dio client (dioProvider))',
+        ]);
+      }
+    });
+  });
+
+  group('bannedDependencies', () {
+    test('flags banned packages declared directly, not look-alikes', () {
+      const pubspec =
+          'dependencies:\n  dio: ^5.7.0\n  http: ^1.2.0\n'
+          'dev_dependencies:\n  get_it: ^8.0.0\n  provider: ^6.1.0\n';
+      expect(bannedDependencies(pubspec), ['http', 'provider']);
+    });
   });
 
   group('screenFileNameOk', () {
@@ -84,6 +117,16 @@ void main() {
       expect(
         screenFileNameOk('lib/features/a/presentation/widgets/a_card.dart'),
         isTrue,
+      );
+      expect(
+        screenFileNameOk(
+          'lib/features/a/presentation/screens/auth/a_page.dart',
+        ),
+        isFalse,
+      );
+      expect(
+        screenFileNameOk(r'lib\features\a\presentation\screens\a_page.dart'),
+        isFalse,
       );
     });
   });
@@ -104,10 +147,17 @@ void main() {
       expect(offenders, isEmpty);
     });
 
+    test('pubspec.yaml declares no banned package', () {
+      expect(
+        bannedDependencies(File('pubspec.yaml').readAsStringSync()),
+        isEmpty,
+      );
+    });
+
     test('every screen file is named *_screen.dart', () {
       final offenders = [
         for (final file in files)
-          if (!screenFileNameOk(file.path.replaceAll(r'\', '/'))) file.path,
+          if (!screenFileNameOk(file.path)) file.path,
       ];
       expect(offenders, isEmpty);
     });

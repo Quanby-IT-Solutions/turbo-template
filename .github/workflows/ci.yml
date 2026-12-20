@@ -425,7 +425,8 @@ jobs:
         run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Analyze
-        # --fatal-infos: infos and warnings fail the build, not only errors.
+        # Explicit: flutter analyze already defaults to fatal infos and
+        # warnings. The strictness lives in apps/mobile/analysis_options.yaml.
         run: flutter analyze --fatal-infos lib test
 
       - name: Test

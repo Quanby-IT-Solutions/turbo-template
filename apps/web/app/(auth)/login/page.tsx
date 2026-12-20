@@ -10,6 +10,3 @@ export default function LoginPage() {
 		</section>
 	)
 }
-
-import { useQueryClient } from "@tanstack/react-query"
-export const seededRouteLogic = useQueryClient

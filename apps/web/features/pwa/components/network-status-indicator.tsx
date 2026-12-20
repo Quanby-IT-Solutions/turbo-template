@@ -1,10 +1,10 @@
 "use client"
 
-import * as React from "react"
 import { Wifi01Icon, WifiDisconnected01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { useIsMutating, useMutationState } from "@tanstack/react-query"
 
+import { useReconnectPhase } from "@/core/hooks/use-reconnect-phase"
 import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
 
 /**
@@ -22,12 +22,6 @@ import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
  */
 export function NetworkStatusIndicator() {
 	const isOnline = useOnlineStatus()
-	const wasOffline = React.useRef<boolean>(false)
-	// Set on an offline→online transition; drives the syncing/back-online flow.
-	// Without it, a plain online mutation would light up the badge too.
-	const reconnecting = React.useRef<boolean>(false)
-	const prevSyncingCount = React.useRef<number>(0)
-	const [phase, setPhase] = React.useState<"idle" | "syncing" | "reconnected">("idle")
 
 	// Paused todo mutations waiting for connectivity (offline-queued writes).
 	const pausedFlags = useMutationState({
@@ -39,51 +33,7 @@ export function NetworkStatusIndicator() {
 	// Todo mutations actively executing right now.
 	const syncingCount = useIsMutating({ mutationKey: ["todos"] })
 
-	React.useEffect(() => {
-		if (!isOnline) {
-			wasOffline.current = true
-			reconnecting.current = false
-			setPhase("idle")
-			return
-		}
-
-		// Only act on the offline→online edge.
-		if (wasOffline.current) {
-			wasOffline.current = false
-
-			// Queued/replaying writes → show syncing until it drains. Otherwise flash
-			// "Back online" straight away.
-			if (queuedCount > 0 || syncingCount > 0) {
-				reconnecting.current = true
-				setPhase("syncing")
-			} else {
-				setPhase("reconnected")
-			}
-		}
-	}, [isOnline, queuedCount, syncingCount])
-
-	// Flash "Back online" once the deferred replay finishes (syncing count drops
-	// from a positive value back to zero). Guarded by `reconnecting` so fresh
-	// online mutations never trigger it.
-	React.useEffect(() => {
-		const previous = prevSyncingCount.current
-		prevSyncingCount.current = syncingCount
-
-		if (reconnecting.current && previous > 0 && syncingCount === 0) {
-			reconnecting.current = false
-			setPhase("reconnected")
-		}
-	}, [syncingCount])
-
-	// Auto-hide the reconnected confirmation after a brief window.
-	React.useEffect(() => {
-		if (phase !== "reconnected") {
-			return
-		}
-
-		const timeout = setTimeout(() => setPhase("idle"), 3000)
-		return () => clearTimeout(timeout)
-	}, [phase])
+	const phase = useReconnectPhase({ isOnline, queuedCount, syncingCount })
 
 	// Steady online with nothing to report → render nothing.
 	if (isOnline && phase === "idle") {

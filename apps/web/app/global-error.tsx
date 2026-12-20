@@ -1,30 +1,14 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import * as Sentry from "@sentry/nextjs"
 
 import { Button } from "@/core/components/ui/button"
+import { useBeforePaintEffect } from "@/core/hooks/use-before-paint-effect"
 import { APP_NAME } from "@/core/lib/app-config"
 import { isSentryClientEnabled } from "@/core/lib/sentry-config"
 
 import "@/core/styles/globals.css"
-
-/**
- * Report before the browser paints, not after.
- *
- * `useEffect` runs post-paint, so the screen would already be telling the user
- * "our team has been notified" while nothing had been sent yet — and a user who
- * closes the tab on seeing the crash could outrun the report entirely.
- * `useLayoutEffect` runs synchronously after commit and before paint, closing
- * that window; capturing during render instead is not an option, since it would
- * run again on every re-render and once more during SSR, producing an event id
- * that disagrees with the browser's.
- *
- * React has no layout phase on the server and warns when `useLayoutEffect` is
- * used there, so the server falls back to the effect twin — which does nothing
- * either way, because there is no paint to beat.
- */
-const useBeforePaintEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
 
 /**
  * Last-resort crash screen.

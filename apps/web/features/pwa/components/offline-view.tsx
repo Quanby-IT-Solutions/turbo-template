@@ -1,31 +1,17 @@
 "use client"
 
-import { useEffect, useRef } from "react"
-
 import { Button } from "@/core/components/ui/button"
+import { useSubscription } from "@/core/hooks/use-subscription"
 import { APP_NAME } from "@/core/lib/app-config"
-import { useOnlineStatus } from "@/features/pwa/lib/use-online-status"
+import { createAutoRetry } from "@/features/pwa/lib/auto-retry"
+import { subscribeOnlineStatus, useOnlineStatus } from "@/features/pwa/lib/use-online-status"
 
 export function OfflineView() {
 	const isOnline = useOnlineStatus()
-	const hasSeenOffline = useRef<boolean>(false)
-	const hasAutoRetried = useRef<boolean>(false)
 
 	// Auto-reload once connectivity returns, so the user lands back on the real
-	// route instead of the offline fallback. `useOnlineStatus` starts optimistic
-	// (`true`), so we only arm the retry after actually observing offline first —
-	// otherwise the initial `true` would trigger an immediate reload loop.
-	useEffect(() => {
-		if (!isOnline) {
-			hasSeenOffline.current = true
-			return
-		}
-
-		if (hasSeenOffline.current && !hasAutoRetried.current) {
-			hasAutoRetried.current = true
-			window.location.reload()
-		}
-	}, [isOnline])
+	// route instead of the offline fallback.
+	useSubscription(() => subscribeOnlineStatus(createAutoRetry(() => window.location.reload())))
 
 	function handleRetry() {
 		window.location.reload()

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { useSubscription } from "@/core/hooks/use-subscription"
 import { env } from "@/env"
 
 /**
@@ -200,7 +201,7 @@ export function subscribeOnlineStatus(callback: (online: boolean) => void): () =
 export function useOnlineStatus() {
 	const [isOnline, setIsOnline] = React.useState<boolean>(true)
 
-	React.useEffect(() => subscribeOnlineStatus(setIsOnline), [])
+	useSubscription(() => subscribeOnlineStatus(setIsOnline))
 
 	return isOnline
 }

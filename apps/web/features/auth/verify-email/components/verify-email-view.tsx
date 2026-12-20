@@ -1,6 +1,5 @@
 "use client"
 
-import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -9,6 +8,7 @@ import { buttonVariants } from "@/core/components/ui/button"
 import { Card, CardContent } from "@/core/components/ui/card"
 import { FieldGroup } from "@/core/components/ui/field"
 import { Spinner } from "@/core/components/ui/spinner"
+import { useOncePerKey } from "@/core/hooks/use-once-per-key"
 import { useRateLimitCountdown } from "@/core/hooks/use-rate-limit-countdown"
 import { parseRateLimitError } from "@/core/lib/rate-limit-utils"
 import { cn } from "@/core/lib/utils"
@@ -29,18 +29,13 @@ export function VerifyEmailView({ token }: VerifyEmailViewProps) {
 	const rateLimit = parseRateLimitError(error)
 	const { secondsLeft } = useRateLimitCountdown(rateLimit.isRateLimit ? rateLimit.retryAfter : null)
 
-	// Single-use tokens must only be submitted once. Strict-mode double mount
+	// Single-use tokens must only be submitted once: a Strict Mode double mount
 	// would otherwise consume the token twice, making valid links look expired.
-	const submittedTokenRef = useRef<string | null>(null)
-
-	useEffect(() => {
-		if (token && submittedTokenRef.current !== token) {
-			submittedTokenRef.current = token
-			verify({ token }).catch(() => {
-				// Error state handled via isError.
-			})
-		}
-	}, [token, verify])
+	useOncePerKey(token, value => {
+		verify({ token: value }).catch(() => {
+			// Error state handled via isError.
+		})
+	})
 
 	// Verifying (in progress or idle before the effect fires — as long as we have a
 	// token and it has neither succeeded nor failed yet).

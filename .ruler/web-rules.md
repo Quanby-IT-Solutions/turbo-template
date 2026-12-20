@@ -98,6 +98,7 @@ Mutations that must survive an offline reload are registered as **mutation defau
 - Feature-specific components go in `features/[feature-name]/components/`
 - Shared components go in `core/components/`
 - Follow React best practices with hooks and functional components
+- No `useEffect`/`useLayoutEffect`/`useInsertionEffect` in `features/` or `app/` (lint: `effects/no-effect-outside-core`, `tooling/eslint/effects.mjs`). Use TanStack Query for data, an event handler for actions, derived state for computed values, or a named hook in `core/hooks/` (`useSubscription`, `useOncePerKey`, `useBeforePaintEffect`) for a real subscription.
 
 ### Component Pattern
 

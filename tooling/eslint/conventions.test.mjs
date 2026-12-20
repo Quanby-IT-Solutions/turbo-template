@@ -41,6 +41,33 @@ void describe("namingProblem", () => {
 		assert.match(namingProblem("apps/web/app/[userId]/page.tsx") ?? "", /folder `\[userId\]`/)
 	})
 
+	void it("accepts the other Next.js App Router conventions, under apps/web/app only", () => {
+		for (const ok of [
+			"apps/web/app/.well-known/assetlinks.json/route.ts",
+			"apps/web/app/sitemap.xml/route.ts",
+			"apps/web/app/(.)photo/page.tsx",
+			"apps/web/app/(..)(..)photo/page.tsx",
+			"apps/web/app/(...)photo/page.tsx",
+			"apps/web/app/_components/header.tsx",
+		]) {
+			assert.equal(namingProblem(ok), undefined, ok)
+		}
+		for (const bad of [
+			"apps/backend/src/[id]/x.ts",
+			"packages/contracts/src/(x)/a.ts",
+			"apps/web/features/_private/x.ts",
+			"apps/web/app/(.)Photo/page.tsx",
+			"apps/web/app/Sitemap.xml/route.ts",
+		]) {
+			assert.ok(namingProblem(bad), bad)
+		}
+	})
+
+	void it("accepts Jest's __tests__ and __mocks__ folders", () => {
+		assert.equal(namingProblem("apps/backend/src/__mocks__/redis.ts"), undefined)
+		assert.equal(namingProblem("apps/backend/src/modules/__tests__/a.spec.ts"), undefined)
+	})
+
 	void it("accepts Drizzle-generated migration folders, and only under packages/db/src/migrations", () => {
 		assert.equal(
 			namingProblem("packages/db/src/migrations/20260101120000_add_tickets/snapshot.ts"),
@@ -80,6 +107,16 @@ void describe("sizePairs", () => {
 			{ width: "w-full", height: "h-full", size: "size-full" },
 		])
 		assert.deepEqual(sizePairs("!w-2 !h-2"), [{ width: "!w-2", height: "!h-2", size: "!size-2" }])
+		assert.deepEqual(sizePairs("w-2! h-2!"), [{ width: "w-2!", height: "h-2!", size: "size-2!" }])
+		assert.deepEqual(sizePairs("w-dvh h-dvh"), [
+			{ width: "w-dvh", height: "h-dvh", size: "size-dvh" },
+		])
+		assert.deepEqual(sizePairs("w-1/2 h-1/2"), [
+			{ width: "w-1/2", height: "h-1/2", size: "size-1/2" },
+		])
+		assert.deepEqual(sizePairs("[&:hover]:w-4 [&:hover]:h-4"), [
+			{ width: "[&:hover]:w-4", height: "[&:hover]:h-4", size: "[&:hover]:size-4" },
+		])
 	})
 
 	void it("ignores unequal values, different variants and values size-* lacks", () => {
@@ -88,6 +125,7 @@ void describe("sizePairs", () => {
 			"md:w-4 h-4",
 			"w-screen h-screen",
 			"w-dvw h-dvh",
+			"w-screen h-screen",
 			"min-w-4 min-h-4",
 			"max-w-4 h-4",
 			"size-4",
@@ -135,6 +173,60 @@ ruleTester.run("size-shorthand", conventionsPlugin.rules["size-shorthand"], {
 			errors: [{ messageId: "size" }, { messageId: "size" }],
 		},
 		{ code: "export const k = clsx({ 'w-2 h-2': on })", errors: [{ messageId: "size" }] },
+		{
+			code: "export const a = <Card containerClassName='w-6 h-6' />",
+			errors: [{ messageId: "size" }],
+		},
+		// Reported once, however the class call is nested.
+		{
+			code: "export const a = <div className={x ? cn('w-4 h-4') : y} />",
+			errors: [{ messageId: "size" }],
+		},
+		{
+			code: "export const a = <div className={on && cn('w-4 h-4')} />",
+			errors: [{ messageId: "size" }],
+		},
+		{
+			code: "export const a = <div className={`p-2 ${cn('w-4 h-4')}`} />",
+			errors: [{ messageId: "size" }],
+		},
+		{
+			code: "export const a = <div className={[cn('w-4 h-4')]} />",
+			errors: [{ messageId: "size" }],
+		},
+		{ code: "export const a = cn('p-2', cn('w-4 h-4'))", errors: [{ messageId: "size" }] },
+		{
+			code: "export const a = cn('p-2', clsx({ x: cn('w-4 h-4') }))",
+			errors: [{ messageId: "size" }],
+		},
+	],
+})
+
+ruleTester.run("kebab-case-path", conventionsPlugin.rules["kebab-case-path"], {
+	valid: [
+		{
+			code: "export const a = 1",
+			filename: path.join(root, "apps/web/features/todos/todo-item.tsx"),
+		},
+		{ code: "export const a = 1", filename: path.join(root, "tooling/eslint/SomeTool.ts") },
+		{ code: "export const a = 1", filename: path.join(root, "apps/web/app/(site)/[id]/page.tsx") },
+	],
+	invalid: [
+		{
+			code: "export const a = 1",
+			filename: path.join(root, "apps/web/features/todos/components/TodoCard.tsx"),
+			errors: [{ messageId: "naming", data: { problem: "file name `TodoCard.tsx`" } }],
+		},
+		{
+			code: "export const a = 1",
+			filename: path.join(root, "apps/backend/src/modules/v1/userProfile/profile.service.ts"),
+			errors: [{ messageId: "naming", data: { problem: "folder `userProfile`" } }],
+		},
+		{
+			code: "export const a = 1",
+			filename: path.join(root, "packages/db/src/schema/Todos.ts"),
+			errors: [{ messageId: "naming", data: { problem: "file name `Todos.ts`" } }],
+		},
 	],
 })
 

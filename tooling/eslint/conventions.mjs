@@ -17,15 +17,36 @@ const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 /**
  * Allowed exceptions to kebab-case, by folder segment.
- * - Next.js route segments: `(group)`, `[param]`, `[...param]`, `[[...param]]`,
- *   `@slot` and `~offline`. The name inside the brackets is still kebab-case.
- * - Drizzle-generated migrations under `packages/db/src/migrations/`: a
- *   timestamp plus a snake_case name, written by `drizzle-kit`, not by hand.
+ * - Next.js App Router conventions, under `apps/web/app/` only: route groups
+ *   `(group)`, dynamic segments `[param]`, `[...param]`, `[[...param]]`,
+ *   parallel-route slots `@slot`, intercepting routes `(.)x`, `(..)x`,
+ *   `(...)x`, private folders `_x`, the `~offline` fallback, and dotted route
+ *   folders such as `.well-known` or `sitemap.xml`. The name inside is still
+ *   kebab-case.
+ * - Jest's `__tests__` and `__mocks__` folders.
+ * - Drizzle-generated migration folders under `packages/db/src/migrations/`
+ *   (a timestamp plus a snake_case name, written by `drizzle-kit`). They hold
+ *   SQL and JSON today; the exception keeps a generated TS file there legal.
  * Non-TS names (`Dockerfile`, `README.md`, dotfiles) are never checked: the
  * rule only sees TS/TSX files.
  */
-const ROUTE_SEGMENT = /^(?:\((.+)\)|\[\[?(?:\.\.\.)?([^\]]+)\]?\]|@(.+)|~(.+))$/
 const DRIZZLE_MIGRATION = /^\d{4,}_[a-z0-9_]+$/
+const JEST_FOLDERS = new Set(["__tests__", "__mocks__"])
+const NEXT_SEGMENT =
+	/^(?:\((.+)\)|\[\[\.\.\.([^\]]+)\]\]|\[\.\.\.([^\]]+)\]|\[([^\]]+)\]|@(.+)|_(.+)|~(.+))$/
+
+/** True when a folder under `apps/web/app/` follows a Next.js convention. */
+function isNextRouteFolder(/** @type {string} */ folder) {
+	// Intercepting routes: `(.)photo`, `(..)(..)photo`, `(...)photo`.
+	let name = folder.replace(/^(\(\.{1,3}\))+/, "")
+	const segment = NEXT_SEGMENT.exec(name)
+	if (segment) name = segment.slice(1).find(Boolean) ?? ""
+	// Dotted route folders: `.well-known`, `sitemap.xml`, `robots.txt`.
+	return name
+		.replace(/^\./, "")
+		.split(".")
+		.every(part => KEBAB.test(part))
+}
 
 /**
  * Why a repo-relative path is not kebab-case, or undefined when it is.
@@ -36,11 +57,12 @@ export function namingProblem(relativePath) {
 	const parts = relativePath.split("/")
 	const file = parts.pop() ?? ""
 	const inMigrations = relativePath.startsWith("packages/db/src/migrations/")
+	const inNextApp = relativePath.startsWith("apps/web/app/")
 	for (const folder of parts.slice(1)) {
-		const route = ROUTE_SEGMENT.exec(folder)
-		const name = route ? (route.slice(1).find(Boolean) ?? "") : folder
+		if (KEBAB.test(folder) || JEST_FOLDERS.has(folder)) continue
 		if (inMigrations && DRIZZLE_MIGRATION.test(folder)) continue
-		if (!KEBAB.test(name)) return `folder \`${folder}\``
+		if (inNextApp && isNextRouteFolder(folder)) continue
+		return `folder \`${folder}\``
 	}
 	const stem = file.replace(/\.[cm]?[jt]sx?$/, "")
 	for (const part of stem.split(".")) {
@@ -51,9 +73,9 @@ export function namingProblem(relativePath) {
 
 /**
  * Equal `w-*`/`h-*` pairs in a class string, as `{ width, height, size }`.
- * Pairs only count within the same variant prefix and `!` (`md:w-4 h-4` is
- * not a pair). Values `size-*` has no form for (`screen`, viewport units) are
- * skipped.
+ * Pairs only count within the same variant prefix and the same `!` position
+ * (`md:w-4 h-4` is not a pair), and the replacement keeps both. `w-screen` and
+ * `h-screen` are different values (100vw, 100vh), so `size-screen` is skipped.
  * @param {string} classes
  * @returns {{ width: string, height: string, size: string }[]}
  */
@@ -64,8 +86,8 @@ export function sizePairs(classes) {
 		const match = /^((?:[^\s:]+:)*)(!?)([wh])-(.+?)(!?)$/.exec(token)
 		if (!match) continue
 		const [, variants = "", importantStart = "", axis = "", value = "", importantEnd = ""] = match
-		if (/^(screen|[sld]?v[wh])$/.test(value)) continue
-		const key = `${variants}${importantStart}${importantEnd}\u0000${value}`
+		if (value === "screen") continue
+		const key = [variants, importantStart, importantEnd, value].join("\u0000")
 		const group = groups.get(key) ?? {}
 		group[axis === "w" ? "w" : "h"] = token
 		groups.set(key, group)
@@ -73,10 +95,12 @@ export function sizePairs(classes) {
 	const pairs = []
 	for (const [key, group] of groups) {
 		if (!group.w || !group.h) continue
-		const [prefix = "", value = ""] = key.split("\u0000")
-		const important = prefix.includes("!") ? "!" : ""
-		const variants = prefix.replace(/!/g, "")
-		pairs.push({ width: group.w, height: group.h, size: `${variants}${important}size-${value}` })
+		const [variants = "", importantStart = "", importantEnd = "", value = ""] = key.split("\u0000")
+		pairs.push({
+			width: group.w,
+			height: group.h,
+			size: `${variants}${importantStart}size-${value}${importantEnd}`,
+		})
 	}
 	return pairs
 }
@@ -169,7 +193,11 @@ const sizeShorthand = {
 			if (type === "JSXExpressionContainer") return visit(get(node, "expression"))
 			if (type === "CallExpression") return visitCall(node)
 		}
+		/** Class calls already checked, so a nested one is reported once. */
+		const handled = new WeakSet()
 		const visitCall = (/** @type {unknown} */ node) => {
+			if (typeof node !== "object" || node === null || handled.has(node)) return
+			handled.add(node)
 			const callee = get(node, "callee")
 			if (get(callee, "type") !== "Identifier" || !CLASS_FUNCTIONS.has(String(get(callee, "name"))))
 				return
@@ -179,12 +207,13 @@ const sizeShorthand = {
 		return {
 			JSXAttribute(/** @type {unknown} */ node) {
 				const name = get(get(node, "name"), "name")
-				if (name === "className" || name === "class") visit(get(node, "value"))
+				if (typeof name === "string" && (name === "class" || /(^c|C)lassName$/.test(name))) {
+					visit(get(node, "value"))
+				}
 			},
+			// Attributes are visited first (they enclose their calls), so a call
+			// reached from both places is in `handled` by the time it comes here.
 			CallExpression(node) {
-				// A cn() inside a className is visited from the attribute already.
-				const parent = get(node, "parent")
-				if (get(parent, "type") === "JSXExpressionContainer") return
 				visitCall(node)
 			},
 		}
@@ -201,7 +230,8 @@ export const conventionsPlugin = {
  * @type {import("eslint").Linter.Config}
  */
 export const namingRule = {
-	files: ["**/*.{ts,tsx,mts,cts}"],
+	// Only the extensions the presets parse; the structural test covers the rest.
+	files: ["**/*.{ts,tsx}"],
 	plugins: { conventions: conventionsPlugin },
 	rules: { "conventions/kebab-case-path": "error" },
 }
@@ -212,7 +242,7 @@ export const namingRule = {
  * @type {import("eslint").Linter.Config}
  */
 export const sizeShorthandRule = {
-	files: ["**/*.{ts,tsx,jsx}"],
+	files: ["**/*.{ts,tsx}"],
 	ignores: ["core/components/ui/**"],
 	plugins: { conventions: conventionsPlugin },
 	rules: { "conventions/size-shorthand": "error" },

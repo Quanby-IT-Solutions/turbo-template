@@ -11,6 +11,7 @@ import tseslint from "typescript-eslint"
 import { appFileStructure, thinRouteRule } from "./app-structure.mjs"
 import { boundariesPlugin } from "./boundaries.mjs"
 import { webFetchBan } from "./contract-first.mjs"
+import { namingRule, sizeShorthandRule } from "./conventions.mjs"
 import { effectsOutsideCoreBan } from "./effects.mjs"
 import { timerRules } from "./timers.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
@@ -114,6 +115,9 @@ export const appConfig = defineConfig(
 	// No barrel or type-only files; app/ routes stay thin (app-structure.mjs)
 	appFileStructure,
 	thinRouteRule,
+	// Kebab-case files and folders; size-* for equal w-*/h-* (conventions.mjs)
+	namingRule,
+	sizeShorthandRule,
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

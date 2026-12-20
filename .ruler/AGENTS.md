@@ -46,7 +46,7 @@ Local dev ports: web `:3001`, backend `:3000` (API at `/api/v1`, docs at `/api/v
 - Infer types from schemas (`z.infer<typeof Schema>`) instead of duplicating them.
 - `any`, unsafe `any` flows, floating promises and value imports of types are lint errors (enforced: `tooling/eslint/type-safety.mjs`).
 - Co-locate types with the code that uses them. See `co-locate-types.md`.
-- No barrel files (`index.ts` re-exports) in `apps/`. Package entrypoints are the exception. See `no-barrel-files.md`.
+- No barrel files (re-export-only files, any name) and no type-only files in `apps/`. Package entrypoints are the exception. Enforced by lint and a structural test; see `no-barrel-files.md` and `co-locate-types.md`.
 
 ### Naming
 
@@ -123,6 +123,6 @@ Ruler appends these files after this one. Read the file for the area you are wor
 | `mobile-rules.md`            | `apps/mobile/`: Flutter structure, Riverpod, API calls              |
 | `packages-rules.md`          | `packages/` and `tooling/` conventions                              |
 | `tailwind.md`                | `size-*` utility preference in `apps/web/`                          |
-| `no-barrel-files.md`         | Ban on re-export `index.ts` files in apps                           |
+| `no-barrel-files.md`         | No barrel files in apps (lint + structural test)                    |
 | `co-locate-types.md`         | Keep types next to their usage                                      |
 | `skills/*/SKILL.md`          | Stack and workflow skills (copied to each agent's skills directory) |

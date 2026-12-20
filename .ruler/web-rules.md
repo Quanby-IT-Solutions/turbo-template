@@ -55,7 +55,7 @@ apps/web/
 
 - **ALL business logic** must go in `features/[feature-name]/` folders
 - Keep features isolated and self-contained
-- Never put business logic in the `app/` directory
+- Never put business logic in the `app/` directory: a route that fetches becomes the pattern every later route copies. Routes render a `features/<name>/` module; importing `@tanstack/react-query`, the typed API client or `@repo/contracts` in `app/` is a lint error (`app-structure/thin-routes`, `tooling/eslint/app-structure.mjs`). `@/services/...` framework wiring (session gating, providers, analytics stamps) stays allowed.
 - The `app/` directory should only contain Next.js routing files
 
 ## File Naming Conventions

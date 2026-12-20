@@ -11,6 +11,7 @@ checks that turn a mistake we keep correcting into one the tools catch.
 | `boundaries.mjs`                  | The dependency table; workspace imports and the web server/client split                                                   |
 | `effects.mjs`                     | Effects only in core hooks: `useEffect`/`useLayoutEffect`/`useInsertionEffect` banned in web `features/` and `app/`       |
 | `timers.mjs`                      | Raw timers banned in web `features/` and `app/` (use `core/lib/timing/`); zero-delay timers banned everywhere in apps/web |
+| `app-structure.mjs`               | No barrel or type-only files in apps (lint + structural test); `app/` routes stay thin                                    |
 | `guardrail-loop.mjs`              | The weekly sample and the monthly count below                                                                             |
 
 ## From a review correction to a guardrail

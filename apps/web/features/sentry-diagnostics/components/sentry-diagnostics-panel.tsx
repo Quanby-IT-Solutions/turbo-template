@@ -53,22 +53,22 @@ export function SentryDiagnosticsPanel() {
 
 	function handleThrowTestError() {
 		// Acknowledgement first, and deliberately not derived from the capture: the
-		// throw below never returns a value to render, and the UI must not become
-		// the thing that proves reporting works.
+		// report below returns nothing to render, and the UI must not become the
+		// thing that proves reporting works.
 		setHasThrownTestError(true)
 
 		// A real client crash is an uncaught error, not a hand-rolled
 		// `captureException`. Calling the SDK directly would prove only that the
-		// transport works; throwing exercises what production actually depends on —
-		// the SDK's global error handler, its App Router instrumentation and
+		// transport works; an uncaught error exercises what production actually
+		// depends on — the SDK's global error handler (it arrives as
+		// `global_handlers.onerror`, unhandled), its App Router instrumentation and
 		// `beforeSend`.
 		//
-		// Thrown from a timer so it escapes React's event dispatch and reaches the
-		// browser's uncaught-error path intact, instead of being routed straight
-		// into an error boundary before the global handler ever sees it.
-		setTimeout(() => {
-			throw new Error("Sentry diagnostics: deliberate client error from the web app")
-		})
+		// Reported with `reportError`, which goes down the browser's uncaught-error
+		// path (a global `error` event) directly. It never passes through React's
+		// event dispatch, so no error boundary swallows it before the global
+		// handler sees it, and no timer is needed to escape.
+		reportError(new Error("Sentry diagnostics: deliberate client error from the web app"))
 	}
 
 	return (

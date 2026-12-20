@@ -102,6 +102,8 @@ describe("createControllerChangeHandler", () => {
 		await vi.advanceTimersByTimeAsync(0)
 
 		expect(reload).toHaveBeenCalledOnce()
+		// The flush won the race, so the cap's timer is cleared, not left running.
+		expect(vi.getTimerCount()).toBe(0)
 
 		await vi.advanceTimersByTimeAsync(RELOAD_FLUSH_CAP_MS)
 		expect(reload).toHaveBeenCalledOnce()

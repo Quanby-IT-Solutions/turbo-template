@@ -34,6 +34,22 @@ describe("delay", () => {
 		expect(() => delay(0)).toThrow(/ordering/)
 		expect(() => delay(-5)).toThrow(/ordering/)
 	})
+
+	it("refuses a delay the browser would clamp to firing at once", () => {
+		expect(() => delay(Number.POSITIVE_INFINITY)).toThrow(/clamp/)
+		expect(() => delay(2 ** 31)).toThrow(/clamp/)
+		void delay(2 ** 31 - 1).catch(() => undefined)
+		expect(vi.getTimerCount()).toBe(1)
+	})
+
+	it("stops listening to the signal once it resolves", async () => {
+		const controller = new AbortController()
+		const remove = vi.spyOn(controller.signal, "removeEventListener")
+		const pending = delay(100, { signal: controller.signal })
+		await vi.advanceTimersByTimeAsync(100)
+		await pending
+		expect(remove).toHaveBeenCalledWith("abort", expect.any(Function))
+	})
 })
 
 describe("withTimeout", () => {

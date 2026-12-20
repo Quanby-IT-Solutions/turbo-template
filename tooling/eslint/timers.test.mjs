@@ -20,6 +20,9 @@ ruleTester.run("no-raw-timer", timersPlugin.rules["no-raw-timer"], {
 		"const setTimeout = (f: () => void) => f()\nsetTimeout(() => {})",
 		"type T = ReturnType<typeof setTimeout>",
 		"export const n = clock.setTimeout",
+		// A local named like a global object is not the global.
+		"export const f = (window: { setTimeout(f: () => void): void }) => window.setTimeout(() => {})",
+		"export function g(self: { setInterval(f: () => void, ms: number): void }) { self.setInterval(() => {}, 10) }",
 	],
 	invalid: [
 		{
@@ -54,6 +57,15 @@ ruleTester.run("no-raw-timer", timersPlugin.rules["no-raw-timer"], {
 			code: "export const t = setTimeout",
 			errors: [{ messageId: "raw", data: { name: "setTimeout" } }],
 		},
+		{ code: "setImmediate(f)", errors: [{ messageId: "raw", data: { name: "setImmediate" } }] },
+		{
+			code: "import { setTimeout as later } from 'node:timers'\nlater(f, 0)",
+			errors: [{ messageId: "raw", data: { name: "node:timers" } }],
+		},
+		{
+			code: "import { setTimeout as sleep } from 'timers/promises'\nawait sleep(10)",
+			errors: [{ messageId: "raw", data: { name: "timers/promises" } }],
+		},
 	],
 })
 
@@ -63,6 +75,8 @@ ruleTester.run("no-zero-delay", timersPlugin.rules["no-zero-delay"], {
 		"setTimeout(f, ms)",
 		"window.setTimeout(f, 16)",
 		"const setTimeout = (f: () => void) => f()\nsetTimeout(f)",
+		"export const run = (args: [() => void, number]) => setTimeout(...args)",
+		"export const f = (window: { setTimeout(f: () => void): void }) => window.setTimeout(() => {})",
 	],
 	invalid: [
 		{ code: "setTimeout(f)", errors: [{ messageId: "zero" }] },
@@ -71,6 +85,9 @@ ruleTester.run("no-zero-delay", timersPlugin.rules["no-zero-delay"], {
 		{ code: "window.setTimeout(f, 0)", errors: [{ messageId: "zero" }] },
 		{ code: "globalThis.setTimeout(f)", errors: [{ messageId: "zero" }] },
 		{ code: "setInterval(f, 0)", errors: [{ messageId: "zero" }] },
+		{ code: "setTimeout(f, null)", errors: [{ messageId: "zero" }] },
+		{ code: "setTimeout(f, undefined)", errors: [{ messageId: "zero" }] },
+		{ code: "setTimeout(f, '0')", errors: [{ messageId: "zero" }] },
 	],
 })
 
@@ -104,7 +121,13 @@ void describe("apps/web: timers", () => {
 		const found = await timerErrors("apps/web/features/pwa/lib/sw-reload.ts", RAW)
 		assert.equal(found.length, 1)
 		const message = found[0]?.message ?? ""
-		for (const part of ["core/lib/timing", "delay()", "useTimeout()", "withTimeout()"]) {
+		for (const part of [
+			"core/lib/timing",
+			"core/hooks/use-timeout",
+			"delay()",
+			"useTimeout()",
+			"withTimeout()",
+		]) {
 			assert.ok(message.includes(part), `message should mention ${part}: ${message}`)
 		}
 	})

@@ -5,13 +5,21 @@
  * ordering bug, so fix the order at its source instead.
  *
  * For a timeout tied to a component's lifetime, use `useTimeout` from
- * `./use-timeout`.
+ * `@/core/hooks/use-timeout`.
  */
+
+/** The longest delay a browser timer honours; longer ones fire at once. */
+export const MAX_TIMER_DELAY_MS = 2_147_483_647
 
 export function assertPositiveDelay(ms: number): void {
 	if (!(ms > 0)) {
 		throw new RangeError(
 			`A ${ms}ms timer only hides an ordering bug. Fix the ordering at its source instead.`
+		)
+	}
+	if (!Number.isFinite(ms) || ms > MAX_TIMER_DELAY_MS) {
+		throw new RangeError(
+			`A ${ms}ms timer fires at once: browsers clamp delays above ${MAX_TIMER_DELAY_MS}ms.`
 		)
 	}
 }

@@ -78,14 +78,14 @@ const listeners = new Set<(online: boolean) => void>()
 // no API origin is configured.
 let currentOnline = true
 
-// Loop state. `cancelled` gates in-flight probes; `stopPolling`/`handleProbe`
-// are the shared poll and event-listener reference, non-null only while running.
-// `stopPolling` stays null when the loop is following `navigator.onLine`.
 /** A probe that takes longer than this counts as offline. */
 export const PROBE_TIMEOUT_MS = 5000
 /** How often the loop probes while it has subscribers. */
 export const PROBE_INTERVAL_MS = 15_000
 
+// Loop state. `cancelled` gates in-flight probes; `stopPolling`/`handleProbe`
+// are the shared poll and event-listener reference, non-null only while running.
+// `stopPolling` stays null when the loop is following `navigator.onLine`.
 let cancelled = false
 let stopPolling: (() => void) | null = null
 let handleProbe: (() => void) | null = null

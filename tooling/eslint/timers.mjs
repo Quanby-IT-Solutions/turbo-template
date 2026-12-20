@@ -2,16 +2,22 @@
  * Timers spread by copy-paste: one deferral that "fixed" a flicker becomes a
  * hundred. Two rules keep them named and tested.
  *
- * - `timers/no-raw-timer`: `setTimeout`, `setInterval`, `requestAnimationFrame`
- *   and `requestIdleCallback` are errors in apps/web `features/` and `app/`.
- *   Use the helpers in `core/lib/timing/`, which own their cleanup.
+ * - `timers/no-raw-timer`: `setTimeout`, `setInterval`, `setImmediate`,
+ *   `requestAnimationFrame` and `requestIdleCallback` (and Node's `timers`
+ *   modules) are errors in apps/web `features/` and `app/`. Use the helpers in
+ *   `core/lib/timing/` and `core/hooks/use-timeout.ts`, which own their cleanup.
  * - `timers/no-zero-delay`: `setTimeout(fn)` / `setTimeout(fn, 0)` (and a zero
- *   `setInterval`) are errors everywhere in apps/web, core included. A zero
- *   delay hides an ordering bug; fix the order at its source.
+ *   `setInterval`) are errors everywhere in apps/web, core and tests included.
+ *   A zero delay hides an ordering bug; fix the order at its source.
+ *
+ * Globals are resolved through scope analysis, so a local variable or
+ * parameter named `setTimeout`, `window` or `self` is not mistaken for one.
+ * Deliberate evasion (`Reflect.get(window, "setTimeout")`, `const w = window`)
+ * is not chased: review catches that.
  */
 
 const RAW_MESSAGE =
-	"Raw `{{name}}` in product code. Use the named, tested helpers in `@/core/lib/timing/`: `delay()` (abortable), `useTimeout()` (cleans up on unmount), `withTimeout()` (aborts a fetch) or `repeatEvery()`."
+	"Raw `{{name}}` in product code. Use the named, tested helpers: `delay()` (abortable), `withTimeout()` (aborts a fetch) or `repeatEvery()` from `@/core/lib/timing/timing`, or `useTimeout()` (cleans up on unmount) from `@/core/hooks/use-timeout`."
 
 const ZERO_MESSAGE =
 	"A zero-delay timer hides an ordering bug: it only works because something else happens to finish first. Fix the ordering at its source (await it, use the right lifecycle, or pass a callback) instead of deferring."
@@ -19,11 +25,13 @@ const ZERO_MESSAGE =
 const TIMERS = new Set([
 	"setTimeout",
 	"setInterval",
+	"setImmediate",
 	"requestAnimationFrame",
 	"requestIdleCallback",
 ])
 const DELAYED = new Set(["setTimeout", "setInterval"])
 const GLOBAL_OBJECTS = new Set(["window", "globalThis", "self"])
+const TIMER_MODULES = new Set(["timers", "node:timers", "timers/promises", "node:timers/promises"])
 
 /**
  * @param {unknown} node
@@ -51,42 +59,44 @@ function keyName(key, computed) {
 	return undefined
 }
 
-/** @param {unknown} node */
-const isGlobalObject = node => {
-	const name = get(node, "name")
-	return get(node, "type") === "Identifier" && typeof name === "string" && GLOBAL_OBJECTS.has(name)
-}
-
 /**
- * Names of the globals that no local binding shadows, used in this file.
+ * Identifier nodes in this file that refer to a global timer or global object,
+ * excluding type positions such as `typeof setTimeout`. A reference is global
+ * when it resolves to nothing, or to a global-scope variable this file does
+ * not declare (a configured global such as `window` or the builtin
+ * `globalThis`). A local `const window = ...` or parameter is not.
  * @param {import("eslint").Rule.RuleContext} context
- * @param {Parameters<import("eslint").SourceCode["getScope"]>[0]} program
- * @returns {Set<unknown>} identifier nodes that refer to a global timer
+ * @returns {Set<unknown>}
  */
-function globalTimerReferences(context, program) {
+function globalReferences(context) {
 	const found = new Set()
-	for (const reference of context.sourceCode.getScope(program).through) {
-		if (!TIMERS.has(reference.identifier.name)) continue
-		if (get(get(reference.identifier, "parent"), "type") === "TSTypeQuery") continue
-		found.add(reference.identifier)
+	for (const scope of context.sourceCode.scopeManager.scopes) {
+		for (const reference of scope.references) {
+			const name = reference.identifier.name
+			if (!TIMERS.has(name) && !GLOBAL_OBJECTS.has(name)) continue
+			const variable = reference.resolved
+			if (variable && !(variable.scope.type === "global" && variable.defs.length === 0)) continue
+			if (get(get(reference.identifier, "parent"), "type") === "TSTypeQuery") continue
+			found.add(reference.identifier)
+		}
 	}
 	return found
 }
 
 /**
- * The global timer a callee refers to: `setTimeout` (unshadowed) or
- * `window.setTimeout` / `globalThis["setTimeout"]`.
- * @param {unknown} callee
+ * The global timer an expression refers to: `setTimeout` (unshadowed) or
+ * `window.setTimeout` / `globalThis["setTimeout"]` with an unshadowed object.
+ * @param {unknown} node
  * @param {Set<unknown>} globals
  * @returns {string | undefined}
  */
-function timerName(callee, globals) {
-	if (get(callee, "type") === "Identifier" && globals.has(callee)) {
-		const name = get(callee, "name")
-		return typeof name === "string" ? name : undefined
+function timerName(node, globals) {
+	if (get(node, "type") === "Identifier" && globals.has(node)) {
+		const name = get(node, "name")
+		return typeof name === "string" && TIMERS.has(name) ? name : undefined
 	}
-	if (get(callee, "type") === "MemberExpression" && isGlobalObject(get(callee, "object"))) {
-		const name = keyName(get(callee, "property"), get(callee, "computed") === true)
+	if (get(node, "type") === "MemberExpression" && globals.has(get(node, "object"))) {
+		const name = keyName(get(node, "property"), get(node, "computed") === true)
 		return name && TIMERS.has(name) ? name : undefined
 	}
 	return undefined
@@ -101,6 +111,10 @@ const noRawTimer = {
 		schema: [],
 	},
 	create(context) {
+		/** @type {unknown[]} */
+		const members = []
+		/** @type {unknown[]} */
+		const declarators = []
 		/** @param {unknown} node @param {string} name */
 		const report = (node, name) =>
 			context.report({
@@ -109,25 +123,41 @@ const noRawTimer = {
 				data: { name },
 			})
 		return {
-			// `setTimeout(...)`, `const t = setTimeout`: any reference to the global.
-			"Program:exit"(node) {
-				for (const identifier of globalTimerReferences(context, node)) {
-					report(identifier, String(get(identifier, "name")))
-				}
+			// `import { setTimeout } from "node:timers"`, `import "timers/promises"`
+			"ImportDeclaration"(node) {
+				const source = String(node.source.value)
+				if (TIMER_MODULES.has(source)) report(node, source)
 			},
-			// `window.setTimeout`, `globalThis["setInterval"]`
 			"MemberExpression"(node) {
-				if (!isGlobalObject(node.object)) return
-				const name = keyName(node.property, node.computed)
-				if (name && TIMERS.has(name)) report(node, name)
+				members.push(node)
 			},
-			// `const { setTimeout: later } = window`
 			"VariableDeclarator"(node) {
-				if (!isGlobalObject(node.init) || node.id.type !== "ObjectPattern") return
-				for (const property of node.id.properties) {
-					if (property.type !== "Property") continue
-					const name = keyName(property.key, property.computed)
-					if (name && TIMERS.has(name)) report(property, name)
+				declarators.push(node)
+			},
+			"Program:exit"() {
+				const globals = globalReferences(context)
+				// `setTimeout(...)`, `const t = setTimeout`
+				for (const identifier of globals) {
+					const name = String(get(identifier, "name"))
+					if (TIMERS.has(name)) report(identifier, name)
+				}
+				// `window.setTimeout`, `globalThis["setInterval"]`
+				for (const node of members) {
+					const name = timerName(node, globals)
+					if (name) report(node, name)
+				}
+				// `const { setTimeout: later } = window`
+				for (const node of declarators) {
+					if (!globals.has(get(node, "init"))) continue
+					const pattern = get(node, "id")
+					if (get(pattern, "type") !== "ObjectPattern") continue
+					const properties = get(pattern, "properties")
+					if (!Array.isArray(properties)) continue
+					for (const property of properties) {
+						if (get(property, "type") !== "Property") continue
+						const name = keyName(get(property, "key"), get(property, "computed") === true)
+						if (name && TIMERS.has(name)) report(property, name)
+					}
 				}
 			},
 		}
@@ -135,15 +165,19 @@ const noRawTimer = {
 }
 
 /**
- * True for `0`, `-0` and `0.0`.
+ * True for a delay the browser treats as zero: `0`, `-0`, `"0"`, `null`,
+ * `undefined`.
  * @param {unknown} node
+ * @returns {boolean}
  */
 function isZero(node) {
-	if (get(node, "type") === "Literal") return get(node, "value") === 0
-	if (
-		get(node, "type") === "UnaryExpression" &&
-		["-", "+"].includes(String(get(node, "operator")))
-	) {
+	const type = get(node, "type")
+	if (type === "Literal") {
+		const value = get(node, "value")
+		return value === 0 || value === null || value === "0"
+	}
+	if (type === "Identifier") return get(node, "name") === "undefined"
+	if (type === "UnaryExpression" && ["-", "+"].includes(String(get(node, "operator")))) {
 		return isZero(get(node, "argument"))
 	}
 	return false
@@ -165,12 +199,14 @@ const noZeroDelay = {
 				calls.push(node)
 			},
 			// Resolved at the end, once the scope knows which names are globals.
-			"Program:exit"(program) {
-				const globals = globalTimerReferences(context, program)
+			"Program:exit"() {
+				const globals = globalReferences(context)
 				for (const node of calls) {
 					if (node.type !== "CallExpression") continue
 					const name = timerName(node.callee, globals)
 					if (!name || !DELAYED.has(name)) continue
+					// `setTimeout(...args)`: the delay is not known statically.
+					if (node.arguments.some(argument => argument.type === "SpreadElement")) continue
 					const ms = node.arguments[1]
 					if (ms === undefined || isZero(ms)) context.report({ node, messageId: "zero" })
 				}
@@ -186,7 +222,7 @@ export const timersPlugin = {
 
 /**
  * For the web preset (globs relative to apps/web). Test files may drive timers
- * directly; product code goes through `core/lib/timing/`.
+ * directly; product code goes through the helpers.
  * @type {import("eslint").Linter.Config[]}
  */
 export const timerRules = [

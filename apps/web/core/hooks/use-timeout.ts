@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from "react"
 
-import { assertPositiveDelay } from "./timing"
+import { assertPositiveDelay } from "@/core/lib/timing/timing"
 
 /**
  * Call `callback` once, `ms` after the delay is set. A `null` delay means no

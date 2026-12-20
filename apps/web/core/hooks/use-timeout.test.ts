@@ -41,6 +41,18 @@ describe("useTimeout", () => {
 		expect(callback).toHaveBeenCalledTimes(1)
 	})
 
+	it("clears a pending timer when the delay becomes null", () => {
+		const callback = vi.fn()
+		const { rerender } = renderHook(({ ms }) => useTimeout(callback, ms), {
+			initialProps: { ms: 1000 as number | null },
+		})
+		vi.advanceTimersByTime(500)
+		rerender({ ms: null })
+		expect(vi.getTimerCount()).toBe(0)
+		vi.advanceTimersByTime(1000)
+		expect(callback).not.toHaveBeenCalled()
+	})
+
 	it("calls the latest callback without restarting the timer", () => {
 		const first = vi.fn()
 		const second = vi.fn()

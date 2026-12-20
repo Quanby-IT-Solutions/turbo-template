@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { useTimeout } from "@/core/lib/timing/use-timeout"
+import { useTimeout } from "@/core/hooks/use-timeout"
 
 export type ReconnectPhase = "idle" | "syncing" | "reconnected"
 

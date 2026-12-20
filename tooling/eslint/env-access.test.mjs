@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
 import * as path from "node:path"
 import { describe, it } from "node:test"
 
-import { BACKEND_ENV_EXCEPTIONS } from "./env-access.mjs"
+import { BACKEND_ENV_EXCEPTIONS, processEnvReads } from "./env-access.mjs"
 
 const root = path.join(import.meta.dirname, "../..")
 
@@ -30,6 +30,7 @@ void describe("apps/backend: process.env goes through the validated config", () 
 		"export const e = process.env\n",
 		"const { env } = process\nexport const p = env.PORT\n",
 		'export const p = process["env"]\n',
+		"export const p = globalThis.process.env.PORT\n",
 	]) {
 		void it(`errors on \`${code.trim().split("\n")[0]}\`, naming the config`, async () => {
 			const found = await envErrors("apps/backend/src/modules/v1/health/health.service.ts", code)
@@ -38,6 +39,24 @@ void describe("apps/backend: process.env goes through the validated config", () 
 			assert.match(found[0]?.message ?? "", /readBootEnv/)
 		})
 	}
+
+	void it("errors on importing env from node:process, keeping the auth-decorator bans", async () => {
+		const { ESLint } = await import("eslint")
+		const eslint = new ESLint({
+			cwd: path.join(root, "apps/backend"),
+			flags: ["unstable_native_nodejs_ts_config"],
+		})
+		const file = path.join(root, "apps/backend/src/modules/v1/health/health.service.ts")
+		for (const code of [
+			'import { env } from "node:process"\nexport const p = env.PORT\n',
+			'import * as nodeProcess from "node:process"\nexport const p = nodeProcess\n',
+			'import { Roles } from "@thallesp/nestjs-better-auth"\nexport const r = Roles\n',
+		]) {
+			const [result] = await eslint.lintText(code, { filePath: file })
+			const found = (result?.messages ?? []).filter(m => m.ruleId === "no-restricted-imports")
+			assert.equal(found.length, 1, code)
+		}
+	})
 
 	void it("errors in the early-boot files too: they read through readBootEnv", async () => {
 		for (const file of [
@@ -69,6 +88,41 @@ void describe("apps/backend: process.env goes through the validated config", () 
 	})
 })
 
+void describe("processEnvReads (the structural detector)", () => {
+	/** @param {string} code */
+	const reads = async code => {
+		const { parse } = await import("@typescript-eslint/parser")
+		return processEnvReads(parse(code, { loc: true })).length
+	}
+	void it("finds every form the lint rule covers, and the bypasses it bans", async () => {
+		for (const code of [
+			"export const a = process.env.X",
+			"export const a = process?.env.X",
+			'export const a = process["env"].X',
+			"export const a = process[`env`].X",
+			"const { env } = process",
+			"const { env: e = {} } = process",
+			"let env; ({ env } = process)",
+			"export const a = globalThis.process.env.X",
+			'import { env } from "node:process"',
+			'import * as p from "node:process"',
+			'import { env as e } from "process"',
+		]) {
+			assert.equal(await reads(code), 1, code)
+		}
+	})
+	void it("ignores other process properties", async () => {
+		for (const code of [
+			"const { argv } = process",
+			"export const c = process.cwd()",
+			'import { argv } from "node:process"',
+			"export const e = config.env",
+		]) {
+			assert.equal(await reads(code), 0, code)
+		}
+	})
+})
+
 void describe("structural check: no process.env outside the exceptions, including files lint ignores", () => {
 	void it("finds none in apps/backend/src (the preset ignores **/*.config.*, this does not)", async () => {
 		const { parse } = await import("@typescript-eslint/parser")
@@ -83,38 +137,11 @@ void describe("structural check: no process.env outside the exceptions, includin
 				file => !["src/config/env.config.ts", "src/config/boot-env.ts"].some(x => file.endsWith(x))
 			)
 		assert.ok(files.length > 50, `expected the backend sources, found ${files.length}`)
-		/** @param {unknown} node @param {(n: unknown) => void} visit */
-		const walk = (node, visit) => {
-			if (typeof node !== "object" || node === null) return
-			visit(node)
-			for (const [key, value] of Object.entries(node)) {
-				if (key === "parent") continue
-				if (Array.isArray(value)) value.forEach(child => walk(child, visit))
-				else walk(value, visit)
-			}
-		}
-		/** @type {string[]} */
-		const offenders = []
-		for (const file of files) {
-			const program = parse(readFileSync(path.join(root, file), "utf8"), { loc: true })
-			walk(program, node => {
-				const n =
-					/** @type {{ type?: string, object?: { type?: string, name?: string }, property?: { type?: string, name?: string, value?: unknown }, init?: { type?: string, name?: string }, id?: { type?: string }, loc?: { start: { line: number } } }} */ (
-						node
-					)
-				const memberEnv =
-					n.type === "MemberExpression" &&
-					n.object?.type === "Identifier" &&
-					n.object.name === "process" &&
-					(n.property?.name === "env" || n.property?.value === "env")
-				const destructured =
-					n.type === "VariableDeclarator" &&
-					n.init?.type === "Identifier" &&
-					n.init.name === "process" &&
-					n.id?.type === "ObjectPattern"
-				if (memberEnv || destructured) offenders.push(`${file}:${n.loc?.start.line}`)
-			})
-		}
+		const offenders = files.flatMap(file =>
+			processEnvReads(parse(readFileSync(path.join(root, file), "utf8"), { loc: true })).map(
+				line => `${file}:${line}`
+			)
+		)
 		assert.deepEqual(offenders, [])
 	})
 })

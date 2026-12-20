@@ -8,11 +8,6 @@ import { booleanFromEnv, exactlyTrueFromEnv, isApiDocsEnabled } from "@/config/a
 export { isApiDocsEnabled }
 
 /**
- * Type-safe environment variable validation for Backend API
- *
- * Validates at module load time (fail-fast). Access all env vars through this object.
- */
-/**
  * The backend's env schema. Exported so early-boot readers can be checked
  * against it (`boot-env.spec.ts`).
  */
@@ -61,9 +56,9 @@ export const envSchema = {
 	// does NOT import this module — it runs before AppModule to install the SDK
 	// ahead of the libraries it instruments, and pulling fail-fast validation
 	// onto that path would let one unrelated bad variable kill the crash
-	// reporter right when it is most needed. It reads these same keys off
-	// `process.env` instead; the exemption is documented at the top of that file
-	// and is bounded to exactly the keys below.
+	// reporter right when it is most needed. It reads these keys raw through
+	// `readBootEnv()` (`@/config/boot-env`) instead; the exemption is documented
+	// there and bounded to `BOOT_ENV_KEYS`, each of which is declared here too.
 	//
 	// Reporting stays OFF unless BOTH the flag and a DSN are supplied: a flag
 	// with no DSN is an unfinished deployment, a DSN with no flag is a value
@@ -115,6 +110,11 @@ export const envSchema = {
 	GOOGLE_CLIENT_SECRET: z.string().optional(),
 }
 
+/**
+ * Type-safe environment variable validation for Backend API
+ *
+ * Validates at module load time (fail-fast). Access all env vars through this object.
+ */
 export const env = createEnv({
 	server: envSchema,
 	runtimeEnv: process.env,

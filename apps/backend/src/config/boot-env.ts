@@ -14,6 +14,8 @@
  * (`boot-env.spec.ts`) compares the two lists. This file and `env.config.ts`
  * are the only backend modules allowed to read `process.env`.
  */
+import type { envSchema } from "@/config/env.config"
+
 export const BOOT_ENV_KEYS = [
 	"NODE_ENV",
 	"PORT",
@@ -25,7 +27,9 @@ export const BOOT_ENV_KEYS = [
 	"OTEL_ENABLED",
 	"OTEL_EXPORTER_OTLP_ENDPOINT",
 	"OTEL_SERVICE_NAME",
-] as const
+	// Type-only check, so the import above never loads (and never validates)
+	// the config on the early-boot path.
+] as const satisfies readonly (keyof typeof envSchema)[]
 
 export type BootEnvKey = (typeof BOOT_ENV_KEYS)[number]
 export type BootEnv = Readonly<Partial<Record<BootEnvKey, string>>>

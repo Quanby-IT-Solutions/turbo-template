@@ -14,14 +14,14 @@ class DashboardTab extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: TourItem(
+        title: const TourItem(
           tabIndex: 0,
           order: 0,
           title: 'Welcome!',
           description:
               'This is your personalized dashboard with a greeting '
               'and account overview.',
-          child: const Text('Home'),
+          child: Text('Home'),
         ),
       ),
       body: SafeArea(

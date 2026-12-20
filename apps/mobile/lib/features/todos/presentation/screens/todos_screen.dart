@@ -19,14 +19,14 @@ class TodosScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: TourItem(
+        title: const TourItem(
           tabIndex: 1,
           order: 0,
           title: 'Your Todo List',
           description:
               'View, complete, and swipe to delete your tasks here. '
               'Pull down to refresh.',
-          child: const Text('Todos'),
+          child: Text('Todos'),
         ),
       ),
       body: todosAsync.when(

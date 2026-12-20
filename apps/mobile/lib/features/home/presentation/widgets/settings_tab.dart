@@ -103,19 +103,19 @@ class SettingsTab extends ConsumerWidget {
                               .setThemeMode(mode);
                         }
                       },
-                      child: Column(
+                      child: const Column(
                         children: [
                           RadioListTile<ThemeMode>(
-                            title: const Text('System'),
-                            subtitle: const Text('Follow device theme'),
+                            title: Text('System'),
+                            subtitle: Text('Follow device theme'),
                             value: ThemeMode.system,
                           ),
                           RadioListTile<ThemeMode>(
-                            title: const Text('Light'),
+                            title: Text('Light'),
                             value: ThemeMode.light,
                           ),
                           RadioListTile<ThemeMode>(
-                            title: const Text('Dark'),
+                            title: Text('Dark'),
                             value: ThemeMode.dark,
                           ),
                         ],
@@ -176,7 +176,7 @@ class SettingsTab extends ConsumerWidget {
                     ScaffoldMessenger.of(context)
                       ..hideCurrentSnackBar()
                       ..showSnackBar(
-                        SnackBar(
+                        const SnackBar(
                           elevation: 0,
                           behavior: SnackBarBehavior.floating,
                           backgroundColor: Colors.transparent,

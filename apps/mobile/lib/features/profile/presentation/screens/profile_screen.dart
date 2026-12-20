@@ -17,12 +17,12 @@ class ProfileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: TourItem(
+        title: const TourItem(
           tabIndex: 2,
           order: 0,
           title: 'Your Profile',
           description: 'View and manage your account details here.',
-          child: const Text('Profile'),
+          child: Text('Profile'),
         ),
       ),
       body: ListView(
@@ -170,9 +170,9 @@ class ProfileScreen extends ConsumerWidget {
           // Account deletion. Deliberately not wrapped in a TourItem: the
           // feature tour walks a new user through the screen, and the one
           // irreversible action on it is not something to highlight.
-          Column(
+          const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               SectionHeader(title: 'Danger Zone'),
               SettingsGroup(children: [DeleteAccountTile()]),
             ],

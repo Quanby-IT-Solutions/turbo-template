@@ -63,7 +63,7 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
-    final response = await _dio.post(
+    final response = await _dio.post<Object?>(
       ApiConstants.signIn,
       data: {'email': email, 'password': password},
     );
@@ -90,7 +90,7 @@ class AuthRepository {
     required String password,
     required String name,
   }) async {
-    final response = await _dio.post(
+    final response = await _dio.post<Object?>(
       ApiConstants.signUp,
       data: {'email': email, 'password': password, 'name': name},
     );
@@ -118,7 +118,7 @@ class AuthRepository {
   /// `finally` so a failed network sign-out still clears the device.
   Future<void> signOut() async {
     try {
-      await _dio.post(ApiConstants.signOut);
+      await _dio.post<Object?>(ApiConstants.signOut);
     } finally {
       await _cookieJar.deleteAll();
       await _storage.deleteSessionToken();
@@ -144,7 +144,10 @@ class AuthRepository {
   /// only successful outcome is that the account is gone.
   Future<void> deleteAccount({required String password}) async {
     try {
-      await _dio.post(ApiConstants.deleteAccount, data: {'password': password});
+      await _dio.post<Object?>(
+        ApiConstants.deleteAccount,
+        data: {'password': password},
+      );
     } on DioException catch (error) {
       throw DeleteAccountException(_classifyDeleteFailure(error));
     }
@@ -194,7 +197,7 @@ class AuthRepository {
   /// if the session cookie is valid.
   Future<SessionModel?> getSession() async {
     try {
-      final response = await _dio.get(ApiConstants.getSession);
+      final response = await _dio.get<Object?>(ApiConstants.getSession);
 
       _logDebug(
         'getSession status=${response.statusCode} '

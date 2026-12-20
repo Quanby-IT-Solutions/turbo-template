@@ -16,7 +16,7 @@ class TodosRepository {
   final Dio _dio;
 
   Future<List<TodoModel>> fetchAll() async {
-    final response = await _dio.get(ApiConstants.todos);
+    final response = await _dio.get<Object?>(ApiConstants.todos);
     final list = response.data as List<dynamic>;
     return list
         .map((e) => TodoModel.fromJson(e as Map<String, dynamic>))
@@ -27,7 +27,7 @@ class TodosRepository {
     required String title,
     bool completed = false,
   }) async {
-    final response = await _dio.post(
+    final response = await _dio.post<Object?>(
       ApiConstants.todos,
       data: {'title': title, 'completed': completed},
     );
@@ -39,12 +39,15 @@ class TodosRepository {
     if (title != null) data['title'] = title;
     if (completed != null) data['completed'] = completed;
 
-    final response = await _dio.put(ApiConstants.todoById(id), data: data);
+    final response = await _dio.put<Object?>(
+      ApiConstants.todoById(id),
+      data: data,
+    );
     return TodoModel.fromJson(response.data as Map<String, dynamic>);
   }
 
   Future<void> delete(int id) async {
-    await _dio.delete(ApiConstants.todoById(id));
+    await _dio.delete<Object?>(ApiConstants.todoById(id));
   }
 }
 

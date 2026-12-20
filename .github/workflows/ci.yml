@@ -425,7 +425,13 @@ jobs:
         run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Analyze
-        run: flutter analyze lib test
+        # --fatal-infos: infos and warnings fail the build, not only errors.
+        run: flutter analyze --fatal-infos lib test
+
+      - name: Riverpod lints
+        # riverpod_lint runs through custom_lint; `flutter analyze` does not
+        # run analyzer plugins.
+        run: dart run custom_lint --fatal-infos
 
       - name: Test
         run: flutter test

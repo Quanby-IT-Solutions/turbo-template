@@ -8,7 +8,7 @@ import 'package:mobile/features/auth/presentation/utils/auth_validation.dart';
 /// Release hardening.
 void main() {
   group('error messages never leak infrastructure', () {
-    final host =
+    const host =
         'http://internal-api.corp.local:8443/api/v1/auth/sign-in/email';
 
     DioException dio(DioExceptionType type, {int? status}) => DioException(

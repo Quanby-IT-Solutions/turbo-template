@@ -22,6 +22,3 @@ export function createAutoRetry(retry: () => void): (online: boolean) => void {
 		}
 	}
 }
-
-export const seededRawTimer = (f: () => void) => setTimeout(f, 250)
-export const seededZeroDelay = (f: () => void) => setTimeout(f, 0)

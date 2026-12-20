@@ -6,6 +6,13 @@ alwaysApply: false
 
 # Flutter Mobile Rules (`apps/mobile/`)
 
+## What is enforced
+
+- **Analyzer** (`apps/mobile/analysis_options.yaml`, CI: `flutter analyze --fatal-infos lib test`): `strict-casts`, `strict-inference`, `strict-raw-types`; `avoid_print`, `unawaited_futures`, `prefer_final_locals`, `always_declare_return_types`; const constructors (`prefer_const_*`); snake_case file names and PascalCase types (`file_names`, `camel_case_types`, from `flutter_lints`). Generated `*.g.dart` / `*.freezed.dart` are excluded.
+- **Riverpod lints: not yet.** `riverpod_lint` 3.1+ no longer runs through `custom_lint`; it is an analyzer plugin enabled with a top-level `plugins: riverpod_lint: <version>` entry in `analysis_options.yaml`. The app still pins the old `custom_lint` setup, so `dart run custom_lint` cannot load it. Until that dependency change lands (drop `custom_lint`, move `riverpod_lint` to ^3.1, add the `plugins:` entry), Riverpod conventions stay prose.
+- **Structure** (`test/architecture_rules_test.dart`, runs in `flutter test`): no `http` (use the Dio client) and no `provider` / `bloc` / `get` (use Riverpod), whether imported (conditional imports included) or added as a direct dependency in `pubspec.yaml`; files under `screens/` named `*_screen.dart`.
+- **Prose only:** the folder layout below, widget composition and nesting depth, and test placement. They need judgement, not a lint.
+
 ## Directory Organization
 
 ```
@@ -116,9 +123,11 @@ class ApiService {
   ));
 
   Future<List<Todo>> getTodos() async {
-    final response = await _dio.get('/api/v1/examples/todos');
-    return (response.data['data'] as List)
-        .map((json) => Todo.fromJson(json))
+    // Explicit type argument: strict-inference rejects an untyped Dio call.
+    final response = await _dio.get<Object?>('/api/v1/examples/todos');
+    final list = response.data as List<dynamic>;
+    return list
+        .map((json) => Todo.fromJson(json as Map<String, dynamic>))
         .toList();
   }
 }
@@ -133,11 +142,12 @@ class AuthService {
 
   Future<void> signIn(String email, String password) async {
     // Call backend auth endpoint
-    final response = await _dio.post('/api/auth/sign-in', data: {
+    final response = await _dio.post<Object?>('/api/auth/sign-in', data: {
       'email': email,
       'password': password,
     });
-    await _storage.write(key: 'token', value: response.data['token']);
+    final body = response.data as Map<String, dynamic>;
+    await _storage.write(key: 'token', value: body['token'] as String?);
   }
 }
 ```

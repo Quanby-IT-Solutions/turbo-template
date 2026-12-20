@@ -184,10 +184,10 @@ class OnboardingScreen extends ConsumerWidget {
           ],
         ),
       ),
-      decoration: PageDecoration(
+      decoration: const PageDecoration(
         imagePadding: EdgeInsets.zero,
-        bodyPadding: const EdgeInsets.symmetric(horizontal: 8),
-        titlePadding: const EdgeInsets.only(bottom: 0),
+        bodyPadding: EdgeInsets.symmetric(horizontal: 8),
+        titlePadding: EdgeInsets.only(bottom: 0),
         bodyAlignment: Alignment.center,
         imageAlignment: Alignment.center,
       ),

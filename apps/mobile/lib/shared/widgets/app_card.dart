@@ -39,7 +39,7 @@ class _AppCardState extends State<AppCard> {
     final theme = Theme.of(context);
     final isTappable = widget.onTap != null;
 
-    Widget content = AnimatedContainer(
+    final Widget content = AnimatedContainer(
       duration: AppMotion.durationFast,
       curve: AppMotion.enterCurve,
       margin: widget.margin,

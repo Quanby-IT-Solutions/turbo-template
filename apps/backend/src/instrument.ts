@@ -2,7 +2,7 @@
  * Sentry initialisation for the backend process.
  *
  * ---------------------------------------------------------------------------
- * WHY THIS FILE READS `process.env` DIRECTLY (documented exemption)
+ * WHY THIS FILE DOES NOT USE `@/config/env.config` (documented exemption)
  * ---------------------------------------------------------------------------
  * Every other module reads configuration through `@/config/env.config`, which
  * validates the whole environment at import time and throws on anything
@@ -17,11 +17,12 @@
  * exists, i.e. the process would lose its crash reporter precisely in the
  * situation the reporter was installed to observe.
  *
- * So this file reads the four Sentry variables straight off `process.env` and
- * degrades to a no-op on anything it does not like. The same variables are ALSO
- * declared (typed, defaulted, validated) in `@/config/env.config` for the rest
- * of the app — see the matching note there. The duplication is deliberate and
- * bounded to these keys.
+ * So this file reads its variables raw through `readBootEnv()`
+ * (`@/config/boot-env`) and degrades to a no-op on anything it does not like.
+ * That snapshot holds only the early-boot keys, each of which is ALSO declared
+ * (typed, defaulted, validated) in `@/config/env.config` for the rest of the
+ * app; `boot-env.spec.ts` compares the two lists. The duplication is
+ * deliberate and bounded to those keys.
  */
 import type { Attributes } from "@opentelemetry/api"
 import * as Sentry from "@sentry/nestjs"
@@ -35,6 +36,7 @@ import {
 	sanitizeLogUrl,
 } from "@repo/observability"
 
+import { readBootEnv } from "@/config/boot-env"
 import { readOtelConfig } from "@/config/otel-config"
 import { pinoTraceIds } from "@/telemetry/pino-trace-ids"
 import { scrubSpanAttributes } from "@/telemetry/scrubbing-span-exporter"
@@ -369,7 +371,7 @@ function parseSampleRate(raw: string | undefined): number {
  * so log lines carry trace ids whenever Sentry traces.
  */
 function openTelemetryOptions(): Partial<Sentry.NodeOptions> {
-	if (readOtelConfig(process.env, () => {})) {
+	if (readOtelConfig(readBootEnv(), () => {})) {
 		return {
 			skipOpenTelemetrySetup: true,
 			integrations: defaults => [
@@ -382,10 +384,11 @@ function openTelemetryOptions(): Partial<Sentry.NodeOptions> {
 }
 
 function initializeSentry(): SentryDiagnostics {
-	const dsn = process.env.SENTRY_DSN?.trim()
-	const environment = process.env.SENTRY_ENVIRONMENT ?? process.env.NODE_ENV ?? "development"
-	const release = process.env.IMAGE_TAG
-	const flagEnabled = process.env.SENTRY_ENABLED === "true"
+	const bootEnv = readBootEnv()
+	const dsn = bootEnv.SENTRY_DSN?.trim()
+	const environment = bootEnv.SENTRY_ENVIRONMENT ?? bootEnv.NODE_ENV ?? "development"
+	const release = bootEnv.IMAGE_TAG
+	const flagEnabled = bootEnv.SENTRY_ENABLED === "true"
 
 	// A DSN with no flag is a value parked in the environment for later, not
 	// consent to start shipping events — and not worth a log line either.
@@ -416,7 +419,7 @@ function initializeSentry(): SentryDiagnostics {
 		return { enabled: false, environment, release, dsnParsed: false, warning }
 	}
 
-	const tracesSampleRate = parseSampleRate(process.env.SENTRY_TRACES_SAMPLE_RATE)
+	const tracesSampleRate = parseSampleRate(bootEnv.SENTRY_TRACES_SAMPLE_RATE)
 
 	Sentry.init({
 		dsn,
@@ -464,8 +467,8 @@ function initializeSentry(): SentryDiagnostics {
 	// else. `PORT` is not validated yet at this point in the boot, so it is read
 	// raw with the same default `env.config.ts` applies — this is a log line, not
 	// configuration.
-	if (process.env.NODE_ENV === "development") {
-		const port = process.env.PORT ?? "3000"
+	if (bootEnv.NODE_ENV === "development") {
+		const port = bootEnv.PORT ?? "3000"
 		console.log(
 			`[sentry] enabled (environment=${environment}, release=${release ?? "none"}) ` +
 				`diagnostics: http://localhost:${port}/api/v1/diagnostics/sentry`

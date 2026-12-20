@@ -74,7 +74,7 @@ async function hit(app: Express, rightmost: string): Promise<number> {
 }
 
 async function main(): Promise<void> {
-	if (process.env.NODE_ENV !== "production") {
+	if (env.NODE_ENV !== "production") {
 		emit({ ok: false, message: "runner requires production mode" }, 1)
 		return
 	}
@@ -118,7 +118,7 @@ async function main(): Promise<void> {
 		const other = await hit(app, CLIENT_B)
 		const result: RunnerResult = {
 			ok: true,
-			nodeEnv: process.env.NODE_ENV,
+			nodeEnv: env.NODE_ENV,
 			trustProxy: env.TRUST_PROXY,
 			configuredMax,
 			ipHeaders,

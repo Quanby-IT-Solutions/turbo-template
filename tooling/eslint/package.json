@@ -13,7 +13,8 @@
 		"./effects": "./effects.mjs",
 		"./timers": "./timers.mjs",
 		"./app-structure": "./app-structure.mjs",
-		"./conventions": "./conventions.mjs"
+		"./conventions": "./conventions.mjs",
+		"./env-access": "./env-access.mjs"
 	},
 	"scripts": {
 		"clean": "git clean -xdf .cache .turbo node_modules",
@@ -21,8 +22,8 @@
 		"lint": "eslint --flag unstable_native_nodejs_ts_config \"**/*.mjs\" --max-warnings 0",
 		"lint:fix": "eslint --flag unstable_native_nodejs_ts_config \"**/*.mjs\" --fix",
 		"typecheck": "tsc --noEmit",
-		"test": "node --test type-safety.test.mjs access-marker.test.mjs guardrail-loop.test.mjs boundaries.test.mjs contract-first.test.mjs effects.test.mjs timers.test.mjs app-structure.test.mjs conventions.test.mjs",
-		"test:cov": "node --test type-safety.test.mjs access-marker.test.mjs guardrail-loop.test.mjs boundaries.test.mjs contract-first.test.mjs effects.test.mjs timers.test.mjs app-structure.test.mjs conventions.test.mjs"
+		"test": "node --test type-safety.test.mjs access-marker.test.mjs guardrail-loop.test.mjs boundaries.test.mjs contract-first.test.mjs effects.test.mjs timers.test.mjs app-structure.test.mjs conventions.test.mjs env-access.test.mjs",
+		"test:cov": "node --test type-safety.test.mjs access-marker.test.mjs guardrail-loop.test.mjs boundaries.test.mjs contract-first.test.mjs effects.test.mjs timers.test.mjs app-structure.test.mjs conventions.test.mjs env-access.test.mjs"
 	},
 	"dependencies": {
 		"@eslint/compat": "^1.4.1",

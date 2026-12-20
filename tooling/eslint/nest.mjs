@@ -10,6 +10,7 @@ import { appFileStructure } from "./app-structure.mjs"
 import { boundariesPlugin } from "./boundaries.mjs"
 import { rawRouteBan, routeReExportBan } from "./contract-first.mjs"
 import { namingRule } from "./conventions.mjs"
+import { backendEnvAccess, withProcessEnvImportBan } from "./env-access.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -63,7 +64,8 @@ export const apiConfig = defineConfig(
 			// One permission system: the library's role and permission decorators
 			// and the marker aliases are banned in every file this preset lints
 			// (backend `src/**`, unit specs included).
-			"no-restricted-imports": bannedAuthDecorators,
+			// Plus: no importing `env` from node:process (env-access.mjs).
+			"no-restricted-imports": withProcessEnvImportBan(bannedAuthDecorators),
 		},
 	},
 	// Every app route states who may call it. Spec files are left out: their
@@ -89,6 +91,8 @@ export const apiConfig = defineConfig(
 	appFileStructure,
 	// Kebab-case files and folders (conventions.mjs)
 	namingRule,
+	// process.env only through the validated config (env-access.mjs)
+	backendEnvAccess,
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

@@ -99,6 +99,7 @@ Mutations that must survive an offline reload are registered as **mutation defau
 - Shared components go in `core/components/`
 - Follow React best practices with hooks and functional components
 - No `useEffect`/`useLayoutEffect`/`useInsertionEffect` in `features/` or `app/` (lint: `effects/no-effect-outside-core`, `tooling/eslint/effects.mjs`). Use TanStack Query for data, an event handler for actions, derived state for computed values, or a named hook in `core/hooks/` (`useSubscription`, `useOncePerKey`, `useBeforePaintEffect`) for a real subscription.
+- No raw `setTimeout`/`setInterval`/`requestAnimationFrame`/`requestIdleCallback` in `features/` or `app/`, and no zero-delay timer anywhere (lint: `timers/*`, `tooling/eslint/timers.mjs`). Use `delay()`, `withTimeout()`, `repeatEvery()` from `core/lib/timing/timing.ts` or `useTimeout()` from `core/lib/timing/use-timeout.ts`.
 
 ### Component Pattern
 

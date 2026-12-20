@@ -67,7 +67,9 @@ describe("LoginForm sign-in errors", () => {
 			const banner = await screen.findByTestId("login-error")
 			expect(banner).toHaveAttribute("role", "alert")
 			expect(banner).toHaveTextContent("Invalid email or password")
-			await new Promise(resolve => setTimeout(resolve, 0))
+			// Node reports unhandled rejections once the microtask queue drains;
+			// `setImmediate` runs after that check, so a rejection would be seen here.
+			await new Promise(resolve => setImmediate(resolve))
 			expect(rejections).toEqual([])
 		} finally {
 			process.off("unhandledRejection", onRejection)

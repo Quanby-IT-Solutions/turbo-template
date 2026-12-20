@@ -3,6 +3,7 @@
 import * as React from "react"
 
 import { useSubscription } from "@/core/hooks/use-subscription"
+import { repeatEvery, withTimeout } from "@/core/lib/timing/timing"
 import { env } from "@/env"
 
 /**
@@ -77,11 +78,16 @@ const listeners = new Set<(online: boolean) => void>()
 // no API origin is configured.
 let currentOnline = true
 
-// Loop state. `cancelled` gates in-flight probes; `interval`/`handleProbe` are
-// the shared timer and event-listener reference, non-null only while running.
-// `interval` stays null when the loop is following `navigator.onLine`.
+// Loop state. `cancelled` gates in-flight probes; `stopPolling`/`handleProbe`
+// are the shared poll and event-listener reference, non-null only while running.
+// `stopPolling` stays null when the loop is following `navigator.onLine`.
+/** A probe that takes longer than this counts as offline. */
+export const PROBE_TIMEOUT_MS = 5000
+/** How often the loop probes while it has subscribers. */
+export const PROBE_INTERVAL_MS = 15_000
+
 let cancelled = false
-let interval: ReturnType<typeof setInterval> | null = null
+let stopPolling: (() => void) | null = null
 let handleProbe: (() => void) | null = null
 
 function emit(online: boolean) {
@@ -100,26 +106,26 @@ async function probe() {
 		return
 	}
 
-	const controller = new AbortController()
-	const timeout = setTimeout(() => controller.abort(), 5000)
-
 	try {
 		// CORS, not `no-cors`: the API already allows this origin, and Chromium
 		// cancels an opaque JSON response sent with `nosniff`, so a `no-cors`
 		// probe showed as a failed request on every poll. Any response still
 		// counts as online. The endpoint is anonymous, so no cookies are sent.
-		await fetch(`${healthProbeUrl()}?t=${Date.now()}`, {
-			method: "GET",
-			mode: "cors",
-			credentials: "omit",
-			cache: "no-store",
-			signal: controller.signal,
-		})
+		// A probe that hangs past the timeout is aborted and counts as offline.
+		await withTimeout(
+			signal =>
+				fetch(`${healthProbeUrl()}?t=${Date.now()}`, {
+					method: "GET",
+					mode: "cors",
+					credentials: "omit",
+					cache: "no-store",
+					signal,
+				}),
+			PROBE_TIMEOUT_MS
+		)
 		if (!cancelled) emit(true)
 	} catch {
 		if (!cancelled) emit(false)
-	} finally {
-		clearTimeout(timeout)
 	}
 }
 
@@ -141,7 +147,7 @@ function startConnectivityLoop() {
 
 	handleProbe()
 
-	interval = setInterval(handleProbe, 15000)
+	stopPolling = repeatEvery(PROBE_INTERVAL_MS, handleProbe)
 	window.addEventListener("online", handleProbe)
 	window.addEventListener("offline", handleProbe)
 }
@@ -149,9 +155,9 @@ function startConnectivityLoop() {
 function stopConnectivityLoop() {
 	cancelled = true
 
-	if (interval !== null) {
-		clearInterval(interval)
-		interval = null
+	if (stopPolling !== null) {
+		stopPolling()
+		stopPolling = null
 	}
 
 	if (handleProbe) {

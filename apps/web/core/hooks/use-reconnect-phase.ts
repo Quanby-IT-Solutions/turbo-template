@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
+
+import { useTimeout } from "@/core/lib/timing/use-timeout"
 
 export type ReconnectPhase = "idle" | "syncing" | "reconnected"
 
@@ -69,14 +71,7 @@ export function useReconnectPhase({
 	}
 
 	// Auto-hide the reconnected confirmation after a brief window.
-	useEffect(() => {
-		if (phase !== "reconnected") {
-			return
-		}
-
-		const timeout = setTimeout(() => setPhase("idle"), RECONNECTED_MS)
-		return () => clearTimeout(timeout)
-	}, [phase])
+	useTimeout(() => setPhase("idle"), phase === "reconnected" ? RECONNECTED_MS : null)
 
 	return phase
 }

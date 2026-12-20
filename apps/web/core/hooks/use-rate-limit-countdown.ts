@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react"
 
+import { repeatEvery } from "@/core/lib/timing/timing"
+
 // Drives a once-per-second countdown from `retryAfter` (seconds). When
 // `retryAfter` is null/<=0, the countdown is inactive. The interval clears on
 // reaching zero or on unmount.
@@ -23,17 +25,17 @@ export function useRateLimitCountdown(retryAfter: number | null): {
 	useEffect(() => {
 		if (!retryAfter || retryAfter <= 0) return
 
-		const interval = setInterval(() => {
+		const stop = repeatEvery(1000, () => {
 			setSecondsLeft(prev => {
 				if (prev === null || prev <= 1) {
-					clearInterval(interval)
+					stop()
 					return 0
 				}
 				return prev - 1
 			})
-		}, 1000)
+		})
 
-		return () => clearInterval(interval)
+		return stop
 	}, [retryAfter])
 
 	return { secondsLeft, isActive: secondsLeft !== null && secondsLeft > 0 }

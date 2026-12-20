@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { env } from "@/env"
 
-import { subscribeOnlineStatus } from "./use-online-status"
+import { PROBE_INTERVAL_MS, PROBE_TIMEOUT_MS, subscribeOnlineStatus } from "./use-online-status"
 
 const unsubscribers: Array<() => void> = []
 
@@ -119,5 +119,54 @@ describe("subscribeOnlineStatus with an API origin", () => {
 
 		expect(states.at(-1)).toBe(false)
 		expect(fetchMock).not.toHaveBeenCalled()
+	})
+})
+
+describe("probe timing", () => {
+	it("keeps the timings it had before the timing helpers: a 5s probe timeout, a 15s poll", () => {
+		expect(PROBE_TIMEOUT_MS).toBe(5000)
+		expect(PROBE_INTERVAL_MS).toBe(15_000)
+	})
+
+	it("aborts a probe that hangs past the timeout and reports offline", async () => {
+		vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.example.test/api")
+		vi.useFakeTimers()
+		setOnLine(true)
+		let signal: AbortSignal | undefined
+		const fetchMock = vi.fn((_url: string, init: RequestInit) => {
+			signal = init.signal ?? undefined
+			return new Promise<Response>((_, reject) => {
+				signal?.addEventListener("abort", () => reject(signal?.reason))
+			})
+		})
+		vi.stubGlobal("fetch", fetchMock)
+
+		const states: boolean[] = []
+		subscribe(online => {
+			states.push(online)
+		})
+		await vi.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS - 1)
+		expect(signal?.aborted).toBe(false)
+		await vi.advanceTimersByTimeAsync(1)
+		expect(signal?.aborted).toBe(true)
+		expect(states.at(-1)).toBe(false)
+	})
+
+	it("polls on the interval while subscribed, and stops when the last subscriber leaves", async () => {
+		vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.example.test/api")
+		vi.useFakeTimers()
+		setOnLine(true)
+		const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+		vi.stubGlobal("fetch", fetchMock)
+
+		const unsubscribe = subscribe()
+		expect(fetchMock).toHaveBeenCalledTimes(1)
+		await vi.advanceTimersByTimeAsync(PROBE_INTERVAL_MS * 2)
+		expect(fetchMock).toHaveBeenCalledTimes(3)
+
+		unsubscribe()
+		expect(vi.getTimerCount()).toBe(0)
+		await vi.advanceTimersByTimeAsync(PROBE_INTERVAL_MS * 2)
+		expect(fetchMock).toHaveBeenCalledTimes(3)
 	})
 })

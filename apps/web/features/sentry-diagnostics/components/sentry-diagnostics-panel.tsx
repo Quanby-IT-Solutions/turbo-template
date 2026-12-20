@@ -63,12 +63,11 @@ export function SentryDiagnosticsPanel() {
 		// the SDK's global error handler, its App Router instrumentation and
 		// `beforeSend`.
 		//
-		// Thrown from a timer so it escapes React's event dispatch and reaches the
-		// browser's uncaught-error path intact, instead of being routed straight
-		// into an error boundary before the global handler ever sees it.
-		setTimeout(() => {
-			throw new Error("Sentry diagnostics: deliberate client error from the web app")
-		})
+		// Reported with `reportError`, which goes down the browser's uncaught-error
+		// path (a global `error` event) directly. It never passes through React's
+		// event dispatch, so no error boundary swallows it before the global
+		// handler sees it, and no timer is needed to escape.
+		reportError(new Error("Sentry diagnostics: deliberate client error from the web app"))
 	}
 
 	return (

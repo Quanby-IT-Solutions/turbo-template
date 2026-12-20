@@ -7,6 +7,8 @@
  * update toast, is an update and reloads once.
  */
 
+import { delay } from "@/core/lib/timing/timing"
+
 /** The flush before an update reload cannot hold the reload longer than this. */
 export const RELOAD_FLUSH_CAP_MS = 1000
 
@@ -26,14 +28,16 @@ export function createControllerChangeHandler(options: {
 		if (reloading) return
 		reloading = true
 
+		// Whichever settles first: the flush, or the cap. The cap's timer is cleared
+		// once the race is decided, so a quick flush leaves nothing pending.
+		const cap = new AbortController()
 		await Promise.race([
 			Promise.resolve()
 				.then(() => options.beforeReload())
 				.catch(() => undefined),
-			new Promise<void>(resolve => {
-				setTimeout(resolve, RELOAD_FLUSH_CAP_MS)
-			}),
+			delay(RELOAD_FLUSH_CAP_MS, { signal: cap.signal }).catch(() => undefined),
 		])
+		cap.abort()
 
 		options.reload()
 	}

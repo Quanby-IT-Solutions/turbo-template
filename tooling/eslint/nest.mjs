@@ -10,6 +10,7 @@ import { appFileStructure } from "./app-structure.mjs"
 import { boundariesPlugin } from "./boundaries.mjs"
 import { rawRouteBan, routeReExportBan } from "./contract-first.mjs"
 import { namingRule } from "./conventions.mjs"
+import { backendEnvAccess } from "./env-access.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -89,6 +90,8 @@ export const apiConfig = defineConfig(
 	appFileStructure,
 	// Kebab-case files and folders (conventions.mjs)
 	namingRule,
+	// process.env only through the validated config (env-access.mjs)
+	backendEnvAccess,
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

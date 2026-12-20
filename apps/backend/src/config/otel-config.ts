@@ -1,5 +1,5 @@
 /**
- * OpenTelemetry export settings, read straight from `process.env`.
+ * OpenTelemetry export settings, read from the raw early-boot env (`readBootEnv()`).
  *
  * Same documented exemption as `instrument.ts`: this runs before `AppModule`
  * (and so before `env.config.ts` validation) because instrumentation must be
@@ -8,6 +8,8 @@
  * service it was meant to observe. The same variables are also declared in
  * `env.config.ts` for the rest of the app.
  */
+
+import type { BootEnv } from "@/config/boot-env"
 
 export type OtelConfig = {
 	/** OTLP/HTTP base URL, e.g. `http://localhost:4318`. Traces go to `/v1/traces`, metrics to `/v1/metrics`. */
@@ -26,7 +28,7 @@ const DEFAULT_SERVICE_NAME = "turbo-template-api"
  * and says nothing.
  */
 export function readOtelConfig(
-	env: NodeJS.ProcessEnv,
+	env: BootEnv,
 	warn: (message: string) => void = message => console.warn(`[otel] ${message}`)
 ): OtelConfig | undefined {
 	if (env.OTEL_ENABLED !== "true") return undefined

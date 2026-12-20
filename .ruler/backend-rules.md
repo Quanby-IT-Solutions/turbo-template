@@ -100,6 +100,10 @@ export class TodosService {
 }
 ```
 
+## Environment Variables
+
+Read env through the validated config, `import { env } from "@/config/env.config"`, so a missing or malformed variable fails at boot instead of deep in a request. Reading `process.env` anywhere else in `src/` is a lint error (`no-restricted-properties`, configured in `tooling/eslint/env-access.mjs`). The listed exceptions are `env.config.ts` itself, `config/boot-env.ts` (the raw early-boot snapshot that Sentry's `instrument.ts` and `telemetry.ts` read through `readBootEnv()`, because they run before config loads), and spec files. Every early-boot key is also in the main schema; `boot-env.spec.ts` compares the two lists. `SKIP_ENV_VALIDATION=true` stays the one escape hatch, never `CI=true`.
+
 ## API Versioning
 
 - All feature modules live under `modules/v1/`, `modules/v2/`, etc.

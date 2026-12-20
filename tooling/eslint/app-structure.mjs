@@ -9,28 +9,45 @@
  *   types, interfaces or enums, with no runtime code, is an error. Put the types
  *   next to their only consumer, or in `@repo/contracts` when apps share them.
  * - `app-structure/thin-routes`: a file under apps/web `app/` may not import
- *   TanStack Query, the typed API client or `@repo/contracts`. Data and logic
- *   live in a `features/<name>/` module that the route renders.
+ *   TanStack Query, oRPC, the typed API client or `@repo/contracts`. Data and
+ *   logic live in a `features/<name>/` module that the route renders. Route
+ *   entry files may re-export a feature's default.
  *
- * `classifyProgram` is the single definition: the rules and the structural
- * test (`app-structure.test.mjs`, which ignores `eslint-disable`) both use it.
+ * `classifyProgram`, `isRouteEntry` and `isRouteLogicImport` are the single
+ * definitions: the rules and the structural test (`app-structure.test.mjs`,
+ * which ignores `eslint-disable`) both use them.
  */
 
 const BARREL_MESSAGE =
 	"This file only re-exports. Barrel files are not allowed in apps/: import from the source file directly (package entrypoints in packages/ are the exception)."
 
 const TYPE_ONLY_MESSAGE =
-	"This file only exports types. Type-only files are not allowed in apps/: move the types next to their only consumer, or into @repo/contracts if several apps share them."
+	"This file only exports types, interfaces or enums. Type-only files are not allowed in apps/: move them next to their only consumer, or into @repo/contracts if several apps share them."
 
 const THIN_ROUTE_MESSAGE =
 	"Routes in app/ stay thin: `{{source}}` is data/logic. Move it into a features/<name>/ module and render that from the route. (`@/services/...` framework wiring stays allowed.)"
 
-/** Imports a route file may not make: data fetching and API types. */
+/** Imports a route file may not make: data fetching, API clients and API types. */
 const LOGIC_IMPORTS = [
-	/^@tanstack\/react-query(\/|$)/,
+	/^@tanstack\/(react-query|query-core)(\/|$)/,
+	/^@orpc\//,
 	/^@repo\/contracts(\/|$)/,
 	/^@\/core\/lib\/api-(client|server)$/,
 ]
+
+/** True for an import a route file in `app/` may not make. */
+export const isRouteLogicImport = (/** @type {string} */ source) =>
+	LOGIC_IMPORTS.some(pattern => pattern.test(source))
+
+/**
+ * Next.js route entry files (`page`, `layout`, `route`, ...) under `app/`. They
+ * may re-export a feature's default (`export { default } from "@/features/..."`):
+ * the file must exist at that path, so "import it directly" does not apply.
+ */
+export const isRouteEntry = (/** @type {string} */ file) =>
+	/(^|[\\/])app[\\/](.*[\\/])?(page|layout|route|loading|error|global-error|not-found|template|default|forbidden|unauthorized)\.[jt]sx?$/.test(
+		file
+	)
 
 /**
  * @param {unknown} node
@@ -46,7 +63,14 @@ const TYPE_DECLARATIONS = new Set([
 	"TSTypeAliasDeclaration",
 	"TSInterfaceDeclaration",
 	"TSEnumDeclaration",
+	"TSModuleDeclaration",
+	"TSDeclareFunction",
 ])
+
+/** `"use client"`, `"use server"`, `"use strict"`. */
+const isDirective = (/** @type {unknown} */ statement) =>
+	get(statement, "type") === "ExpressionStatement" &&
+	typeof get(statement, "directive") === "string"
 
 /** `export { a, b }` / `export type { a }` with no declaration. */
 const isSpecifierExport = (/** @type {unknown} */ statement) =>
@@ -63,57 +87,67 @@ const isEmptyExport = (/** @type {unknown} */ statement) => {
 	)
 }
 
-/** A statement that passes something on: `export *`, `export { a } from`, `export { a }`. */
-const isReExport = (/** @type {unknown} */ statement) =>
-	get(statement, "type") === "ExportAllDeclaration" ||
-	(isSpecifierExport(statement) && !isEmptyExport(statement))
+/** Statements that neither declare nor export anything of their own. */
+const isNeutral = (/** @type {unknown} */ statement) =>
+	get(statement, "type") === "ImportDeclaration" ||
+	isDirective(statement) ||
+	isEmptyExport(statement)
 
-/** True when every specifier of an export is type-only. */
-function exportsOnlyTypes(/** @type {unknown} */ statement) {
-	if (get(statement, "exportKind") === "type") return true
-	const specifiers = get(statement, "specifiers")
-	return (
-		Array.isArray(specifiers) &&
-		specifiers.length > 0 &&
-		specifiers.every(specifier => get(specifier, "exportKind") === "type")
-	)
+/** A declaration that produces no runtime value (enums count, as the rule says). */
+function isTypeLevelDeclaration(/** @type {unknown} */ node) {
+	const type = String(get(node, "type"))
+	if (TYPE_DECLARATIONS.has(type)) return true
+	// `declare const x: T`
+	return type === "VariableDeclaration" && get(node, "declare") === true
+}
+
+/** `export * from`, `export { a } from`, `export { a }`, `export default importedBinding`. */
+function isReExport(/** @type {unknown} */ statement) {
+	const type = get(statement, "type")
+	if (type === "ExportAllDeclaration") return true
+	if (type === "ExportDefaultDeclaration")
+		return get(get(statement, "declaration"), "type") === "Identifier"
+	return isSpecifierExport(statement) && !isEmptyExport(statement)
+}
+
+/** `export interface …`, `export declare …`, `export default interface …`. */
+function isTypeLevelExport(/** @type {unknown} */ statement) {
+	const type = get(statement, "type")
+	if (type !== "ExportNamedDeclaration" && type !== "ExportDefaultDeclaration") return false
+	const declaration = get(statement, "declaration")
+	return !isNil(declaration) && isTypeLevelDeclaration(declaration)
 }
 
 /**
  * What kind of file a program is: a barrel, a type-only file, or neither.
+ *
+ * A file qualifies only when every statement is neutral (an import, a
+ * directive, `export {}`), a type-level declaration or export, or a re-export,
+ * and it exports something. Then it is type-only if it declares any types, and
+ * a barrel otherwise.
  * @param {unknown} program an ESTree `Program`
  * @returns {"barrel" | "type-only" | null}
  */
 export function classifyProgram(program) {
 	const body = get(program, "body")
 	if (!Array.isArray(body) || body.length === 0) return null
-	const exportsAny = body.some(
+
+	const qualifies = body.every(
 		statement =>
-			!isEmptyExport(statement) &&
-			["ExportNamedDeclaration", "ExportAllDeclaration", "ExportDefaultDeclaration"].includes(
-				String(get(statement, "type"))
-			)
+			isNeutral(statement) ||
+			isTypeLevelDeclaration(statement) ||
+			isTypeLevelExport(statement) ||
+			isReExport(statement)
 	)
+	if (!qualifies) return null
+
+	const exportsAny = body.some(statement => isTypeLevelExport(statement) || isReExport(statement))
 	if (!exportsAny) return null
 
-	const barrel = body.every(
-		statement =>
-			get(statement, "type") === "ImportDeclaration" ||
-			isReExport(statement) ||
-			isEmptyExport(statement)
+	const declaresTypes = body.some(
+		statement => isTypeLevelDeclaration(statement) || isTypeLevelExport(statement)
 	)
-	if (barrel) return "barrel"
-
-	const typeOnly = body.every(statement => {
-		const type = String(get(statement, "type"))
-		if (type === "ImportDeclaration" || TYPE_DECLARATIONS.has(type)) return true
-		if (type === "ExportAllDeclaration") return get(statement, "exportKind") === "type"
-		if (type !== "ExportNamedDeclaration") return false
-		const declaration = get(statement, "declaration")
-		if (!isNil(declaration)) return TYPE_DECLARATIONS.has(String(get(declaration, "type")))
-		return exportsOnlyTypes(statement)
-	})
-	return typeOnly ? "type-only" : null
+	return declaresTypes ? "type-only" : "barrel"
 }
 
 /**
@@ -132,6 +166,7 @@ function fileKindRule(kind, message) {
 		create(context) {
 			return {
 				Program(node) {
+					if (kind === "barrel" && isRouteEntry(context.filename)) return
 					if (classifyProgram(node) === kind) context.report({ node, messageId: kind })
 				},
 			}
@@ -148,18 +183,29 @@ const thinRoutes = {
 		schema: [],
 	},
 	create(context) {
-		/** @param {import("eslint").Rule.Node} node @param {unknown} source */
+		/** @param {unknown} node @param {unknown} source */
 		const check = (node, source) => {
-			if (typeof source !== "string") return
-			if (LOGIC_IMPORTS.some(pattern => pattern.test(source))) {
-				context.report({ node, messageId: "logic", data: { source } })
-			}
+			if (typeof source !== "string" || !isRouteLogicImport(source)) return
+			context.report({
+				node: /** @type {import("eslint").Rule.Node} */ (node),
+				messageId: "logic",
+				data: { source },
+			})
 		}
 		return {
 			ImportDeclaration: node => check(node, node.source.value),
 			ExportNamedDeclaration: node => check(node, node.source?.value),
 			ExportAllDeclaration: node => check(node, node.source.value),
 			ImportExpression: node => check(node, get(node.source, "value")),
+			// `require("@tanstack/react-query")`
+			CallExpression: node => {
+				if (get(node.callee, "name") === "require") check(node, get(node.arguments[0], "value"))
+			},
+			// `typeof import("@repo/contracts")`
+			TSImportType: (/** @type {import("eslint").Rule.Node} */ node) => {
+				const argument = get(node, "argument")
+				check(node, get(get(argument, "literal"), "value") ?? get(argument, "value"))
+			},
 		}
 	},
 }
@@ -174,12 +220,13 @@ export const appStructurePlugin = {
 }
 
 /**
- * For the app presets (nest, next). Declaration files are type-only by nature.
+ * For the app presets (nest, next).
  * @type {import("eslint").Linter.Config}
  */
 export const appFileStructure = {
-	files: ["**/*.{ts,tsx,mts,cts}"],
-	ignores: ["**/*.d.ts"],
+	// Declaration files included: an ambient one exports nothing and is not
+	// flagged, but renaming a type-only module to `.d.ts` does not escape.
+	files: ["**/*.{ts,tsx,mts,cts,jsx}"],
 	plugins: { "app-structure": appStructurePlugin },
 	rules: {
 		"app-structure/no-barrel": "error",

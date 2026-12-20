@@ -2,8 +2,7 @@
 // as a built-in lint. They are checked here, structurally, over `lib/`, so
 // they fail `flutter test` (and CI) instead of waiting for a reviewer.
 //
-// Rules with a lint live in `analysis_options.yaml`; Riverpod's own rules run
-// through `riverpod_lint` (`dart run custom_lint`).
+// Rules with a lint live in `analysis_options.yaml`.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

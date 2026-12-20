@@ -9,7 +9,7 @@ alwaysApply: false
 ## What is enforced
 
 - **Analyzer** (`apps/mobile/analysis_options.yaml`, CI: `flutter analyze --fatal-infos lib test`): `strict-casts`, `strict-inference`, `strict-raw-types`; `avoid_print`, `unawaited_futures`, `prefer_final_locals`, `always_declare_return_types`; const constructors (`prefer_const_*`); snake_case file names and PascalCase types (`file_names`, `camel_case_types`, from `flutter_lints`). Generated `*.g.dart` / `*.freezed.dart` are excluded.
-- **Riverpod** (`riverpod_lint` via `dart run custom_lint --fatal-infos` in CI).
+- **Riverpod lints: not yet.** The `custom_lint` / `riverpod_lint` dev dependencies do not resolve together (`custom_lint_builder` is missing), so Riverpod conventions stay prose until those dependencies are updated.
 - **Structure** (`test/architecture_rules_test.dart`, runs in `flutter test`): no `http` (use the Dio client), no `provider` / `bloc` / `get` (use Riverpod), screen files under `screens/` named `*_screen.dart`.
 - **Prose only:** the folder layout below, widget composition and nesting depth, and test placement. They need judgement, not a lint.
 

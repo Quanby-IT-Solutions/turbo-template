@@ -1,8 +1,7 @@
 # Strict analysis for the mobile app. CI runs `flutter analyze --fatal-infos
-# lib test`, so every info and warning below fails the build, and
-# `dart run custom_lint --fatal-infos` for Riverpod's own rules.
-# Rules the analyzer cannot express are checked by
-# test/architecture_rules_test.dart; see .ruler/mobile-rules.md.
+# lib test`, so every info and warning below fails the build. Rules the
+# analyzer cannot express are checked by test/architecture_rules_test.dart;
+# see .ruler/mobile-rules.md.
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
@@ -17,8 +16,6 @@ analyzer:
     # Their output is not ours to edit, and the generators decide its style.
     - "**/*.g.dart"
     - "**/*.freezed.dart"
-  plugins:
-    - custom_lint
 
 linter:
   rules:

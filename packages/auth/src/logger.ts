@@ -8,6 +8,3 @@ export const logger = {
 	warn: (...args: unknown[]): void => console.warn(...args),
 	error: (...args: unknown[]): void => console.error(...args),
 }
-
-// eslint-disable-next-line no-console -- seeded: described, but not in the allowlist
-export const seededDirect = () => console.log("seeded")

@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react"
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
@@ -46,5 +47,19 @@ describe("TodosView permission states", () => {
 		expect(screen.getByPlaceholderText("You lack posts:create")).toBeInTheDocument()
 		expect(screen.getByText(/posts:create/)).toBeInTheDocument()
 		expect(screen.queryByText("Permissions could not be loaded")).not.toBeInTheDocument()
+	})
+})
+
+describe("TodosView create field", () => {
+	const states: Array<[string, ComponentProps<typeof TodosView>["access"]]> = [
+		["allowed", { roles: [], permissions: ["posts:create"], status: "loaded" }],
+		["denied", { roles: [], permissions: [], status: "loaded" }],
+		["unavailable", { roles: [], permissions: [], status: "error" }],
+	]
+
+	it.each(states)("has a stable accessible name when %s, not just a placeholder", (_, access) => {
+		render(<TodosView access={access} />)
+
+		expect(screen.getByRole("textbox", { name: "New todo title" })).toBeInTheDocument()
 	})
 })

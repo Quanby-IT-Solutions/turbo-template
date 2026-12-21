@@ -60,9 +60,15 @@ describe("TodosService", () => {
 
 	it("update is scoped to the caller's own row", async () => {
 		const where = jest.fn(() => ({ returning: () => Promise.resolve([row]) }))
-		db.update.mockReturnValueOnce({ set: () => ({ where }) })
-		await service.update({ payload: { id: 7, title: "t2", completed: true }, authorId: AUTHOR })
+		const set = jest.fn(() => ({ where }))
+		db.update.mockReturnValueOnce({ set })
+		await service.update({ payload: { id: 7, title: "t2" }, authorId: AUTHOR })
 		expect(where).toHaveBeenCalledWith(ownedBy(7, AUTHOR))
+		expect(set).toHaveBeenCalledWith({
+			title: "t2",
+			completed: false,
+			updatedAt: expect.any(Date) as unknown,
+		})
 	})
 
 	it("update answers 404 when the row is missing or someone else's", async () => {

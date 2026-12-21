@@ -1,0 +1,20 @@
+[
+	{
+		"file": "apps/web/app/sw.ts",
+		"rules": ["no-restricted-properties"],
+		"count": 1,
+		"reason": "The service worker reads NODE_ENV, a build marker its bundle inlines. Importing env.ts would pull the app's validated env into the worker."
+	},
+	{
+		"file": "apps/web/features/pwa/lib/use-online-status.ts",
+		"rules": ["no-restricted-properties"],
+		"count": 1,
+		"reason": "Must match the CSP's raw check of NEXT_PUBLIC_API_BASE_URL; the validated env substitutes a localhost default when it is absent."
+	},
+	{
+		"file": "apps/web/instrumentation.ts",
+		"rules": ["no-restricted-properties"],
+		"count": 1,
+		"reason": "NEXT_RUNTIME is injected by Next.js to say which runtime loads the file; it is not app configuration an operator can set."
+	}
+]

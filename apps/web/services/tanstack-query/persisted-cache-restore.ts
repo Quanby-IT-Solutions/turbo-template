@@ -1,3 +1,5 @@
+import { logger } from "@/core/lib/logger"
+
 /**
  * Whether the persisted query cache is still being restored.
  *
@@ -30,8 +32,7 @@ export function markPersistedCacheRestoring(): void {
 	if (warnTimer !== undefined) return
 	warnTimer = setTimeout(() => {
 		if (!restoring) return
-		// eslint-disable-next-line no-console
-		console.warn(PERSISTED_CACHE_RESTORE_WARN_MESSAGE)
+		logger.warn(PERSISTED_CACHE_RESTORE_WARN_MESSAGE)
 	}, PERSISTED_CACHE_RESTORE_WARN_MS)
 }
 

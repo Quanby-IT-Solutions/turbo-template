@@ -3,18 +3,19 @@
 The ESLint presets every workspace uses, and the home of the repo's guardrails:
 checks that turn a mistake we keep correcting into one the tools catch.
 
-| File                              | What it holds                                                                                                                                                          |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `next.mjs`, `nest.mjs`, `pkg.mjs` | Presets for the web app, the backend and packages                                                                                                                      |
-| `type-safety.mjs`                 | Type-safety rules as errors, the `any` guidance message, the test allowlist                                                                                            |
-| `access-marker.mjs`               | One access marker per backend route; the banned library decorators                                                                                                     |
-| `boundaries.mjs`                  | The dependency table; workspace imports and the web server/client split                                                                                                |
-| `effects.mjs`                     | Effects only in core hooks: `useEffect`/`useLayoutEffect`/`useInsertionEffect` banned in web `features/` and `app/`                                                    |
-| `timers.mjs`                      | Raw timers banned in web `features/` and `app/` (use `core/lib/timing/`); zero-delay timers banned everywhere in apps/web                                              |
-| `app-structure.mjs`               | No barrel or type-only files in apps (lint + structural test); `app/` routes stay thin                                                                                 |
-| `conventions.mjs`                 | Kebab-case TS/TSX files and folders in apps/ and packages/ (lint + structural test); `size-*` for equal `w-*`/`h-*` in apps/web (shadcn `core/components/ui` excluded) |
-| `env-access.mjs`                  | Backend `process.env` only through `@/config/env.config` (lint + structural test; exceptions: the config, the early-boot snapshot, specs)                              |
-| `guardrail-loop.mjs`              | The weekly sample and the monthly count below                                                                                                                          |
+| File                              | What it holds                                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `next.mjs`, `nest.mjs`, `pkg.mjs` | Presets for the web app, the backend and packages                                                                                                                                          |
+| `type-safety.mjs`                 | Type-safety rules as errors, the `any` guidance message, the test allowlist                                                                                                                |
+| `access-marker.mjs`               | One access marker per backend route; the banned library decorators                                                                                                                         |
+| `boundaries.mjs`                  | The dependency table; workspace imports and the web server/client split                                                                                                                    |
+| `effects.mjs`                     | Effects only in core hooks: `useEffect`/`useLayoutEffect`/`useInsertionEffect` banned in web `features/` and `app/`                                                                        |
+| `timers.mjs`                      | Raw timers banned in web `features/` and `app/` (use `core/lib/timing/`); zero-delay timers banned everywhere in apps/web                                                                  |
+| `app-structure.mjs`               | No barrel or type-only files in apps (lint + structural test); `app/` routes stay thin                                                                                                     |
+| `conventions.mjs`                 | Kebab-case TS/TSX files and folders in apps/ and packages/ (lint + structural test); `size-*` for equal `w-*`/`h-*` in apps/web (shadcn `core/components/ui` excluded)                     |
+| `env-access.mjs`                  | Backend `process.env` only through `@/config/env.config` (lint + structural test; exceptions: the config, the early-boot snapshot, specs)                                                  |
+| `disable-comments.mjs`            | `eslint-disable` needs a reason, no blanket or unused disables; tests/CLI allow `console`/env by config; remaining directives must match `disable-allowlist.json` (test reports the count) |
+| `guardrail-loop.mjs`              | The weekly sample and the monthly count below                                                                                                                                              |
 
 ## From a review correction to a guardrail
 

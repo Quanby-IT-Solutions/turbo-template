@@ -12,6 +12,7 @@ import { appFileStructure, thinRouteRule } from "./app-structure.mjs"
 import { boundariesPlugin } from "./boundaries.mjs"
 import { webFetchBan } from "./contract-first.mjs"
 import { namingRule, sizeShorthandRule } from "./conventions.mjs"
+import { eslintCommentRules, loggerModules, relaxedForTestsAndCli } from "./disable-comments.mjs"
 import { effectsOutsideCoreBan } from "./effects.mjs"
 import { timerRules } from "./timers.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
@@ -118,6 +119,10 @@ export const appConfig = defineConfig(
 	// Kebab-case files and folders; size-* for equal w-*/h-* (conventions.mjs)
 	namingRule,
 	sizeShorthandRule,
+	// Lint escapes are rare, explained and counted (disable-comments.mjs)
+	eslintCommentRules,
+	relaxedForTestsAndCli(["**/*.test.{ts,tsx}", "vitest.setup.ts", "test/**"]),
+	loggerModules(["core/lib/logger.ts"]),
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)
@@ -150,5 +155,8 @@ export const restrictEnvAccess = defineConfig(
 				},
 			],
 		},
-	}
+	},
+	// Tests and test setup set raw env by design (disable-comments.mjs). This
+	// block comes after the ban above, which would otherwise win.
+	relaxedForTestsAndCli(["**/*.test.{ts,tsx}", "vitest.setup.ts", "test/**"])
 )

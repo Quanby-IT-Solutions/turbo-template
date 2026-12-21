@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- CLI entrypoint: stdout/stderr is this script's only UI. */
 import "dotenv/config"
 
 import { randomBytes, scryptSync } from "node:crypto"

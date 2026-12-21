@@ -47,6 +47,7 @@ Local dev ports: web `:3001`, backend `:3000` (API at `/api/v1`, docs at `/api/v
 - `any`, unsafe `any` flows, floating promises and value imports of types are lint errors (enforced: `tooling/eslint/type-safety.mjs`).
 - Co-locate types with the code that uses them. See `co-locate-types.md`.
 - No barrel files (re-export-only files, any name) and no type-only files in `apps/`. Package entrypoints are the exception. Enforced by lint and a structural test; see `no-barrel-files.md` and `co-locate-types.md`.
+- An `eslint-disable` is a precedent the next agent copies: fix the code instead. Tests, test setup and CLI scripts already allow `console` and raw env by config, and product code logs through the runtime's logger (`apps/web/core/lib/logger.ts`, `packages/auth/src/logger.ts`). A directive that remains needs a `-- reason` (lint) and an entry in `tooling/eslint/disable-allowlist.json` (test, which also reports the count); see `tooling/eslint/disable-comments.mjs`.
 
 ### Naming
 

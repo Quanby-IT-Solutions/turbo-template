@@ -2,6 +2,7 @@ import type { PostHogConfig } from "posthog-js"
 
 import { scrubEventProperties } from "@repo/observability"
 
+import { logger } from "@/core/lib/logger"
 import { env } from "@/env"
 
 /**
@@ -23,8 +24,7 @@ export function resolvePosthogToken(options: {
 
 	const token = options.token?.trim()
 	if (!token) {
-		// eslint-disable-next-line no-console
-		console.warn(
+		logger.warn(
 			`[posthog] ${options.flagName}=true but ${options.tokenName} is empty. ` +
 				`PostHog is DISABLED in the browser — nothing is being sent.`
 		)

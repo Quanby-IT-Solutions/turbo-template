@@ -6,6 +6,7 @@ import tseslint from "typescript-eslint"
 
 import { boundariesPlugin } from "./boundaries.mjs"
 import { namingRule } from "./conventions.mjs"
+import { eslintCommentRules, loggerModules, relaxedForTestsAndCli } from "./disable-comments.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -61,6 +62,19 @@ export const packageConfig = defineConfig(
 	},
 	// Kebab-case files and folders (conventions.mjs)
 	namingRule,
+	// Lint escapes are rare, explained and counted (disable-comments.mjs)
+	eslintCommentRules,
+	relaxedForTestsAndCli([
+		"**/*.spec.ts",
+		"**/*.test.ts",
+		"**/vitest.setup.ts",
+		"tests/**",
+		// CLI entrypoints, named: stdout/stderr is their only UI. Modules they
+		// import (src/seed-guard.ts) stay strict.
+		"src/seed.ts",
+		"src/seed-e2e-users.ts",
+	]),
+	loggerModules(["src/logger.ts"]),
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

@@ -55,7 +55,6 @@ describe("createTransport", () => {
 	it("says out loud that the dev transport does not deliver", () => {
 		createTransport({ nodeEnv: "development" })
 
-		// eslint-disable-next-line no-console -- asserting on what the factory writes
 		const warning = vi.mocked(console.warn).mock.calls[0]?.[0]
 		expect(String(warning)).toMatch(/NOT delivered/i)
 	})

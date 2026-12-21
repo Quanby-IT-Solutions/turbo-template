@@ -14,7 +14,7 @@ export async function register() {
 	// file. It is a compiler marker rather than app configuration, so it stays
 	// out of `env.ts` — validating it would assert over a value the framework
 	// owns and the operator cannot set.
-	// eslint-disable-next-line no-restricted-properties
+	// eslint-disable-next-line no-restricted-properties -- NEXT_RUNTIME is injected by Next.js, not app configuration
 	const runtime = process.env.NEXT_RUNTIME
 
 	if (runtime === "nodejs") {

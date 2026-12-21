@@ -24,6 +24,7 @@ import {
 	sanitizeLogUrl,
 } from "@repo/observability"
 
+import { logger } from "@/core/lib/logger"
 import { env } from "@/env"
 
 /**
@@ -89,8 +90,7 @@ export function resolveSentryDsn(options: {
 	}
 
 	if (!dsn) {
-		// eslint-disable-next-line no-console
-		console.warn(
+		logger.warn(
 			`[sentry] ${options.flagName}=true but ${options.dsnName} is empty. ` +
 				`Sentry is DISABLED for this runtime — nothing is being sent.`
 		)
@@ -98,8 +98,7 @@ export function resolveSentryDsn(options: {
 	}
 
 	if (!isParseableSentryDsn(dsn)) {
-		// eslint-disable-next-line no-console
-		console.warn(
+		logger.warn(
 			`[sentry] ${options.dsnName} is not a valid Sentry DSN ` +
 				`(expected https://<publicKey>@<host>/<projectId>). Sentry is DISABLED for this runtime. ` +
 				`Copy the DSN from Sentry > Project Settings > Client Keys, or unset ${options.flagName}.`

@@ -10,6 +10,7 @@ import { appFileStructure } from "./app-structure.mjs"
 import { boundariesPlugin } from "./boundaries.mjs"
 import { rawRouteBan, routeReExportBan } from "./contract-first.mjs"
 import { namingRule } from "./conventions.mjs"
+import { eslintCommentRules } from "./disable-comments.mjs"
 import { backendEnvAccess, withProcessEnvImportBan } from "./env-access.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
@@ -93,6 +94,8 @@ export const apiConfig = defineConfig(
 	namingRule,
 	// process.env only through the validated config (env-access.mjs)
 	backendEnvAccess,
+	// Lint escapes are rare, explained and counted (disable-comments.mjs)
+	eslintCommentRules,
 	// `any` in product code: an error that names the fix
 	anyGuidance,
 	// Prettier (must be last to override conflicting rules)

@@ -13,6 +13,7 @@ import { authLogger } from "./auth-logger.js"
 import { buildAuthPlugins } from "./auth-plugins.js"
 import { AUTH_CLIENT_ADDRESS_HEADER } from "./client-address.js"
 import { cookieDomainSchema } from "./cookie-domain-schema.js"
+import { logger } from "./logger.js"
 import { booleanFromEnv } from "./mailer/bool-schema.js"
 import { sendMail } from "./mailer/send-mail.js"
 import { buildResetPasswordEmail } from "./mailer/templates/reset-password-email.js"
@@ -257,8 +258,7 @@ export function createAuth() {
 					} catch (err) {
 						// Log the raw transport failure server-side, but surface a
 						// sanitized error to clients so SMTP internals never leak.
-						// eslint-disable-next-line no-console -- transport failure is logged server-side and never returned
-						console.error("[mailer] verification email failed:", err)
+						logger.error("[mailer] verification email failed:", err)
 						throw new APIError("INTERNAL_SERVER_ERROR", {
 							message: "Verification email is currently unavailable. Please try again later.",
 						})
@@ -267,8 +267,7 @@ export function createAuth() {
 					try {
 						await sendMail(transporter, mailFrom, message)
 					} catch (err) {
-						// eslint-disable-next-line no-console -- transport failure is logged server-side and never returned
-						console.error("[mailer] verification email failed:", err)
+						logger.error("[mailer] verification email failed:", err)
 					}
 				}
 			},
@@ -306,8 +305,7 @@ export function createAuth() {
 				} catch (err) {
 					// Logged, not returned. The message is deliberately free of the
 					// address and the reset URL — both are credentials in this flow.
-					// eslint-disable-next-line no-console -- reset delivery failure is logged so the client response stays generic
-					console.error("[mailer] password reset email failed:", err)
+					logger.error("[mailer] password reset email failed:", err)
 				}
 			},
 		},

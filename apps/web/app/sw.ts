@@ -68,7 +68,7 @@ declare const self: ServiceWorkerGlobalScope
  * pull that module into the worker.
  */
 const rscPageDataRoutes: RuntimeCaching[] =
-	// eslint-disable-next-line no-restricted-properties
+	// eslint-disable-next-line no-restricted-properties -- build marker the worker bundle inlines; env.ts would pull the app env into the worker
 	process.env.NODE_ENV === "production"
 		? [
 				// Same match, cache names, and expiration as the production RSC

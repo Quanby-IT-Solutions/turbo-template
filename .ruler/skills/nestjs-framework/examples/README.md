@@ -7,18 +7,26 @@ does not exist here and have been removed.
 
 ## Available Examples
 
-### 1. contract-first-crud.example.ts
+### 1. Contract-first CRUD: read the live `todos` module
 
-Full CRUD mirroring the real `todos` module:
-- Zod contract → Drizzle service → oRPC controller
-- `@Implement(contract)` + `implement().handler()` (no `@Get/@Post/@Body`)
-- Types inferred from `V1Inputs`/`V1Outputs`
-- `db` queried directly (no repository)
-- `ORPCError` for handler errors (not NestJS HTTP exceptions)
-- Ownership scoped in the `where` clause (no check-then-write race, and no response that reveals whether someone else's row exists)
-- `@AllowAnonymous`, `@RequirePermissions`, `@StrictThrottle`, `IdempotencyInterceptor`
+There is no copy here, so there is nothing to drift. The canonical CRUD module
+is the real one, checked by lint, the architecture test
+(`apps/web/test/architecture.test.ts`) and coverage:
 
-Use when: building any resource endpoint.
+- `packages/contracts/src/modules/v1/examples/todos/` — Zod schema, schema test, oRPC contract
+- `apps/backend/src/modules/v1/examples/todos/` — Drizzle service, oRPC controller,
+  service spec (ownership `where`) and controller spec
+- `apps/web/features/todos/` — `api/` hooks on the typed client, `components/`
+
+It shows: `@Implement(contract)` + `implement().handler()` (no `@Get/@Post/@Body`),
+types from `V1Inputs`/`V1Outputs`, `db` queried directly, `ORPCError` for handler
+errors, ownership scoped in the `where` clause, `@AllowAnonymous`,
+`@RequirePermissions`, `@StrictThrottle` and `IdempotencyInterceptor`.
+
+The flag-gated read example is `examples/feature-preview/` (`@Authenticated()` +
+`@FeatureFlag()`).
+
+Use when: building any resource endpoint. Copy the live files, not a snippet.
 
 ### 2. better-auth-session-guard.example.ts
 
@@ -32,7 +40,6 @@ Use when: protecting routes or reading the authenticated user.
 
 ## Real files to read next
 
-- `apps/backend/src/modules/v1/examples/todos/*` — the canonical module
 - `apps/backend/src/modules/v1/health/*` — the simplest (anonymous) module
 - `apps/backend/src/shared/guards/rbac.guard.ts` — session resolution + permissions
 - `apps/backend/src/config/api-versions.config.ts` — the `v1` contract alias

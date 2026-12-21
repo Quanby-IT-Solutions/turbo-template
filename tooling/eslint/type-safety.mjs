@@ -114,11 +114,6 @@ export const TYPE_SAFETY_TEST_ALLOWLIST = {
 			reason: `${MOCK}; ${EVENT}`,
 		},
 		{
-			file: "src/modules/v1/examples/todos/todos.controller.spec.ts",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access"],
-			reason: REQUIRE,
-		},
-		{
 			file: "src/modules/v1/tickets/tickets.controller.spec.ts",
 			rules: ["no-unsafe-return"],
 			reason: MOCK,

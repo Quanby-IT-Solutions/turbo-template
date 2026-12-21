@@ -240,4 +240,4 @@ pnpm db:generate                     # generate migration SQL
 - [REFERENCE.md](./REFERENCE.md) — deeper: guards, filters, throttler, RBAC, idempotency
 - [VALIDATION.md](./VALIDATION.md) — Zod validation pipeline specifics
 - [templates/](./templates/) — controller/service/module/table/contract/spec templates
-- [examples/](./examples/) — Better Auth session guard + contract-first CRUD
+- [examples/](./examples/) — Better Auth session guard; contract-first CRUD points at the live `examples/todos` module

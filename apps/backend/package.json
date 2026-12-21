@@ -142,9 +142,6 @@
 				"statements": 25
 			}
 		},
-		"coveragePathIgnorePatterns": [
-			"<rootDir>/modules/v1/examples/"
-		],
 		"testEnvironment": "node",
 		"moduleNameMapper": {
 			"^@repo/db/(.*)$": "<rootDir>/../../../packages/db/src/$1",

@@ -117,8 +117,7 @@ describe("TodosController (v1)", () => {
 	}
 
 	beforeEach(async () => {
-		const dbMock = require("@/common/database/database.client")
-		mockDb = dbMock.db
+		mockDb = jest.requireMock<{ db: typeof mockDb }>("@/common/database/database.client").db
 
 		app = await Test.createTestingModule({
 			controllers: [TodosController],

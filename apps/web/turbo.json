@@ -8,6 +8,20 @@
 		},
 		"dev": {
 			"persistent": true
+		},
+		"test": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/apps/backend/src/modules/**",
+				"$TURBO_ROOT$/packages/contracts/src/modules/**"
+			]
+		},
+		"test:cov": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/apps/backend/src/modules/**",
+				"$TURBO_ROOT$/packages/contracts/src/modules/**"
+			]
 		}
 	}
 }

@@ -13,6 +13,9 @@ const DEFAULT_API_VERSION = "v1"
  * @param inputs - The class names to merge
  * @returns The merged class name
  */
+// eslint-disable-next-line no-console
+export const seededLog = () => console.log("seeded")
+
 export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs))
 }

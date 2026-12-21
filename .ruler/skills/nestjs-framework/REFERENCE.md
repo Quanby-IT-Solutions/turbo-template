@@ -175,5 +175,5 @@ sessions — each has an `expires_at` index so the sweep is not a seq-scan.
 - ❌ `AuthGuard('jwt')`, Passport, JWT strategy — ✅ Better Auth `@Session()`/`@AllowAnonymous()`
 - ❌ `throw new NotFoundException()` inside a handler — ✅ `throw new ORPCError("NOT_FOUND", ...)`
 - ❌ `console.*` — ✅ injected pino `Logger`
-- ❌ `nest g` — ✅ hand-write from templates; `pnpm -F @repo/backend ...`
+- ❌ `nest g` — ✅ `pnpm gen:module <name>`; `pnpm -F @repo/backend ...`
 - ❌ ownership by fetch-then-compare — ✅ scope in the `where` clause (a check-then-write race and an existence leak)

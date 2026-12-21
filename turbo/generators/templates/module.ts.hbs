@@ -1,0 +1,10 @@
+import { Module } from "@nestjs/common"
+
+import { {{pascal}}Controller } from "./{{kebab}}.controller"
+import { {{pascal}}Service } from "./{{kebab}}.service"
+
+@Module({
+	controllers: [{{pascal}}Controller],
+	providers: [{{pascal}}Service],
+})
+export class {{pascal}}Module {}

@@ -1,0 +1,66 @@
+import { INTERCEPTORS_METADATA } from "@nestjs/common/constants"
+import { Test } from "@nestjs/testing"
+import type { UserSession } from "@thallesp/nestjs-better-auth"
+
+import { AUTHENTICATED_KEY } from "@/shared/decorators/authenticated.decorator"
+import { IdempotencyInterceptor } from "@/shared/interceptors/idempotency.interceptor"
+
+import { {{pascal}}Controller } from "./{{kebab}}.controller"
+import { {{pascal}}Service } from "./{{kebab}}.service"
+
+jest.mock("@orpc/nest", () => ({ Implement: () => () => undefined }))
+
+// ESM-only in unit Jest; the controller only needs the parameter decorator.
+jest.mock("@thallesp/nestjs-better-auth", () => ({ Session: () => () => undefined }))
+
+jest.mock("@orpc/server", () => ({
+	implement: jest.fn(() => ({ handler: jest.fn((fn: unknown) => fn) })),
+}))
+
+jest.mock("@/config/api-versions.config", () => ({
+	v1: { {{camel}}: { list: {}, create: {} } },
+}))
+
+jest.mock("@/shared/interceptors/idempotency.interceptor", () => ({
+	IdempotencyInterceptor: class IdempotencyInterceptor {},
+}))
+
+jest.mock("./{{kebab}}.service", () => ({
+	{{pascal}}Service: class {{pascal}}Service {
+		list = jest.fn()
+		create = jest.fn()
+	},
+}))
+
+const session = { user: { id: "user-a" } } as unknown as UserSession
+
+describe("{{pascal}}Controller (v1)", () => {
+	const proto = {{pascal}}Controller.prototype
+
+	it("requires a session on every handler", () => {
+		expect(Reflect.getMetadata(AUTHENTICATED_KEY, proto.list)).toBe(true)
+		expect(Reflect.getMetadata(AUTHENTICATED_KEY, proto.create)).toBe(true)
+	})
+
+	it("makes create idempotent", () => {
+		const interceptors: unknown = Reflect.getMetadata(INTERCEPTORS_METADATA, proto.create)
+		expect(interceptors).toEqual([IdempotencyInterceptor])
+	})
+
+	it("passes the session user to the service as the author", async () => {
+		const app = await Test.createTestingModule({
+			controllers: [{{pascal}}Controller],
+			providers: [{{pascal}}Service],
+		}).compile()
+		const controller = app.get({{pascal}}Controller)
+		const service = app.get({{pascal}}Service)
+
+		const list = controller.list(session) as unknown as () => unknown
+		list()
+		expect(service.list).toHaveBeenCalledWith({ authorId: "user-a" })
+
+		const create = controller.create(session) as unknown as (args: { input: { title: string } }) => unknown
+		create({ input: { title: "First" } })
+		expect(service.create).toHaveBeenCalledWith({ payload: { title: "First" }, authorId: "user-a" })
+	})
+})

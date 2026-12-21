@@ -1,0 +1,62 @@
+import { {{pascal}}Service } from "./{{kebab}}.service"
+
+jest.mock("@repo/db/schema", () => ({
+	{{camel}}: { authorId: "{{snake}}.authorId", createdAt: "{{snake}}.createdAt" },
+}))
+
+// @orpc/server is ESM-only and unit Jest loads CommonJS; the service only
+// needs ORPCError.
+jest.mock("@orpc/server", () => ({
+	ORPCError: class ORPCError extends Error {
+		constructor(
+			readonly code: string,
+			options?: { message?: string }
+		) {
+			super(options?.message)
+		}
+	},
+}))
+
+// Filters become plain data, so each test can assert the exact `where`.
+jest.mock("drizzle-orm", () => ({
+	eq: (column: unknown, value: unknown) => ({ eq: [column, value] }),
+	desc: (column: unknown) => ({ desc: column }),
+}))
+
+jest.mock("@/common/database/database.client", () => ({
+	db: { select: jest.fn(), insert: jest.fn() },
+}))
+const { db } = jest.requireMock<{ db: { select: jest.Mock; insert: jest.Mock } }>(
+	"@/common/database/database.client"
+)
+
+const row = { id: 1, title: "First", authorId: "user-a" }
+
+beforeEach(() => jest.clearAllMocks())
+
+describe("{{pascal}}Service", () => {
+	const service = new {{pascal}}Service()
+
+	it("lists only the caller's rows", async () => {
+		const where = jest.fn(() => ({ orderBy: () => Promise.resolve([row]) }))
+		db.select.mockReturnValueOnce({ from: () => ({ where }) })
+		await expect(service.list({ authorId: "user-a" })).resolves.toEqual([row])
+		expect(where).toHaveBeenCalledWith({ eq: ["{{snake}}.authorId", "user-a"] })
+	})
+
+	it("stamps the caller as author on create", async () => {
+		const values = jest.fn(() => ({ returning: () => Promise.resolve([row]) }))
+		db.insert.mockReturnValueOnce({ values })
+		await expect(
+			service.create({ payload: { title: "First" }, authorId: "user-a" })
+		).resolves.toEqual(row)
+		expect(values).toHaveBeenCalledWith({ title: "First", authorId: "user-a" })
+	})
+
+	it("fails loudly when the insert returns nothing", async () => {
+		db.insert.mockReturnValueOnce({ values: () => ({ returning: () => Promise.resolve([]) }) })
+		await expect(
+			service.create({ payload: { title: "First" }, authorId: "user-a" })
+		).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" })
+	})
+})

@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process"
+import { existsSync } from "node:fs"
+import * as path from "node:path"
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments"
 
 /**
@@ -26,8 +28,23 @@ export const eslintCommentRules = {
 	rules: {
 		[`${PLUGIN}/require-description`]: "error",
 		[`${PLUGIN}/no-unlimited-disable`]: "error",
+		// Deprecated in the plugin (it defers to the core option above, which does
+		// the reporting); kept on because the policy names it.
 		[`${PLUGIN}/no-unused-disable`]: "error",
 		[`${PLUGIN}/disable-enable-pair`]: "error",
+		// Inline config (`/* eslint no-console: "off" */`, `eslint-env`, `global`)
+		// would turn a rule off without an eslint-disable, past both gates.
+		[`${PLUGIN}/no-use`]: [
+			"error",
+			{
+				allow: [
+					"eslint-disable",
+					"eslint-disable-line",
+					"eslint-disable-next-line",
+					"eslint-enable",
+				],
+			},
+		],
 	},
 }
 
@@ -58,17 +75,35 @@ const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/
  */
 export function trackedSourceFiles(root) {
 	// Code directories only: `.ruler/` skill templates hold placeholder syntax.
-	return execFileSync("git", ["ls-files", "apps", "packages", "tooling", "scripts"], {
-		cwd: root,
-		encoding: "utf8",
-	})
+	// Tracked plus untracked-but-not-ignored, so a new file is checked locally
+	// before CI sees it; a tracked file deleted in the working tree is skipped.
+	return execFileSync(
+		"git",
+		[
+			"ls-files",
+			"--cached",
+			"--others",
+			"--exclude-standard",
+			"apps",
+			"packages",
+			"tooling",
+			"scripts",
+		],
+		{
+			cwd: root,
+			encoding: "utf8",
+		}
+	)
 		.split("\n")
 		.filter(file => SOURCE.test(file))
+		.filter(file => existsSync(path.join(root, file)))
 }
 
 /**
- * The `eslint-disable*` directives in a file, read from its comments (not its
- * strings): kind, rules and description.
+ * The ESLint directive comments in a file, read from its comments (not its
+ * strings): `eslint-disable*` directives, and inline config comments
+ * (`eslint`, `eslint-env`, `global`, `globals`), which `no-use` bans. Rules
+ * are sorted; the description follows ESLint's own ` -- ` separator.
  * @param {string} file used only to pick JSX parsing
  * @param {string} source
  * @returns {Promise<{ kind: string, rules: string[], description: string }[]>}
@@ -87,14 +122,21 @@ export async function disableDirectives(file, source) {
 	}
 	const directives = []
 	for (const comment of program.comments ?? []) {
-		const match = /^\s*(eslint-disable(?:-next-line|-line)?)(?=\s|$)(.*)$/s.exec(comment.value)
+		const match =
+			/^\s*(eslint-disable(?:-next-line|-line)?|eslint-env|eslint|globals?)(?=\s|$)(.*)$/s.exec(
+				comment.value
+			)
 		if (!match) continue
 		const [, kind = "", rest = ""] = match
-		const [rulePart = "", description = ""] = rest.split(/\s--\s?/, 2)
+		// As in ESLint: config comments (eslint, eslint-env, global[s]) count only
+		// as block comments; a `//` line starting with "global" is just prose.
+		if (!kind.startsWith("eslint-disable") && comment.type !== "Block") continue
+		const [rulePart = "", description = ""] = rest.split(/\s-{2,}\s/, 2)
 		const rules = rulePart
 			.split(",")
 			.map(rule => rule.trim())
 			.filter(Boolean)
+			.sort()
 		directives.push({ kind, rules, description: description.trim() })
 	}
 	return directives

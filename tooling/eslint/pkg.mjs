@@ -67,10 +67,12 @@ export const packageConfig = defineConfig(
 	relaxedForTestsAndCli([
 		"**/*.spec.ts",
 		"**/*.test.ts",
-		"**/*.setup.ts",
+		"**/vitest.setup.ts",
 		"tests/**",
-		// CLI entrypoints: stdout/stderr is their only UI.
-		"src/seed*.ts",
+		// CLI entrypoints, named: stdout/stderr is their only UI. Modules they
+		// import (src/seed-guard.ts) stay strict.
+		"src/seed.ts",
+		"src/seed-e2e-users.ts",
 	]),
 	loggerModules(["src/logger.ts"]),
 	// `any` in product code: an error that names the fix

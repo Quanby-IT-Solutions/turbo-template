@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { appendFileSync, readFileSync } from "node:fs"
 import * as path from "node:path"
 import { describe, it } from "node:test"
 
@@ -110,6 +110,12 @@ void describe("eslint-comments rules are errors in every workspace", () => {
 				"@eslint-community/eslint-comments/disable-enable-pair"
 			)
 		)
+		// Inline config would turn a rule off without any eslint-disable.
+		assert.ok(
+			(
+				await rules('/* eslint no-console: "off" -- inline config */\nexport const a = 1\n')
+			).includes("@eslint-community/eslint-comments/no-use")
+		)
 	})
 })
 
@@ -130,6 +136,11 @@ void describe("tests, test setup and CLI entrypoints have console and env access
 			if (workspace === "apps/web") assert.equal(level("no-restricted-properties"), 0)
 		})
 	}
+
+	void it("modules a CLI imports stay strict (only the named entrypoints are relaxed)", async () => {
+		const level = await levelsAt("packages/db", "packages/db/src/seed-guard.ts")
+		assert.notEqual(level("no-console"), 0)
+	})
 
 	void it("product code keeps both rules", async () => {
 		const web = await levelsAt("apps/web", "apps/web/core/lib/utils.ts")
@@ -157,21 +168,33 @@ void describe("one logger module per runtime holds the only console call", () =>
 		)
 	})
 
-	void it("no product file outside the loggers calls console", () => {
-		const offenders = trackedSourceFiles(root)
-			.filter(file => /^(apps\/web|packages\/auth)\//.test(file))
+	void it("no product file outside the loggers touches console, aliases included", async () => {
+		const { parse } = await import("@typescript-eslint/parser")
+		const offenders = []
+		for (const file of trackedSourceFiles(root)) {
+			if (!/^(apps\/web|packages\/auth)\//.test(file)) continue
 			// Tests, test setup, build config and CLI scripts print by design.
-			.filter(
-				file =>
-					!/(\.test|\.spec)\.tsx?$|vitest\.setup\.ts$|\/test\/|\.config\.|\/scripts\//.test(file)
-			)
-			.filter(
-				file => !["apps/web/core/lib/logger.ts", "packages/auth/src/logger.ts"].includes(file)
-			)
-			.filter(file =>
-				/\bconsole\.(log|info|warn|error|debug)\(/.test(readFileSync(path.join(root, file), "utf8"))
-			)
+			if (/(\.test|\.spec)\.tsx?$|vitest\.setup\.ts$|\/test\/|\.config\.|\/scripts\//.test(file))
+				continue
+			if (["apps/web/core/lib/logger.ts", "packages/auth/src/logger.ts"].includes(file)) continue
+			const source = readFileSync(path.join(root, file), "utf8")
+			const program = parse(source, { comment: true, range: true, jsx: /x$/.test(file) })
+			// Blank out comments, so prose that mentions console does not count.
+			let code = source
+			for (const comment of program.comments ?? []) {
+				const [start, end] = comment.range
+				code = code.slice(0, start) + " ".repeat(end - start) + code.slice(end)
+			}
+			if (/\bconsole\b/.test(code)) offenders.push(file)
+		}
 		assert.deepEqual(offenders, [])
+	})
+
+	void it("only packages/auth has a logger module (any package's src/logger.ts may call console)", () => {
+		const loggers = trackedSourceFiles(root).filter(file =>
+			/^packages\/[^/]+\/src\/logger\.ts$/.test(file)
+		)
+		assert.deepEqual(loggers, ["packages/auth/src/logger.ts"])
 	})
 })
 
@@ -195,6 +218,18 @@ void describe("disableDirectives", () => {
 				["eslint-disable", "no-restricted-properties", "block"],
 			]
 		)
+		const config = await disableDirectives(
+			"y.ts",
+			'/* eslint no-console: "off" -- r */\n/* global foo */\n// global prose, not a directive\n// eslint-disable-line b, a --- sorted, triple dash\n'
+		)
+		assert.deepEqual(
+			config.map(d => [d.kind, d.rules.join(","), d.description]),
+			[
+				["eslint", 'no-console: "off"', "r"],
+				["global", "foo", ""],
+				["eslint-disable-line", "a,b", "sorted, triple dash"],
+			]
+		)
 	})
 })
 
@@ -209,18 +244,27 @@ void describe("the disable-comment allowlist (data, not comments)", () => {
 		const entries = allowlist
 		/** @type {string[]} */
 		const found = []
+		/** @type {string[]} */
+		const inlineConfig = []
 		for (const file of trackedSourceFiles(root)) {
 			for (const directive of await disableDirectives(
 				file,
 				readFileSync(path.join(root, file), "utf8")
 			)) {
-				found.push(`${file} ${directive.rules.join(",")}`)
+				if (directive.kind.startsWith("eslint-disable"))
+					found.push(`${file} ${directive.rules.join(",")}`)
+				else inlineConfig.push(`${file}: ${directive.kind} ${directive.rules.join(",")}`)
 			}
 		}
-		t.diagnostic(`eslint-disable directives in tracked source: ${found.length}`)
+		const report = `eslint-disable directives in tracked source: ${found.length}`
+		t.diagnostic(report)
+		// Visible on the CI run page, not only in the raw log.
+		const summary = process.env.GITHUB_STEP_SUMMARY
+		if (summary) appendFileSync(summary, `- ${report}\n`)
+		assert.deepEqual(inlineConfig, [], "inline ESLint config comments are not allowed (no-use)")
 		const expected = entries.flatMap(entry => {
 			const e = /** @type {{ file: string, rules: string[], count: number }} */ (entry)
-			return Array.from({ length: e.count }, () => `${e.file} ${e.rules.join(",")}`)
+			return Array.from({ length: e.count }, () => `${e.file} ${[...e.rules].sort().join(",")}`)
 		})
 		assert.deepEqual(
 			found.sort(),

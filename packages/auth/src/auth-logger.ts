@@ -2,10 +2,9 @@ import type { BetterAuthOptions } from "better-auth"
 
 import { redactSqlParams } from "@repo/observability"
 
-type AuthLogger = NonNullable<BetterAuthOptions["logger"]>
+import { logger } from "./logger.js"
 
-/** Where Better Auth's default logger writes too: error, warn, everything else to log. */
-const sink: Pick<Console, "error" | "warn" | "log"> = console
+type AuthLogger = NonNullable<BetterAuthOptions["logger"]>
 
 /**
  * A log argument as it may be printed. An error becomes its stack plus its
@@ -32,7 +31,8 @@ export const authLogger: AuthLogger = {
 	log: (level, message, ...args) => {
 		// The default logger's line, colours aside: `<ISO time> <LEVEL> [Better Auth]: <message>`.
 		const line = `${new Date().toISOString()} ${level.toUpperCase()} [Better Auth]: ${redactSqlParams(message)}`
-		const write = level === "error" ? sink.error : level === "warn" ? sink.warn : sink.log
+		// Same streams as Better Auth's default logger: error, warn, everything else to log.
+		const write = level === "error" ? logger.error : level === "warn" ? logger.warn : logger.info
 		write(line, ...args.map(printable))
 	},
 }

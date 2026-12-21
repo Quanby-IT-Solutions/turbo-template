@@ -125,6 +125,7 @@ export function TodosView({ access }: TodosViewProps) {
 						<Input
 							value={title}
 							onChange={e => setTitle(e.target.value)}
+							aria-label="New todo title"
 							placeholder={CREATE_FIELD_COPY[createState]}
 							disabled={!canCreate}
 						/>

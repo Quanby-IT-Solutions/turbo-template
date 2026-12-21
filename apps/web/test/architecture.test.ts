@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest"
  * The structure half of the guardrails: every module has the pieces the
  * example modules show, so copying an example always produces the full set.
  *
- * Today's gaps live in `KNOWN_GAPS`. It can only shrink: a listed gap that
- * has been filled fails the suite until its entry is removed, the list may not
- * grow past `MAX_KNOWN_GAPS`, and the golden path modules (`examples/todos`,
- * `examples/feature-preview`) may never be listed. A missing piece fails with
- * the path of the missing file.
+ * Today's gaps live in `KNOWN_GAPS`. It can only shrink: it must equal the set
+ * of pieces missing right now (so a filled gap, a typo or a gap reserved ahead
+ * of time all fail), its size must equal `KNOWN_GAPS_COUNT` (so closing a gap
+ * lowers the count, and a new entry is a visible `KNOWN_GAPS` change in
+ * review), and the golden path modules
+ * (`examples/todos`, `examples/feature-preview`) may never be listed. A
+ * missing piece fails with the path of the missing file.
  *
  * It reads backend and contract files from `@repo/web`'s test task, so
  * `apps/web/turbo.json` adds them to that task's inputs; otherwise Turbo would
@@ -27,6 +29,7 @@ const webFeatures = join(root, "apps/web/features")
  * `features/todos/` (todos) and `core/components/feature-preview-badge.tsx`.
  */
 const GOLDEN_PATH = ["examples/todos", "examples/feature-preview"]
+const GOLDEN_WEB = ["apps/web/features/todos", "apps/web/core/components/feature-preview-badge.tsx"]
 
 /**
  * Pieces known to be missing today, as repo-relative paths. Remove an entry
@@ -59,10 +62,11 @@ const KNOWN_GAPS = new Set([
 ])
 
 /**
- * The size of `KNOWN_GAPS` today. Lower it when a gap closes; raising it is the
- * one way to add a gap, so it shows up in review as a deliberate change.
+ * The size of `KNOWN_GAPS` today, asserted exactly. Lower it when a gap
+ * closes. A gap added on its own raises it; one swapped for a closed gap
+ * shows up in review only as the `KNOWN_GAPS` diff.
  */
-const MAX_KNOWN_GAPS = 18
+const KNOWN_GAPS_COUNT = 18
 
 const rel = (path: string) => path.slice(root.length + 1)
 const dirs = (path: string) =>
@@ -70,20 +74,29 @@ const dirs = (path: string) =>
 
 const files = (path: string) =>
 	readdirSync(path).filter(name => statSync(join(path, name)).isFile())
-const isSourceOf = (kind: "controller" | "service") => (name: string) =>
+const isSourceOf = (kind: "controller" | "service" | "module") => (name: string) =>
 	name.endsWith(`.${kind}.ts`)
+const isPlainSource = (name: string) =>
+	name.endsWith(".ts") && !/\.(spec|test|module)\.ts$/.test(name)
 
 /**
  * Backend modules: every folder, at any depth, that holds a controller or a
- * service. A folder holding only a `*.module.ts` that imports child modules
- * (`examples/`) has nothing to test and is not one.
+ * service, or a `*.module.ts` beside other source (a processor, gateway, ...).
+ * A folder holding only a `*.module.ts` that imports child modules
+ * (`examples/`) has nothing to test and is not one. A route-less module
+ * (a queue processor) under `modules/v1` therefore needs a contract and a
+ * service spec too; infrastructure modules belong in `src/common/` instead.
  */
 function moduleDirs(base: string, prefix = ""): string[] {
 	const found: string[] = []
 	for (const name of dirs(base)) {
 		const path = join(base, name)
 		const own = files(path)
-		if (own.some(isSourceOf("controller")) || own.some(isSourceOf("service"))) {
+		if (
+			own.some(isSourceOf("controller")) ||
+			own.some(isSourceOf("service")) ||
+			(own.some(isSourceOf("module")) && own.some(isPlainSource))
+		) {
 			found.push(`${prefix}${name}`)
 		}
 		found.push(...moduleDirs(path, `${prefix}${name}/`))
@@ -97,7 +110,7 @@ function moduleDirs(base: string, prefix = ""): string[] {
  * controller and service it has. A module with no service still needs
  * `<name>.service.spec.ts`: the service is where its logic and spec belong.
  */
-export function requiredModuleFiles(module: string): string[] {
+function requiredModuleFiles(module: string): string[] {
 	const name = module.split("/").at(-1) ?? module
 	const contractDir = join(contracts, module)
 	const backendDir = join(backendModules, module)
@@ -124,6 +137,22 @@ const satisfied = (file: string) =>
 const modules = moduleDirs(backendModules)
 const features = dirs(webFeatures)
 
+const missingFeatureParts = (feature: string) =>
+	["api", "components"]
+		.map(part => join(webFeatures, feature, part))
+		.filter(path => !existsSync(path) || !statSync(path).isDirectory())
+		.map(rel)
+
+/** Every required piece missing right now, across all modules and features. */
+const openGaps = [
+	...modules.flatMap(module =>
+		requiredModuleFiles(module)
+			.filter(file => !satisfied(file))
+			.map(rel)
+	),
+	...features.flatMap(missingFeatureParts),
+]
+
 describe("architecture: backend modules have a contract, schema test, service spec and controller spec", () => {
 	it("finds the modules, including both golden-path examples", () => {
 		expect([...modules].sort()).toEqual(
@@ -142,11 +171,7 @@ describe("architecture: backend modules have a contract, schema test, service sp
 
 describe("architecture: web features keep the api/ + components/ layout", () => {
 	it.each(features)("%s", feature => {
-		const missing = ["api", "components"]
-			.map(part => join(webFeatures, feature, part))
-			.filter(path => !existsSync(path) || !statSync(path).isDirectory())
-			.map(rel)
-			.filter(path => !KNOWN_GAPS.has(path))
+		const missing = missingFeatureParts(feature).filter(path => !KNOWN_GAPS.has(path))
 		expect(missing, `features/${feature} is missing: ${missing.join(", ")}`).toEqual([])
 	})
 })
@@ -160,12 +185,24 @@ describe("architecture: the known-gaps allowlist only shrinks", () => {
 		expect(golden).toEqual([])
 	})
 
-	it(`holds at most ${MAX_KNOWN_GAPS} gaps (a new gap means raising the cap in review)`, () => {
-		expect(KNOWN_GAPS.size).toBeLessThanOrEqual(MAX_KNOWN_GAPS)
+	it(`holds exactly ${KNOWN_GAPS_COUNT} gaps (lower the count when one closes)`, () => {
+		expect(KNOWN_GAPS.size).toBe(KNOWN_GAPS_COUNT)
 	})
 
-	it("lists only gaps that are still open (remove an entry once its file lands)", () => {
-		const filled = [...KNOWN_GAPS].filter(gap => satisfied(join(root, gap)))
-		expect(filled, `filled gaps to remove from KNOWN_GAPS: ${filled.join(", ")}`).toEqual([])
+	it("equals the gaps open today (no filled, misspelled or reserved entries, none unlisted)", () => {
+		const open = new Set(openGaps)
+		const notOpen = [...KNOWN_GAPS].filter(gap => !open.has(gap))
+		expect(
+			notOpen,
+			`KNOWN_GAPS entries that are not an open gap (filled, misspelled or reserved): ${notOpen.join(", ")}`
+		).toEqual([])
+		const unlisted = openGaps.filter(gap => !KNOWN_GAPS.has(gap))
+		expect(unlisted, `open gaps not in KNOWN_GAPS: ${unlisted.join(", ")}`).toEqual([])
+	})
+})
+
+describe("architecture: the golden path is complete on the web too", () => {
+	it.each(GOLDEN_WEB)("%s exists", path => {
+		expect(existsSync(join(root, path)), `${path} is missing`).toBe(true)
 	})
 })

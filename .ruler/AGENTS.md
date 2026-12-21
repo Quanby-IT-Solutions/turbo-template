@@ -36,7 +36,7 @@ Local dev ports: web `:3001`, backend `:3000` (API at `/api/v1`, docs at `/api/v
 ### Monorepo conventions
 
 - Import shared code through `@repo/*` aliases and their public exports, in the allowed direction only; in `apps/web`, server modules start with `import "server-only"` (enforced: `tooling/eslint/boundaries.mjs`).
-- Keep features isolated in their own folders (`features/<name>/` on web, `modules/v1/<name>/` on backend, `features/<name>/` on mobile).
+- Start new modules with `pnpm gen:module <name>`. It scaffolds the contract, table, backend module and web feature on the golden path, and the result passes lint, typecheck, tests and the architecture test as generated. Do not copy a nearby module.
 - API contracts are the single source of truth. Define or change endpoints in `packages/contracts/` first, then implement them on the backend and consume them on clients.
 - Database schema changes go through `packages/db/src/schema/` and `pnpm db:generate` / `pnpm db:push`.
 
@@ -107,6 +107,7 @@ pnpm format | format:fix # Prettier
 pnpm typecheck           # tsc across workspaces
 pnpm test | test:cov     # unit tests (Flutter optional)
 pnpm test:e2e:web        # Playwright web E2E
+pnpm gen:module <name>   # scaffold a contract + table + backend module + web feature
 pnpm db:generate | db:push | db:migrate | db:seed | db:studio
 pnpm auth:generate       # Better Auth types
 ```

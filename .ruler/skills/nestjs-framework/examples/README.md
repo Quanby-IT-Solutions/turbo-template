@@ -59,6 +59,6 @@ pnpm db:push                     # push schema in dev
 - [SKILL.md](../SKILL.md) — quick reference
 - [REFERENCE.md](../REFERENCE.md) — guards, filters, throttler, RBAC, idempotency, logging
 - [VALIDATION.md](../VALIDATION.md) — the Zod validation pipeline
-- [templates/](../templates/) — controller/service/module/table/contract/spec templates
+- `pnpm gen:module <name>` — scaffolds a new module from `turbo/generators/templates/`
 - sibling skills: `orpc-contracts`, `drizzle-postgres`, `better-auth`,
   `security-hardening`, `error-handling-logging`, `redis-caching`

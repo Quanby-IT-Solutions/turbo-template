@@ -37,7 +37,7 @@ stack. Before writing anything, know what is TRUE here:
 | Rate limit | `@nestjs/throttler` v6 + `@StrictThrottle()` | — |
 | Errors | `ORPCError` in handlers; `HttpException*Filter`s | `NotFoundException` inside handlers |
 | Serialization | `ZodSerializerInterceptor` | `ClassSerializerInterceptor` |
-| Codegen | hand-written + templates in this skill | `nest g` |
+| Codegen | `pnpm gen:module <name>` (`turbo/generators/`) | `nest g` |
 
 There is no `nest g`, no entities, no repositories, no DTO classes. See sibling
 skills: `orpc-contracts`, `drizzle-postgres`, `better-auth`, `security-hardening`,
@@ -208,9 +208,9 @@ store), `AuthModule.forRoot({ auth: getAuth(), disableControllers: true })`,
 
 Jest via ts-jest (`pnpm -F @repo/backend test`). Specs mock `@repo/db/schema`,
 `@orpc/nest`, `@orpc/server`, `@thallesp/nestjs-better-auth`, and the `db`
-singleton, then build a `TestingModule` with the real controller + service. See
-`templates/service.spec.template.ts` (modeled on `todos.controller.spec.ts`).
-Example modules are excluded from coverage.
+singleton, then build a `TestingModule` with the real controller + service. The
+generator's `turbo/generators/templates/{controller,service}.spec.ts.hbs` show
+both shapes. Example modules count toward coverage like product code.
 
 ## Commands (pnpm + turbo — NO `nest g`)
 
@@ -224,20 +224,32 @@ pnpm db:push                         # push Drizzle schema (dev)
 pnpm db:generate                     # generate migration SQL
 ```
 
-## Adding a Feature (checklist)
+## Adding a Feature
 
-1. Contract + Zod schema in `packages/contracts` (see `orpc-contracts` skill).
-2. Register it in `v1.contract.ts`.
-3. Drizzle table in `packages/db/src/schema.ts` if new storage (see `drizzle-postgres`).
-4. `[feature].service.ts` — Drizzle queries typed from `V1Inputs`/`V1Outputs`.
-5. `[feature].controller.ts` — `@Implement` methods; decorate auth/permissions/throttle.
-6. `[feature].module.ts`; register in `V1Module`.
-7. `[feature].controller.spec.ts` mocking the boundaries.
-8. `pnpm -F @repo/backend lint typecheck test`; `pnpm db:push` if schema changed.
+Scaffold it; do not copy a nearby module:
+
+```bash
+pnpm gen:module <name>      # kebab-case, e.g. widget-notes
+```
+
+It writes the contract + schema (+ schema test), the Drizzle table, the Nest
+module, controller (`@Authenticated()` on every handler, idempotent create) and
+service (each with a spec), and the web feature (`api/` hooks on the typed
+client, `components/` view + test), and registers them in `v1.contract.ts`,
+`V1Module` and `schema.ts`. The slice passes `pnpm lint && pnpm typecheck &&
+pnpm test` and the architecture test as generated. Then:
+
+1. `pnpm db:generate` for the table's migration (review it in its own commit).
+2. Rename `title` / add fields in `<name>.schema.ts` first; types flow from it.
+3. Swap `@Authenticated()` for `@RequirePermissions(...)` once the permission
+   is in the RBAC catalog.
+
+The templates live in `turbo/generators/templates/`; `turbo/generators/module-plan.ts`
+decides what goes where.
 
 ## See Also
 
 - [REFERENCE.md](./REFERENCE.md) — deeper: guards, filters, throttler, RBAC, idempotency
 - [VALIDATION.md](./VALIDATION.md) — Zod validation pipeline specifics
-- [templates/](./templates/) — controller/service/module/table/contract/spec templates
+- `turbo/generators/` — `pnpm gen:module` and its templates (the scaffolding source of truth)
 - [examples/](./examples/) — Better Auth session guard; contract-first CRUD points at the live `examples/todos` module

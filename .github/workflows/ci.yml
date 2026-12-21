@@ -464,3 +464,52 @@ jobs:
 
       - name: Test scripts
         run: node --test "scripts/*.test.mjs"
+
+  # `pnpm gen:module` must keep producing a slice that passes the gate as
+  # generated, or agents fall back to copying a nearby module. This job
+  # generates a throwaway module and runs lint, typecheck and the unit tests on
+  # it. The generator writes the Drizzle table but never a migration
+  # (migrations are reviewed on their own), and the job checks that too.
+  generator:
+    name: Module generator
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.27.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generator unit tests
+        run: node --test "turbo/generators/*.test.ts"
+
+      - name: Generate a throwaway module
+        run: pnpm gen:module ci-generated-check
+
+      - name: No migration was generated
+        run: |
+          git diff --exit-code -- packages/db/src/migrations
+          test -z "$(git ls-files --others --exclude-standard packages/db/src/migrations)"
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm turbo run test --filter='!@repo/mobile'

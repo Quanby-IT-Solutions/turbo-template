@@ -154,9 +154,12 @@ const openGaps = [
 ]
 
 describe("architecture: backend modules have a contract, schema test, service spec and controller spec", () => {
-	it("finds the modules, including both golden-path examples", () => {
-		expect([...modules].sort()).toEqual(
-			[...GOLDEN_PATH, "diagnostics", "health", "me", "rbac", "tickets"].sort()
+	// Every module known today must still be found, so a discovery bug cannot
+	// silently drop one. New modules (`pnpm gen:module`) are found and checked
+	// by the per-module test below.
+	it("finds every known module, including both golden-path examples", () => {
+		expect(modules).toEqual(
+			expect.arrayContaining([...GOLDEN_PATH, "diagnostics", "health", "me", "rbac", "tickets"])
 		)
 	})
 

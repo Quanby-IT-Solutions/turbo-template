@@ -33,7 +33,7 @@ const GOLDEN_PATH = ["examples/todos", "examples/feature-preview"]
  * when its file lands; never add one for a golden-path module.
  */
 const KNOWN_GAPS = new Set([
-	// diagnostics: development-only, deliberately not a contract route (GR-6).
+	// diagnostics: development-only, deliberately not a contract route.
 	"packages/contracts/src/modules/v1/diagnostics/diagnostics.contract.ts",
 	"apps/backend/src/modules/v1/diagnostics/diagnostics.service.spec.ts",
 	"apps/backend/src/modules/v1/diagnostics/diagnostics.controller.spec.ts",

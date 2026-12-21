@@ -8,8 +8,9 @@ import { describe, expect, it } from "vitest"
  *
  * Today's gaps live in `KNOWN_GAPS`. It can only shrink: it must equal the set
  * of pieces missing right now (so a filled gap, a typo or a gap reserved ahead
- * of time all fail), its size must equal `MAX_KNOWN_GAPS` (so adding a gap
- * means raising the cap in review), and the golden path modules
+ * of time all fail), its size must equal `KNOWN_GAPS_COUNT` (so closing a gap
+ * lowers the count, and a new entry is a visible `KNOWN_GAPS` change in
+ * review), and the golden path modules
  * (`examples/todos`, `examples/feature-preview`) may never be listed. A
  * missing piece fails with the path of the missing file.
  *
@@ -62,10 +63,10 @@ const KNOWN_GAPS = new Set([
 
 /**
  * The size of `KNOWN_GAPS` today, asserted exactly. Lower it when a gap
- * closes; raising it is the one way to add a gap, so it shows up in review as a
- * deliberate change.
+ * closes. A gap added on its own raises it; one swapped for a closed gap
+ * shows up in review only as the `KNOWN_GAPS` diff.
  */
-const MAX_KNOWN_GAPS = 18
+const KNOWN_GAPS_COUNT = 18
 
 const rel = (path: string) => path.slice(root.length + 1)
 const dirs = (path: string) =>
@@ -82,7 +83,9 @@ const isPlainSource = (name: string) =>
  * Backend modules: every folder, at any depth, that holds a controller or a
  * service, or a `*.module.ts` beside other source (a processor, gateway, ...).
  * A folder holding only a `*.module.ts` that imports child modules
- * (`examples/`) has nothing to test and is not one.
+ * (`examples/`) has nothing to test and is not one. A route-less module
+ * (a queue processor) under `modules/v1` therefore needs a contract and a
+ * service spec too; infrastructure modules belong in `src/common/` instead.
  */
 function moduleDirs(base: string, prefix = ""): string[] {
 	const found: string[] = []
@@ -182,17 +185,19 @@ describe("architecture: the known-gaps allowlist only shrinks", () => {
 		expect(golden).toEqual([])
 	})
 
-	it(`holds exactly ${MAX_KNOWN_GAPS} gaps (lower the cap when one closes; a new gap raises it in review)`, () => {
-		expect(KNOWN_GAPS.size).toBe(MAX_KNOWN_GAPS)
+	it(`holds exactly ${KNOWN_GAPS_COUNT} gaps (lower the count when one closes)`, () => {
+		expect(KNOWN_GAPS.size).toBe(KNOWN_GAPS_COUNT)
 	})
 
-	it("lists exactly the gaps open today (no filled, misspelled or reserved entries)", () => {
+	it("equals the gaps open today (no filled, misspelled or reserved entries, none unlisted)", () => {
 		const open = new Set(openGaps)
 		const notOpen = [...KNOWN_GAPS].filter(gap => !open.has(gap))
 		expect(
 			notOpen,
 			`KNOWN_GAPS entries that are not an open gap (filled, misspelled or reserved): ${notOpen.join(", ")}`
 		).toEqual([])
+		const unlisted = openGaps.filter(gap => !KNOWN_GAPS.has(gap))
+		expect(unlisted, `open gaps not in KNOWN_GAPS: ${unlisted.join(", ")}`).toEqual([])
 	})
 })
 

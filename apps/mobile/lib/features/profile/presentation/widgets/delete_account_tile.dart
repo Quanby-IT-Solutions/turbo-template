@@ -31,9 +31,7 @@ class DeleteAccountTile extends StatelessWidget {
       subtitle: const Text('Permanently removes your account and its data'),
       onTap: () => showDialog<void>(
         context: context,
-        // A stray tap outside must not dismiss a half-typed password; the
-        // dialog also disables its own dismissal while the request is in
-        // flight, where closing would hide the outcome of a destructive call.
+        // Closing mid-request would hide the outcome of a destructive call.
         barrierDismissible: false,
         builder: (_) => const _DeleteAccountDialog(),
       ),

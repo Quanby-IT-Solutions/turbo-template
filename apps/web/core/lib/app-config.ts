@@ -10,19 +10,16 @@
 /**
  * Full application name shown in the manifest and install prompts.
  */
-// TODO: Replace with your app name before shipping
 export const APP_NAME = "Turbo Template"
 
 /**
  * Short application name used where space is constrained (home screen label).
  */
-// TODO: Replace with your app short name before shipping
 export const APP_SHORT_NAME = "Turbo"
 
 /**
  * Human-readable description of the app for the manifest and metadata.
  */
-// TODO: Replace with your app description before shipping
 export const APP_DESCRIPTION = "Turborepo monorepo template with Next.js, NestJS, and Flutter"
 
 /**

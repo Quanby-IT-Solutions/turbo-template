@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 
@@ -8,6 +10,28 @@ import 'package:mobile/core/constants/posthog_constants.dart';
 /// [PosthogConstants.resolveEnabled], which [PosthogConstants.isEnabled]
 /// delegates to.
 void main() {
+  test('neither native SDK starts before Dart checks the build flags', () {
+    String xml(String path) => File(
+      path,
+    ).readAsStringSync().replaceAll(RegExp('<!--.*?-->', dotAll: true), '');
+
+    final android = xml('android/app/src/main/AndroidManifest.xml');
+    final entries = RegExp(r'<meta-data\b[^>]*>').allMatches(android);
+    final autoInit = entries
+        .map((match) => match.group(0)!)
+        .where(
+          (tag) => tag.contains('android:name="com.posthog.posthog.AUTO_INIT"'),
+        );
+    expect(autoInit, hasLength(1));
+    expect(autoInit.single, contains('android:value="false"'));
+    expect(
+      xml('ios/Runner/Info.plist'),
+      contains(
+        RegExp(r'<key>com\.posthog\.posthog\.AUTO_INIT</key>\s*<false\s*/>'),
+      ),
+    );
+  });
+
   test('isEnabled is false without defines', () {
     expect(PosthogConstants.isEnabled, isFalse);
   });

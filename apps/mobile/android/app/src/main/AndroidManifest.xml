@@ -39,10 +39,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- PostHog: the native SDK must not start itself from this manifest.
-             It is set up from Dart only when the build supplies the
-             POSTHOG_* defines (see lib/core/constants/posthog_constants.dart),
-             so a build without them makes no PostHog call at all. -->
+        <!-- Dart checks the POSTHOG_* build flags before starting the SDK. -->
         <meta-data
             android:name="com.posthog.posthog.AUTO_INIT"
             android:value="false" />

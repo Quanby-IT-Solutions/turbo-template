@@ -2,8 +2,6 @@
 //
 // Reads a source asset and renders every icon size the manifest and layout
 // reference. Run with: `pnpm --filter @repo/web pwa:icons`.
-//
-// TODO: Replace pwa-source.svg with real brand artwork before shipping.
 
 import { existsSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"

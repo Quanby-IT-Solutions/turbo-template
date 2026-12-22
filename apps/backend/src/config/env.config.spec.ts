@@ -79,14 +79,6 @@ describe("booleanFromEnv", () => {
 	})
 })
 
-// ---------------------------------------------------------------------------
-// BETTER_AUTH_SECRET must fail the boot, not warn.
-//
-// env.config validates at module load, so each case re-requires the module with
-// a fresh process.env. `@repo/auth/secret-schema` is the SAME schema object the
-// @repo/auth package validates with, so proving it here proves both processes.
-// ---------------------------------------------------------------------------
-
 describe("BETTER_AUTH_SECRET boot validation", () => {
 	const ORIGINAL_ENV = process.env
 	let consoleError: jest.SpyInstance
@@ -140,6 +132,15 @@ describe("BETTER_AUTH_SECRET boot validation", () => {
 		const { env } = loadEnvConfig(secret)
 
 		expect(env.BETTER_AUTH_SECRET).toBe(secret)
+	})
+
+	it("uses the auth package's shared secret validator for backend boot", () => {
+		const { envSchema } = loadEnvConfig("a".repeat(32))
+		const { authSecretSchema } = jest.requireActual<typeof import("@repo/auth/secret-schema")>(
+			"@repo/auth/secret-schema"
+		)
+
+		expect(envSchema.BETTER_AUTH_SECRET).toBe(authSecretSchema)
 	})
 })
 

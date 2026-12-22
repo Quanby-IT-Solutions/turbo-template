@@ -49,8 +49,7 @@ Future<void> main() async {
     // Release health / crash-free rate. Sends a session ping, not user data.
     options.enableAutoSessionTracking = true;
 
-    // Hard requirement: never send personally identifying information.
-    // This also keeps the SDK from attaching the device's IP address.
+    // The SDK would otherwise attach the device's IP address.
     options.sendDefaultPii = false;
 
     // Deliberately off: a screenshot of the moment of a crash can capture
@@ -179,11 +178,8 @@ bool _isRedactedField(String key) {
   );
 }
 
-/// Global handler for notification tap and action button events.
-///
-/// This runs on the main isolate after [runApp], so it has access to the
-/// navigator and can route the user to the appropriate screen. Extend this
-/// function to add routing logic based on the payload.
+/// Logs notification taps and action buttons. The template has no notification
+/// destinations registered with the router.
 @pragma('vm:entry-point')
 Future<void> _handleNotificationAction(ReceivedAction receivedAction) async {
   final payload = receivedAction.payload;
@@ -195,10 +191,4 @@ Future<void> _handleNotificationAction(ReceivedAction receivedAction) async {
     'buttonKey=${receivedAction.buttonKeyPressed}, '
     'screen=$screen',
   );
-
-  // TODO: Add navigation logic here once a global navigator key is available.
-  // Example:
-  // if (screen == 'todos') {
-  //   navigatorKey.currentState?.pushNamed('/todos');
-  // }
 }

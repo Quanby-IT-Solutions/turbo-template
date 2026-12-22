@@ -8,6 +8,7 @@ Workspaces: Next.js web (`apps/web`, port 3001), NestJS API (`apps/backend`, por
 - **Enforced** — Explicit `any`, unsafe flows, floating promises, and type imports: `tooling/eslint/type-safety.mjs` and `type-safety.test.mjs`.
 - **Enforced** — Kebab-case TS/TSX paths: `conventions/kebab-case-path` and `tooling/eslint/conventions.test.mjs`.
 - **Enforced** — Lint suppression descriptions and allowlist: `tooling/eslint/disable-comments.mjs` and `disable-comments.test.mjs`.
+- **Enforced** — Track deferred work in issues: `no-warning-comments` in `tooling/eslint/disable-comments.mjs`.
 - **Enforced** — GitHub secret scanning push protection blocks supported credentials. Keep all real credentials out of commits.
 - **Not enforceable** — Edit sources under `.ruler/` and run `pnpm dlx @intellectronica/ruler apply`. Generated files are ignored and source ownership needs context.
 - **Not enforceable** — Use pnpm and target scripts with `pnpm -F @repo/<name> <script>`. Translating upstream examples needs context. See [vendored skill overrides](.ruler/OVERRIDES.md).

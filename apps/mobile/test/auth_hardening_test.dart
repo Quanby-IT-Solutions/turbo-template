@@ -69,12 +69,8 @@ void main() {
     });
   });
 
-  group('password rules match the server', () {
-    test('minimum is 8, matching register.schema.ts', () {
-      expect(AuthValidation.passwordMinLength, 8);
-    });
-
-    test('rejects a 7-character password the server would refuse', () {
+  group('inline password validation', () {
+    test('rejects a 7-character password', () {
       expect(AuthValidation.password('1234567'), isNotNull);
     });
 

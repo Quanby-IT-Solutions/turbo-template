@@ -217,20 +217,30 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-backend-
 
-      - name: Generate ephemeral auth secret and seed password
+      - name: Generate ephemeral auth secret and seed passwords
         run: |
           set -euo pipefail
           auth_secret="$(openssl rand -base64 32 | tr -d '\n')"
           seed_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_a_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_b_password="$(openssl rand -base64 24 | tr -d '\n')"
           echo "::add-mask::${auth_secret}"
           echo "::add-mask::${seed_password}"
+          echo "::add-mask::${user_a_password}"
+          echo "::add-mask::${user_b_password}"
           {
             printf 'BETTER_AUTH_SECRET=%s\n' "$auth_secret"
             printf 'SEED_ADMIN_PASSWORD=%s\n' "$seed_password"
+            printf 'E2E_TEST_EMAIL=%s\n' 'e2e-user-a@turbo-template.local'
+            printf 'E2E_TEST_PASSWORD=%s\n' "$user_a_password"
+            printf 'E2E_TEST_PASSWORD_B=%s\n' "$user_b_password"
           } >> "$GITHUB_ENV"
 
       - name: Seed the local database
         run: pnpm db:seed
+
+      - name: Seed ordinary e2e users
+        run: pnpm db:seed:e2e
 
       - name: Backend e2e
         run: pnpm -F @repo/backend test:e2e

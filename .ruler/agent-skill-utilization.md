@@ -8,7 +8,7 @@ alwaysApply: true
 
 ## Rule: Always Use Matching Agents and Skills
 
-Before starting any implementation, debugging, or review task, you MUST check and utilize the project's custom agents and skills.
+**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. Load the NestJS or oRPC skill for backend TypeScript fixes, Drizzle for schema changes, and both Next.js and Tailwind for frontend features. Other choices depend on scope.
 
 ### Skills (`.claude/skills/`)
 
@@ -40,8 +40,6 @@ When a task matches a skill's trigger description, **load that skill first** for
 
 ### Agents (`.claude/agents/`)
 
-For substantial implementation tasks, **delegate to the matching agent**:
-
 | Agent | Use For |
 |-------|---------|
 | `backend-developer` | NestJS backend work, oRPC endpoints, Drizzle schema |
@@ -50,10 +48,3 @@ For substantial implementation tasks, **delegate to the matching agent**:
 | `flutter-expert` | Flutter mobile app development |
 | `code-reviewer` | Code reviews and quality checks |
 | `devops-infra` | Infrastructure, deployment, CI/CD |
-
-### What NOT To Do
-
-- Do NOT fix backend TypeScript errors without loading `nestjs-framework` or `orpc-contracts` skills
-- Do NOT modify database schemas without loading `drizzle-postgres` skill
-- Do NOT implement frontend features without loading `nextjs-app-router` and `tailwind-shadcn` skills
-- Do NOT do everything in the main conversation when a specialized agent exists for the task

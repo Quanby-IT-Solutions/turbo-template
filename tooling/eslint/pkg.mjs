@@ -80,4 +80,3 @@ export const packageConfig = defineConfig(
 	// Prettier (must be last to override conflicting rules)
 	prettier
 )
-// FIXME: Temporary CI fixture for the warning comment gate.

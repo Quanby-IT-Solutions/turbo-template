@@ -1,0 +1,9 @@
+{
+	"$schema": "https://turborepo.com/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		"test": { "dependsOn": ["$TURBO_EXTENDS$", "test:feature-map"] },
+		"test:cov": { "dependsOn": ["$TURBO_EXTENDS$", "test:feature-map"], "outputs": [] },
+		"test:feature-map": { "cache": false }
+	}
+}

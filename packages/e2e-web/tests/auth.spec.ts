@@ -32,6 +32,16 @@ test.describe("login page", () => {
 		await expect(page).toHaveURL(/\/register/)
 	})
 
+	test("opens password recovery and returns to login", async ({ page }) => {
+		await page.getByRole("link", { name: "Forgot your password?" }).click()
+		await expect(page).toHaveURL("/forgot-password")
+		await expect(page.getByLabel("Email")).toBeVisible()
+		await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible()
+
+		await page.getByRole("link", { name: "Back to login" }).click()
+		await expect(page).toHaveURL("/login")
+	})
+
 	test("blocks submit with invalid email / missing password (native validation)", async ({
 		page,
 	}) => {

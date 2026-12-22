@@ -5,6 +5,18 @@ import { expect, test } from "@playwright/test"
 // of the login page. Optional pages stay put.
 const sessionService = !!process.env.E2E_AUTH_API_URL
 
+test("visitors can read the privacy policy and account deletion instructions", async ({ page }) => {
+	await page.goto("/privacy")
+	await expect(page.getByRole("heading", { name: "Privacy Policy" })).toBeVisible()
+	await expect(page.getByRole("heading", { name: "Deleting your account" })).toBeVisible()
+})
+
+test("production returns 404 for Sentry diagnostics", async ({ page }) => {
+	const response = await page.goto("/sentry-diagnostics")
+	expect(response?.status()).toBe(404)
+	await expect(page.getByRole("heading", { name: "Sentry diagnostics" })).not.toBeVisible()
+})
+
 test.describe("protected route guards", () => {
 	test("redirects /dashboard to /login when unauthenticated", async ({ page }) => {
 		test.skip(!sessionService, "Signed-out redirect needs a session service")

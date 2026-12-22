@@ -15,9 +15,11 @@ function createFixtureRoot(): string {
 	})
 	const files: Record<string, string> = {
 		"apps/backend/src/modules/v1/v1.module.ts": `import { Module } from "@nestjs/common"
+import { RbacAdminModule } from "./rbac/rbac.module"
 
 @Module({
 	imports: [
+		RbacAdminModule,
 	],
 })
 export class V1Module {}
@@ -91,7 +93,18 @@ void describe("validateModuleName", () => {
 	})
 
 	void it("rejects names that collide with template bindings or TypeScript keywords", () => {
-		for (const name of ["class", "index", "create-table", "db", "author-id", "v1"]) {
+		for (const name of [
+			"class",
+			"index",
+			"create-table",
+			"db",
+			"author-id",
+			"row",
+			"payload",
+			"rbac-admin",
+			"docs",
+			"v1",
+		]) {
 			assert.match(String(validateModuleName(name, fixtureRoot)), /reserved|conflict/i, name)
 		}
 	})

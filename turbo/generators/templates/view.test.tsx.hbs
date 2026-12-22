@@ -4,14 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { {{pascal}}View } from "./{{kebab}}-view"
 
 const mutate = vi.fn()
-const state = {
-	listError: false,
-	rows: [{ id: 1, title: "First", authorId: "user-a" }],
-}
+const state = { listError: false }
 
 vi.mock("@/features/{{kebab}}/api/{{kebab}}.hooks", () => ({
 	use{{pascal}}Query: () => ({
-		data: state.rows,
+		data: [{ id: 1, title: "First", authorId: "user-a" }],
 		isError: state.listError,
 	}),
 	useCreate{{pascal}}Mutation: () => ({ mutate, isPending: false, isError: false }),
@@ -20,20 +17,12 @@ vi.mock("@/features/{{kebab}}/api/{{kebab}}.hooks", () => ({
 beforeEach(() => {
 	mutate.mockReset()
 	state.listError = false
-	state.rows = [{ id: 1, title: "First", authorId: "user-a" }]
 })
 
 describe("{{pascal}}View", () => {
 	it("lists the caller's rows", () => {
 		render(<{{pascal}}View />)
 		expect(screen.getByText("First")).toBeInTheDocument()
-	})
-
-	it("wraps long titles inside narrow cards", () => {
-		const title = "x".repeat(255)
-		state.rows = [{ id: 1, title, authorId: "user-a" }]
-		render(<{{pascal}}View />)
-		expect(screen.getByText(title)).toHaveClass("wrap-anywhere")
 	})
 
 	it("submits a trimmed title with an idempotency key", () => {

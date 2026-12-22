@@ -498,7 +498,7 @@ jobs:
         run: node --test "turbo/generators/*.test.ts"
 
       - name: Generate a throwaway module
-        run: pnpm gen:module ci-generated-check
+        run: pnpm gen:module generator-smoke-${GITHUB_RUN_ID}
 
       - name: No migration was generated
         run: |

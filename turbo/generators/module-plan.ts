@@ -97,12 +97,15 @@ const RESERVED_BINDINGS = new Set([
 	"createTable",
 	"db",
 	"defineRelations",
+	"docs",
 	"desc",
 	"eq",
 	"index",
 	"Injectable",
 	"ORPCError",
+	"payload",
 	"primaryKey",
+	"row",
 	"V1Inputs",
 ])
 // Resolved from the repo root, not import.meta: `turbo gen` may load this as CommonJS.
@@ -133,12 +136,13 @@ export function validateModuleName(name: string, root: string): true | string {
 		return `"${name}" must be kebab-case: lowercase words joined by single hyphens, starting with a letter (e.g. "widget-notes").`
 	}
 	const { camel, pascal } = moduleNames(name)
+	const read = (file: string) => readFileSync(path.join(root, file), "utf8")
 	if (
 		RESERVED_WORDS.has(camel) ||
 		RESERVED_BINDINGS.has(camel) ||
-		pascal === "V1"
+		new RegExp(`\\b${pascal}Module\\b`).test(read(V1_MODULE))
 	) {
-		return `"${name}" conflicts with a generated TypeScript binding; choose a different kebab-case name.`
+		return `"${name}" is reserved or conflicts with a generated TypeScript binding; choose a different kebab-case name.`
 	}
 	const taken = [
 		`${BACKEND}/${name}`,
@@ -147,7 +151,6 @@ export function validateModuleName(name: string, root: string): true | string {
 		`${CONTRACTS}/examples/${name}`,
 		`${FEATURES}/${name}`,
 	].filter(dir => existsSync(path.join(root, dir)))
-	const read = (file: string) => readFileSync(path.join(root, file), "utf8")
 	if (new RegExp(`^export const ${camel}\\b`, "m").test(read(DB_SCHEMA))) {
 		taken.push(`${DB_SCHEMA} (table export "${camel}")`)
 	}

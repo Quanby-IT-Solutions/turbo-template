@@ -144,6 +144,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # START Ruler Generated Files
 /.agents/skills/.ruler-managed.json
+/.agents/skills/README.md
 /.agents/skills/aws-infrastructure
 /.agents/skills/better-auth
 /.agents/skills/ci-cd-pipelines
@@ -174,6 +175,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.agents/skills/web-design-guidelines
 /.aider.conf.yml
 /.claude/skills/.ruler-managed.json
+/.claude/skills/README.md
 /.claude/skills/aws-infrastructure
 /.claude/skills/better-auth
 /.claude/skills/ci-cd-pipelines
@@ -204,6 +206,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.claude/skills/web-design-guidelines
 /.clinerules
 /.cursor/skills/.ruler-managed.json
+/.cursor/skills/README.md
 /.cursor/skills/aws-infrastructure
 /.cursor/skills/better-auth
 /.cursor/skills/ci-cd-pipelines
@@ -233,6 +236,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.cursor/skills/verification-before-completion
 /.cursor/skills/web-design-guidelines
 /.gemini/skills/.ruler-managed.json
+/.gemini/skills/README.md
 /.gemini/skills/aws-infrastructure
 /.gemini/skills/better-auth
 /.gemini/skills/ci-cd-pipelines
@@ -262,6 +266,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.gemini/skills/verification-before-completion
 /.gemini/skills/web-design-guidelines
 /.github/skills/.ruler-managed.json
+/.github/skills/README.md
 /.github/skills/aws-infrastructure
 /.github/skills/better-auth
 /.github/skills/ci-cd-pipelines
@@ -291,6 +296,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.github/skills/verification-before-completion
 /.github/skills/web-design-guidelines
 /.windsurf/skills/.ruler-managed.json
+/.windsurf/skills/README.md
 /.windsurf/skills/aws-infrastructure
 /.windsurf/skills/better-auth
 /.windsurf/skills/ci-cd-pipelines

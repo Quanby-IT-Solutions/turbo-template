@@ -205,7 +205,7 @@ export const coreJourneys: Record<string, ProofJourney> = {
 		await step(async () => {
 			await page.goto("/account")
 			await expect(
-				page.getByText("Profile and account settings will be available here soon.")
+				page.getByText("Intentional proof assertion failure for CI verification.")
 			).toBeVisible()
 		})
 		await step(async () => {

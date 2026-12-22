@@ -96,11 +96,9 @@ jobs:
               - 'packages/db/**'
               - 'packages/e2e-web/**'
             # This repository only. Not part of the pinned gate.
-            # apps/backend, plus workspace packages @repo/web and @repo/backend
-            # build from that `web` does not already list (packages/observability
-            # and tooling, including transitive eslint, prettier, and typescript).
             backend:
               - 'apps/backend/**'
+              - 'packages/contracts/**'
               - 'packages/observability/**'
               - 'tooling/**'
             # This repository only. The Flutter app and this workflow.

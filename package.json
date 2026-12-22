@@ -8,6 +8,7 @@
 	"packageManager": "pnpm@10.27.0",
 	"scripts": {
 		"build": "turbo run build",
+		"app:prove": "pnpm -F @repo/e2e-web app:prove",
 		"clean": "git clean -xdf node_modules",
 		"clean:workspaces": "turbo run clean",
 		"gen:module": "turbo gen module --args",

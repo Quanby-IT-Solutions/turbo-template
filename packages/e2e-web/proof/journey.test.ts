@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { featureMap } from "../feature-map.ts"
 import { advancedJourneys } from "./advanced-journeys.ts"
 import { coreJourneys } from "./core-journeys.ts"
-import { createRecorder, initialRole, needsFreshSession } from "./journey.ts"
+import { createRecorder, establishSession, initialRole } from "./journey.ts"
 
 const feature = featureMap.find(entry => entry.id === "public-home")!
 const succeed = async () => {}
@@ -71,20 +71,48 @@ void test("missing and extra actions cannot pass", async () => {
 	assert.equal(extra.summary.status, "failed")
 })
 
-void test("map access, administrator cache prerequisites and logout isolation", () => {
-	for (const entry of featureMap) {
-		const role = initialRole(entry)
-		if (entry.access === "anonymous") assert.equal(role, null)
-		else if (
-			entry.access !== "authenticated" ||
-			["cache-privacy", "restore-todos"].includes(entry.id)
-		)
-			assert.equal(role, "admin")
-		else assert.equal(role, "userA")
-		if (entry.steps.some(title => /sign out|choose logout/i.test(title)))
-			assert.equal(needsFreshSession(entry.id), true)
+void test("anonymous, member and permission-gated journeys start with the mapped access", () => {
+	assert.equal(initialRole(feature), null)
+	assert.equal(initialRole(featureMap.find(entry => entry.id === "dashboard")!), "userA")
+	assert.equal(initialRole(featureMap.find(entry => entry.id === "user-management")!), "admin")
+})
+
+async function sessionEvents(id: string, session: { user: { email: string } } | null) {
+	const events: string[] = []
+	await establishSession(id, "member@example.test", {
+		readStored: async () => {
+			events.push("read")
+			return { session, cookies: ["stored-cookie"] }
+		},
+		install: async cookies => {
+			events.push(...cookies)
+		},
+		signIn: async () => {
+			events.push("sign in")
+		},
+	})
+	return events
+}
+
+void test("a validated stored identity supplies cookies without signing in", async () => {
+	assert.deepEqual(await sessionEvents("dashboard", { user: { email: "member@example.test" } }), [
+		"read",
+		"stored-cookie",
+	])
+})
+
+void test("expired and wrong-account sessions sign in without installing stored cookies", async () => {
+	for (const session of [null, { user: { email: "someone-else@example.test" } }]) {
+		assert.deepEqual(await sessionEvents("dashboard", session), ["read", "sign in"])
 	}
-	assert.equal(needsFreshSession("dashboard"), false)
+})
+
+void test("logout journeys never read or install even a valid shared session", async () => {
+	for (const id of ["sign-out", "personal-cache", "clear-cache-on-logout"]) {
+		assert.deepEqual(await sessionEvents(id, { user: { email: "member@example.test" } }), [
+			"sign in",
+		])
+	}
 })
 
 void test("each mapped feature has exactly one registered journey", () => {

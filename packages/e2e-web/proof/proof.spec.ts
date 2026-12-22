@@ -1,30 +1,28 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
-import { request, test, type Page } from "@playwright/test"
+import { request, test } from "@playwright/test"
 
 import { ADMIN_AUTH_FILE, AUTH_FILE, USER_B_AUTH_FILE } from "../constants.ts"
 import { featureMap } from "../feature-map.ts"
 import { ACCOUNTS, signInAs, type TestRole } from "../fixtures.ts"
 import { advancedJourneys } from "./advanced-journeys.ts"
 import { coreJourneys } from "./core-journeys.ts"
-import { createRecorder, initialRole, needsFreshSession, type ProofJourney } from "./journey.ts"
+import { createRecorder, establishSession, initialRole, type ProofJourney } from "./journey.ts"
 
 const journeys: Record<string, ProofJourney> = { ...coreJourneys, ...advancedJourneys }
 const stateFiles = { userA: AUTH_FILE, userB: USER_B_AUTH_FILE, admin: ADMIN_AUTH_FILE }
 
-async function reuseSession(page: Page, role: TestRole) {
+async function readStoredSession(role: TestRole) {
 	const api = await request.newContext({ storageState: stateFiles[role] })
 	try {
 		const state = await api.storageState()
-		if (!state.cookies.some(cookie => cookie.name === "better-auth.session_token")) return false
+		if (!state.cookies.some(cookie => cookie.name === "better-auth.session_token")) return null
 		const auth = process.env.E2E_AUTH_API_URL
-		if (!auth) return false
+		if (!auth) return null
 		const response = await api.get(`${auth.replace(/\/$/, "")}/get-session`)
-		if (!response.ok()) return false
+		if (!response.ok()) return null
 		const session = (await response.json()) as { user?: { email?: string } } | null
-		if (session?.user?.email !== ACCOUNTS[role].email) return false
-		await page.context().addCookies((await api.storageState()).cookies)
-		return true
+		return { session, cookies: (await api.storageState()).cookies }
 	} finally {
 		await api.dispose()
 	}
@@ -46,19 +44,35 @@ test(`prove ${id}`, async ({ browser, baseURL, viewport }, info) => {
 	})
 	const page = await context.newPage()
 	const video = page.video()
+	const mask = [page.locator('input[type="password"]')]
+	if (feature.id === "session-details") {
+		mask.push(page.locator("pre"))
+		// Screenshot masks don't cover video. Hide the payload before the first
+		// paint while leaving its text available to the session assertions.
+		await page.addInitScript(() => {
+			const style = new CSSStyleSheet()
+			style.replaceSync("pre { visibility: hidden !important }")
+			document.adoptedStyleSheets = [...document.adoptedStyleSheets, style]
+		})
+	}
 	const recorder = createRecorder(feature, async file => {
-		await page.screenshot({ path: path.join(output, file), timeout: 10_000 })
+		await page.screenshot({ path: path.join(output, file), mask, timeout: 10_000 })
 	})
 	const { summary } = recorder
-	page.on("console", message => {
+	context.on("console", message => {
 		if (message.type() === "error") summary.consoleErrors.push(message.text())
 	})
-	page.on("pageerror", error => summary.consoleErrors.push(error.message))
+	context.on("weberror", error => summary.consoleErrors.push(error.error().message))
 
 	const useRole = async (role: TestRole) => {
 		await context.clearCookies()
-		if (!needsFreshSession(feature.id) && (await reuseSession(page, role))) return
-		await signInAs(page, role)
+		await establishSession(feature.id, ACCOUNTS[role].email, {
+			readStored: () => readStoredSession(role),
+			install: cookies => context.addCookies(cookies),
+			signIn: async () => {
+				await signInAs(page, role)
+			},
+		})
 	}
 
 	try {

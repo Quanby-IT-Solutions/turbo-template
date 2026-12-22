@@ -375,8 +375,8 @@ that expects a session-service outage, point `APP_PROVE_UNAVAILABLE_URL` at a
 separate local web instance whose API is stopped.
 
 For a visible Chrome run, set `APP_PROVE_CHANNEL=chrome` and `APP_PROVE_HEADED=1`.
-`APP_PROVE_WIDTH` and `APP_PROVE_HEIGHT` set the viewport. Proofs stay local and
-out of Git. Use seeded test accounts because traces can contain session data.
+`APP_PROVE_WIDTH` and `APP_PROVE_HEIGHT` set the viewport. Keep traces and videos
+local. They can include seeded session data, and Git ignores the proof directory.
 
 ### Run the full suite
 

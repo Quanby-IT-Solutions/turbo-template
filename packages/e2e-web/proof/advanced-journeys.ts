@@ -1,6 +1,7 @@
 import { expect, type Response } from "@playwright/test"
 
-import { dashboard, directory, todoJourneys } from "./advanced-todos.ts"
+import { cacheJourneys, dashboard, directory } from "./advanced-cache.ts"
+import { todoJourneys } from "./advanced-todos.ts"
 import { workerJourneys } from "./advanced-worker.ts"
 import type { ProofJourney } from "./journey.ts"
 
@@ -13,6 +14,7 @@ function checkPolicy(response: Response | null) {
 }
 
 export const advancedJourneys: Record<string, ProofJourney> = {
+	...cacheJourneys,
 	...todoJourneys,
 	...workerJourneys,
 	"submit-ticket": async ({ page, step }) => {

@@ -85,6 +85,9 @@ async function main(): Promise<number> {
 				...startEnv,
 				BASE_URL: webUrl,
 				E2E_AUTH_API_URL: requiresAuth ? authUrl : undefined,
+				E2E_API_DOCS_URL:
+					process.env.E2E_API_DOCS_URL ??
+					new URL("../docs", authUrl.endsWith("/") ? authUrl : `${authUrl}/`).href,
 				E2E_ALLOW_DEFAULT_THROTTLE: process.env.E2E_ALLOW_DEFAULT_THROTTLE ?? "1",
 				E2E_SKIP_IDLE_GAP: index > 0 ? "1" : process.env.E2E_SKIP_IDLE_GAP,
 				APP_PROVE_START: options.start ? "1" : "0",

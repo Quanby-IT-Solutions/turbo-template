@@ -17,8 +17,24 @@ export function initialRole(feature: FeatureMapEntry): TestRole | null {
 	return feature.access === "authenticated" ? "userA" : "admin"
 }
 
-export function needsFreshSession(id: string): boolean {
-	return ["sign-out", "personal-cache", "clear-cache-on-logout"].includes(id)
+export async function establishSession<Cookie>(
+	id: string,
+	email: string,
+	auth: {
+		readStored: () => Promise<{
+			session: { user?: { email?: string } } | null
+			cookies: Cookie[]
+		} | null>
+		install: (cookies: Cookie[]) => Promise<void>
+		signIn: () => Promise<void>
+	}
+) {
+	// Logout revokes the session server-side, even when its cookies were copied.
+	if (!["sign-out", "personal-cache", "clear-cache-on-logout"].includes(id)) {
+		const stored = await auth.readStored()
+		if (stored?.session?.user?.email === email) return auth.install(stored.cookies)
+	}
+	await auth.signIn()
 }
 
 type Status = "passed" | "failed"

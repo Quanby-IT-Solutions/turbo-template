@@ -81,6 +81,7 @@ function touchesEntry(entry: FeatureMapEntry, file: string): boolean {
 	if (file === `packages/e2e-web/${entry.spec}` || file === "packages/e2e-web/feature-map.ts")
 		return true
 	const hasWebRoute = entry.routes.some(route => !route.startsWith("/api/"))
+	if (file === "apps/web/features/pwa/components/serwist-provider.tsx") return hasWebRoute
 	if (file.startsWith("apps/web/app/")) {
 		const local = file.slice("apps/web/app/".length)
 		const route = pageRoute(local)
@@ -102,7 +103,8 @@ function touchesEntry(entry: FeatureMapEntry, file: string): boolean {
 	}
 	if (file.startsWith("apps/web/")) return hasWebRoute
 	if (file === "packages/e2e-web/scalar-bundle.ts") return entry.routes.includes(apiReference)
-	if (/^packages\/e2e-web\/(fixtures|global.setup|constants)\.ts$/.test(file)) return true
+	if (file.startsWith("packages/e2e-web/") && !file.startsWith("packages/e2e-web/tests/"))
+		return true
 	if (/^apps\/backend\/src\/config\/(docs-page|scalar-bundle|open-api)/.test(file))
 		return entry.routes.includes(apiReference)
 	if (file.startsWith("apps/backend/") || /^packages\/(auth|contracts|db)\//.test(file)) return true

@@ -71,6 +71,17 @@ void it("selects routes, owning feature files, specs and shared web code", () =>
 	assert.deepEqual(ids("packages/e2e-web/tests/auth.spec.ts"), ["login"])
 	assert.deepEqual(ids("apps/web/features/auth/login/components/login-form.tsx"), ["login"])
 	assert.deepEqual(ids("apps/web/core/components/ui/button.tsx"), ["login", "dashboard"])
+	assert.deepEqual(ids("apps/web/features/pwa/components/serwist-provider.tsx"), [
+		"login",
+		"dashboard",
+	])
+	for (const file of [
+		"packages/e2e-web/proof/core-journeys.ts",
+		"packages/e2e-web/service-worker.ts",
+		"packages/e2e-web/e2e-env.ts",
+	]) {
+		assert.deepEqual(ids(file), ["login", "dashboard", "reference"])
+	}
 	assert.deepEqual(ids("apps/backend/src/config/docs-page.ts"), ["reference"])
 	assert.deepEqual(ids("docs/UPGRADES.md"), [])
 })

@@ -56,19 +56,8 @@ const featureRoutes: Record<string, readonly string[]> = {
 	"auth/register": ["/register"],
 	"auth/reset-password": ["/reset-password"],
 	"auth/verify-email": ["/verify-email"],
-	"auth": [
-		"/",
-		"/login",
-		"/register",
-		"/forgot-password",
-		"/reset-password",
-		"/verify-email",
-		"/session",
-		"/dashboard",
-	],
 	"dashboard": ["/dashboard", "/account", "/todos", "/submit-ticket", "/user-management"],
 	"home": ["/"],
-	"pwa": ["/", "/todos", "/~offline"],
 	"sentry-diagnostics": ["/sentry-diagnostics"],
 	"tickets": ["/submit-ticket"],
 	"todos": ["/todos", "/examples/todos"],
@@ -81,7 +70,6 @@ function touchesEntry(entry: FeatureMapEntry, file: string): boolean {
 	if (file === `packages/e2e-web/${entry.spec}` || file === "packages/e2e-web/feature-map.ts")
 		return true
 	const hasWebRoute = entry.routes.some(route => !route.startsWith("/api/"))
-	if (file === "apps/web/features/pwa/components/serwist-provider.tsx") return hasWebRoute
 	if (file.startsWith("apps/web/app/")) {
 		const local = file.slice("apps/web/app/".length)
 		const route = pageRoute(local)

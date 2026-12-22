@@ -75,6 +75,11 @@ void it("selects routes, owning feature files, specs and shared web code", () =>
 		"login",
 		"dashboard",
 	])
+	assert.deepEqual(ids("apps/web/features/pwa/components/network-status-indicator.tsx"), [
+		"login",
+		"dashboard",
+	])
+	assert.deepEqual(ids("apps/web/features/pwa/lib/use-online-status.ts"), ["login", "dashboard"])
 	for (const file of [
 		"packages/e2e-web/proof/core-journeys.ts",
 		"packages/e2e-web/service-worker.ts",

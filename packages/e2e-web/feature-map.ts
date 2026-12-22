@@ -224,7 +224,7 @@ export const featureMap: readonly FeatureMapEntry[] = [
 		id: "reload-todos",
 		name: "Reload the todo list without duplicating items",
 		routes: ["/todos"],
-		access: "posts:read",
+		access: "authenticated",
 		steps: [
 			"Open Todos / Posts and count the rows once the list or empty state appears.",
 			"Reload and check that the count stays the same.",
@@ -283,14 +283,14 @@ export const featureMap: readonly FeatureMapEntry[] = [
 		critical: false,
 	},
 	{
-		id: "directory-privacy",
-		name: "Keep session and directory details off disk",
+		id: "cache-privacy",
+		name: "Keep session details off disk",
 		routes: ["/dashboard", "/user-management", "/todos"],
-		access: "users:read-directory",
+		access: "authenticated",
 		steps: [
-			"With users:read as well, visit Dashboard and User Management and find your email.",
+			"Visit Dashboard and, with the administrator fixture, open User Management and check that your email appears.",
 			"Open Todos / Posts and wait for a local snapshot.",
-			"Check IndexedDB for saved todos and confirm it excludes session data, roles and email addresses.",
+			"Check IndexedDB for saved todos and confirm it excludes session and RBAC keys and the seeded email addresses.",
 		],
 		spec: "tests/cache-isolation.authenticated.spec.ts",
 		critical: false,
@@ -302,7 +302,7 @@ export const featureMap: readonly FeatureMapEntry[] = [
 		access: "authenticated",
 		steps: [
 			"Visit Dashboard and Todos / Posts and verify the saved data uses an account-specific key.",
-			"Sign out from home, switch to the administrator account and visit the dashboard, directory and todos.",
+			"Sign out from home, switch to the administrator account and visit Dashboard, User Management and Todos / Posts.",
 			"Check that the second account uses different storage keys.",
 		],
 		spec: "tests/cache-isolation.authenticated.spec.ts",
@@ -312,7 +312,7 @@ export const featureMap: readonly FeatureMapEntry[] = [
 		id: "restore-todos",
 		name: "Read saved todos when the API is down",
 		routes: ["/dashboard", "/user-management", "/todos"],
-		access: "posts:read",
+		access: "authenticated",
 		steps: [
 			"As an administrator, visit Dashboard, User Management and a nonempty todo list.",
 			"Count the rows, block the todos API and reload.",

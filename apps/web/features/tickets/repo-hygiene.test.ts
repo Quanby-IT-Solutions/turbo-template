@@ -10,13 +10,107 @@ import {
 	writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 /** Checked-in artefacts that mislead. */
 
 const root = join(__dirname, "../../../..")
 const read = (p: string) => readFileSync(join(root, p), "utf8")
+
+function checkMarkdownLocations(directory: string): void {
+	const tracked = execFileSync(
+		"git",
+		[
+			"ls-files",
+			"-z",
+			"--",
+			":(icase,glob)**/*.md",
+			":(glob)apps/*/package.json",
+			":(glob)packages/*/package.json",
+			":(glob)tooling/*/package.json",
+		],
+		{ cwd: directory, encoding: "utf8" }
+	).split("\0")
+	const approved = new Set([
+		"README.md",
+		"TESTING.md",
+		".claude/agents/backend-developer.md",
+		".claude/agents/code-reviewer.md",
+		".claude/agents/devops-infra.md",
+		".claude/agents/flutter-expert.md",
+		".claude/agents/fullstack-developer.md",
+		".claude/agents/web-frontend-developer.md",
+		"apps/mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md",
+		...tracked
+			.filter(file => file.endsWith("/package.json"))
+			.map(file => `${dirname(file)}/README.md`),
+	])
+	const allowedFolders = ["docs/", ".ruler/", ".github/"]
+	const disallowed = tracked.filter(
+		file =>
+			/\.md$/i.test(file) &&
+			!approved.has(file) &&
+			!allowedFolders.some(folder => file.startsWith(folder))
+	)
+	if (disallowed.length > 0) {
+		throw new Error(
+			[
+				"New documentation locations need a human decision. Use root README.md or TESTING.md, docs/, a workspace README.md under apps/, packages/, or tooling/, .ruler/, or .github/.",
+				...disallowed.map(file => JSON.stringify(file)),
+			].join("\n")
+		)
+	}
+}
+
+describe("tracked Markdown locations", () => {
+	it("keeps repository Markdown in approved locations", () => {
+		checkMarkdownLocations(root)
+	})
+
+	it("reports disallowed paths only after they are added to the index", () => {
+		const directory = mkdtempSync(join(tmpdir(), "markdown-locations-"))
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: directory })
+		const allowed = [
+			"README.md",
+			"TESTING.md",
+			"docs/guides/setup.md",
+			".ruler/skills/example/SKILL.md",
+			".github/pull_request_template.md",
+			".claude/agents/code-reviewer.md",
+			"apps/mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md",
+			"packages/example/package.json",
+			"packages/example/README.md",
+		]
+		const disallowed = [
+			".claude/agents/new-agent.md",
+			"NOTES.md",
+			"apps/missing-workspace/README.md",
+			"docs-backup/setup.md",
+			"packages/example/src/Draft Plan.MD",
+		]
+		try {
+			git("init", "--quiet")
+			for (const file of [...allowed, ...disallowed]) {
+				const path = join(directory, file)
+				mkdirSync(dirname(path), { recursive: true })
+				writeFileSync(path, file.endsWith(".json") ? "{}\n" : "# Fixture\n")
+			}
+			git("add", "--force", "--", ...allowed)
+			expect(() => checkMarkdownLocations(directory)).not.toThrow()
+
+			git("add", "--force", "--", ...disallowed)
+			expect(() => checkMarkdownLocations(directory)).toThrow(
+				[
+					"New documentation locations need a human decision. Use root README.md or TESTING.md, docs/, a workspace README.md under apps/, packages/, or tooling/, .ruler/, or .github/.",
+					...disallowed.map(file => JSON.stringify(file)),
+				].join("\n")
+			)
+		} finally {
+			rmSync(directory, { recursive: true, force: true })
+		}
+	})
+})
 
 describe("no working credentials in example files", () => {
 	it("packages/db/.env.example ships a placeholder, not a real pair", () => {

@@ -1,0 +1,49 @@
+import { fireEvent, render, screen } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { {{pascal}}View } from "./{{kebab}}-view"
+
+const mutate = vi.fn()
+const state = { listError: false }
+
+vi.mock("@/features/{{kebab}}/api/{{kebab}}.hooks", () => ({
+	use{{pascal}}Query: () => ({
+		data: [{ id: 1, title: "First", authorId: "user-a" }],
+		isError: state.listError,
+	}),
+	useCreate{{pascal}}Mutation: () => ({ mutate, isPending: false, isError: false }),
+}))
+
+beforeEach(() => {
+	mutate.mockReset()
+	state.listError = false
+})
+
+describe("{{pascal}}View", () => {
+	it("lists the caller's rows", () => {
+		render(<{{pascal}}View />)
+		expect(screen.getByText("First")).toBeInTheDocument()
+	})
+
+	it("submits a trimmed title with an idempotency key", () => {
+		render(<{{pascal}}View />)
+		fireEvent.change(screen.getByLabelText("Title"), { target: { value: "  Second  " } })
+		fireEvent.click(screen.getByRole("button", { name: "Add" }))
+		expect(mutate).toHaveBeenCalledWith(
+			{ title: "Second", idempotencyKey: expect.any(String) as unknown },
+			expect.anything()
+		)
+	})
+
+	it("does not submit an empty title", () => {
+		render(<{{pascal}}View />)
+		fireEvent.click(screen.getByRole("button", { name: "Add" }))
+		expect(mutate).not.toHaveBeenCalled()
+	})
+
+	it("says when the list could not load", () => {
+		state.listError = true
+		render(<{{pascal}}View />)
+		expect(screen.getByRole("alert")).toHaveTextContent("Could not load")
+	})
+})

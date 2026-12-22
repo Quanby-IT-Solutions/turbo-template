@@ -1,0 +1,31 @@
+import { Injectable } from "@nestjs/common"
+import { ORPCError } from "@orpc/server"
+import { desc, eq } from "drizzle-orm"
+
+import { type V1Inputs } from "@repo/contracts"
+import { {{camel}} } from "@repo/db/schema"
+
+import { db } from "@/common/database/database.client"
+
+type Create{{pascal}}Request = V1Inputs["{{camel}}"]["create"]
+
+@Injectable()
+export class {{pascal}}Service {
+	/** The caller's own rows. Ownership is a filter in the query, never a check after it. */
+	async list({ authorId }: { authorId: string }) {
+		return db
+			.select()
+			.from({{camel}})
+			.where(eq({{camel}}.authorId, authorId))
+			.orderBy(desc({{camel}}.createdAt))
+	}
+
+	async create({ payload, authorId }: { payload: Create{{pascal}}Request; authorId: string }) {
+		const [row] = await db
+			.insert({{camel}})
+			.values({ title: payload.title, authorId })
+			.returning()
+		if (!row) throw new ORPCError("INTERNAL_SERVER_ERROR", { message: "{{title}} not created" })
+		return row
+	}
+}

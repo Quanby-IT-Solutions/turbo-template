@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest"
+
+import { Create{{pascal}}Schema, {{pascal}}ItemSchema } from "./{{kebab}}.schema"
+
+describe("{{pascal}}ItemSchema", () => {
+	it("parses a row and turns ISO timestamps into dates", () => {
+		const row = {{pascal}}ItemSchema.parse({
+			id: 1,
+			title: "First",
+			authorId: "user-1",
+			createdAt: "2026-01-01T00:00:00.000Z",
+			updatedAt: "2026-01-01T00:00:00.000Z",
+		})
+		expect(row.createdAt).toBeInstanceOf(Date)
+	})
+
+	it("keeps dates that are already dates", () => {
+		const at = new Date("2026-01-01T00:00:00.000Z")
+		const row = {{pascal}}ItemSchema.parse({
+			id: 1,
+			title: "First",
+			authorId: "user-1",
+			createdAt: at,
+			updatedAt: at,
+		})
+		expect(row.updatedAt).toBe(at)
+	})
+})
+
+describe("Create{{pascal}}Schema", () => {
+	it("accepts a title and nothing the server owns", () => {
+		expect(Create{{pascal}}Schema.parse({ title: "First", authorId: "someone-else" })).toEqual({
+			title: "First",
+		})
+	})
+
+	it("rejects an empty or overlong title", () => {
+		expect(Create{{pascal}}Schema.safeParse({ title: "" }).success).toBe(false)
+		expect(Create{{pascal}}Schema.safeParse({ title: "x".repeat(256) }).success).toBe(false)
+	})
+})

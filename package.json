@@ -10,6 +10,7 @@
 		"build": "turbo run build",
 		"clean": "git clean -xdf node_modules",
 		"clean:workspaces": "turbo run clean",
+		"gen:module": "turbo gen module --args",
 		"auth:generate": "pnpm -F @repo/auth generate",
 		"db:push": "pnpm -F @repo/db push",
 		"db:studio": "pnpm -F @repo/db studio",

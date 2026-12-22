@@ -26,6 +26,10 @@ export const eslintCommentRules = {
 	plugins: { [PLUGIN]: /** @type {import("eslint").ESLint.Plugin} */ (eslintComments) },
 	linterOptions: { reportUnusedDisableDirectives: "error" },
 	rules: {
+		"no-warning-comments": [
+			"error",
+			{ terms: ["todo", "fixme", "hack", "xxx"], location: "start", decoration: ["*"] },
+		],
 		[`${PLUGIN}/require-description`]: "error",
 		[`${PLUGIN}/no-unlimited-disable`]: "error",
 		// Deprecated in the plugin (it defers to the core option above, which does

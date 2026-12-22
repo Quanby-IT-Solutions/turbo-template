@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -64,4 +65,12 @@ describe("authSecretSchema", () => {
 		expect(isPlaceholderSecret("  DEFAULT-SECRET-for-testing-change-in-production  ")).toBe(true)
 		expect(isPlaceholderSecret(VALID_SECRET)).toBe(false)
 	})
+})
+
+it("registers the shared secret validator in the auth process env config", () => {
+	const config = readFileSync(new URL("./config.ts", import.meta.url), "utf8")
+	expect(config).toMatch(
+		/^import\s*\{[^}]*\bauthSecretSchema\b[^}]*\}\s*from "\.\/secret-schema\.js"/m
+	)
+	expect(config).toMatch(/^\s*BETTER_AUTH_SECRET:\s*authSecretSchema,$/m)
 })

@@ -82,7 +82,9 @@ Generate all icon assets from a single source SVG:
 pnpm --filter @repo/web pwa:icons
 ```
 
-Source art: `public/icons/pwa-source.svg` (placeholder — replace before shipping).
+For a product built from this template, set `APP_NAME`, `APP_SHORT_NAME`, and
+`APP_DESCRIPTION` in `core/lib/app-config.ts`. Replace the template artwork in
+`public/icons/pwa-source.svg`, then regenerate the icons.
 
 Generated outputs:
 
@@ -96,8 +98,6 @@ Generated outputs:
 | `public/icons/favicon.ico`           | 32 × 32   | Mirror copy                            |
 
 Note: `sharp` cannot emit a true multi-size ICO; replace with a dedicated tool (e.g. `png-to-ico`) for production.
-
-**TODO**: Replace `pwa-source.svg` with real brand artwork before shipping.
 
 ### Install Button (Opt-In)
 

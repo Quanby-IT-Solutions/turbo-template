@@ -4,9 +4,12 @@ import 'dart:typed_data';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/constants/api_constants.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
+import 'package:mobile/features/profile/presentation/widgets/delete_account_tile.dart';
 import 'package:mobile/services/storage/secure_storage_service.dart';
 
 /// `AuthRepository.deleteAccount`: what it sends, how it reads a refusal, and
@@ -81,6 +84,28 @@ class _FakeSecureStorage extends SecureStorageService {
 }
 
 void main() {
+  testWidgets('a tap outside keeps the deletion password intact', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: Scaffold(body: DeleteAccountTile())),
+      ),
+    );
+    await tester.tap(find.byType(DeleteAccountTile));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'partial');
+
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'partial',
+    );
+  });
+
   late Directory dir;
   late PersistCookieJar jar;
   late _FakeSecureStorage storage;

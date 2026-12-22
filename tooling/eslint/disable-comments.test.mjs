@@ -67,6 +67,33 @@ const WORKSPACE_FILES = [
 	["tooling/eslint", "tooling/eslint/boundaries.mjs"],
 ]
 
+void describe("warning comments are errors in every preset", () => {
+	for (const [workspace, file] of WORKSPACE_FILES) {
+		void it(workspace, async () => {
+			const code = [
+				"// TODO: deferred work",
+				"/* FIXME: known defect */",
+				"/**\n * HACK: temporary workaround\n */",
+				"// xxx: follow-up",
+				"// The todo list is empty.",
+				"export {}",
+			].join("\n")
+			const messages = (await lint(workspace, file, code)).filter(
+				message => message.ruleId === "no-warning-comments"
+			)
+			assert.deepEqual(
+				messages.map(({ line, severity }) => [line, severity]),
+				[
+					[1, 2],
+					[2, 2],
+					[3, 2],
+					[6, 2],
+				]
+			)
+		})
+	}
+})
+
 void describe("eslint-comments rules are errors in every workspace", () => {
 	for (const [workspace, file] of WORKSPACE_FILES) {
 		void it(workspace, async () => {

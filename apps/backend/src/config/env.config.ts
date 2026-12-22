@@ -100,8 +100,6 @@ export const envSchema = {
 	REDIS_KEY_PREFIX: z.string().optional().default("turbo-template"),
 
 	// Authentication.
-	// Same schema object the @repo/auth package validates with — the two
-	// processes sign the same sessions, so their rules must never drift.
 	BETTER_AUTH_SECRET: authSecretSchema,
 	BETTER_AUTH_TRUSTED_ORIGINS: z.string(),
 

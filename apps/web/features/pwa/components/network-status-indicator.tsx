@@ -30,7 +30,6 @@ export function NetworkStatusIndicator() {
 	})
 	const queuedCount = pausedFlags.filter(Boolean).length
 
-	// Todo mutations actively executing right now.
 	const syncingCount = useIsMutating({ mutationKey: ["todos"] })
 
 	const phase = useReconnectPhase({ isOnline, queuedCount, syncingCount })

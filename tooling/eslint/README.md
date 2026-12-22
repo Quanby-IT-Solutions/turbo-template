@@ -76,3 +76,8 @@ pnpm guardrails:report --since 2026-12-01
 
 "Filed" counts issues opened in the period. "Shipped" counts issues closed as
 completed in the period. Both commands need the GitHub CLI (`gh`), signed in.
+
+## Comment markers
+
+`no-warning-comments` fails lint when a comment starts with `TODO`, `FIXME`, `HACK`,
+or `XXX`, including JSDoc. Resolve the work in the change or track it in an issue.

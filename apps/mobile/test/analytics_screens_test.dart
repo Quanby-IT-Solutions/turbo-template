@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/navigation/app_router.dart';
+import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mobile/features/home/presentation/screens/home_screen.dart';
+import 'package:mobile/features/home/presentation/widgets/dashboard_tab.dart';
+import 'package:mobile/features/home/presentation/widgets/settings_tab.dart';
+import 'package:mobile/features/profile/presentation/screens/profile_screen.dart';
+import 'package:mobile/features/todos/presentation/screens/todos_screen.dart';
 import 'package:mobile/services/analytics/analytics_screens.dart';
 import 'package:persistent_bottom_nav_bar_v2/persistent_bottom_nav_bar_v2.dart';
 
@@ -77,7 +84,25 @@ void main() {
     expect(taps, [1]);
   });
 
-  test('one screen name per tab', () {
-    expect(AnalyticsScreens.tabs, ['/home', '/todos', '/profile', '/settings']);
+  testWidgets('screen names follow the actual home tab order', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [currentUserProvider.overrideWithValue(null)],
+        child: const MaterialApp(home: HomeScreen()),
+      ),
+    );
+    final view = tester.widget<PersistentTabView>(
+      find.byType(PersistentTabView),
+    );
+    expect(AnalyticsScreens.tabs, [
+      for (final tab in view.tabs)
+        switch (tab.screen) {
+          DashboardTab() => '/home',
+          TodosScreen() => '/todos',
+          ProfileScreen() => '/profile',
+          SettingsTab() => '/settings',
+          _ => fail('No analytics name for ${tab.screen}'),
+        },
+    ]);
   });
 }

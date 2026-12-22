@@ -25,10 +25,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final ShowcaseView _showcase;
   final _tabController = PersistentTabController(initialIndex: 0);
 
-  /// Number of tabs in the bottom nav. Keep in sync with [_buildBody] and
-  /// [AnalyticsScreens.tabs].
-  static const _tabCount = 4;
-
   /// The slide between tabs. The tour waits for it before its first step.
   static const _tabTransition = ScreenTransitionAnimation(
     curve: Curves.ease,
@@ -70,7 +66,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// the showcase.  Each jump is separated by a frame so the widget tree
   /// has time to build.
   Future<void> _ensureAllTabsMountedThenStart() async {
-    for (var i = 0; i < _tabCount; i++) {
+    for (var i = 0; i < AnalyticsScreens.tabs.length; i++) {
       _tabController.jumpToTab(i);
       // Wait one frame so the tab's widget tree builds.
       await Future<void>.delayed(Duration.zero);

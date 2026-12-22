@@ -34,16 +34,8 @@ class SentryConstants {
     defaultValue: 'development',
   );
 
-  /// App version, mirrored from `pubspec.yaml`'s `version:` field.
-  ///
-  /// The app deliberately carries no `package_info_plus` dependency, and Dart
-  /// cannot read `pubspec.yaml` at runtime, so this is a manually mirrored
-  /// constant. **Keep these two values in sync with `pubspec.yaml` whenever the
-  /// version is bumped** — a stale value only mislabels a release tag, it does
-  /// not break anything, which is exactly why it is easy to forget.
+  /// The pubspec is unavailable at runtime, so the release tag uses constants.
   static const String appVersion = '1.0.0';
-
-  /// Build number, mirrored from the `+N` suffix of `pubspec.yaml`'s `version:`.
   static const String buildNumber = '1';
 
   /// Both the flag **and** a non-empty DSN are required.

@@ -57,7 +57,9 @@ openssl rand -base64 32
 pnpm db:push
 pnpm db:seed
 
-# Backend e2e (14 tests) against that seeded database
+# Set E2E_TEST_PASSWORD and E2E_TEST_PASSWORD_B for this local database first.
+pnpm db:seed:e2e
+# Backend e2e against that seeded database
 pnpm -F @repo/backend test:e2e
 
 # Build packages (required for first run)
@@ -334,6 +336,13 @@ loads that same file and signs in with that same value. Set the password in
 `packages/db/.env` only. `E2E_ADMIN_PASSWORD` is an optional override of the
 test process; the suite has no built-in password and exits at startup when
 neither variable is set.
+
+The generated contract suite also signs in as an ordinary test user. Set
+`E2E_TEST_PASSWORD` and `E2E_TEST_PASSWORD_B` for your local test database and run
+`pnpm db:seed:e2e` before `pnpm -F @repo/backend test:e2e`. Set `E2E_TEST_EMAIL`
+in the same environment if you use an email other than the seeder default.
+The suite discovers every v1 procedure and checks its declared access and
+input validation through the HTTP pipeline.
 
 `packages/db/.env` and `apps/backend/.env` must use the same `DATABASE_URL`.
 The example files ship a `<user>:<password>` placeholder — substitute your

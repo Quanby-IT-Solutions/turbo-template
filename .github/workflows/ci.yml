@@ -61,9 +61,6 @@ jobs:
       # Mirrors the pinned gate's `web` filter. That list is not extended here.
       # (quality-gate.yml@db900a082cd9f7d1315d1192748324cf49647410, job `changes`).
       web: ${{ steps.filter.outputs.web }}
-      # This repository's own filter. The pinned gate is unchanged and has no
-      # `backend` filter. Paths are apps/backend plus the workspace packages
-      # @repo/web and @repo/backend build from that `web` does not already list.
       backend: ${{ steps.filter.outputs.backend }}
       # This repository only. The Flutter app; the pinned gate cannot test it.
       mobile: ${{ steps.filter.outputs.mobile }}
@@ -96,11 +93,9 @@ jobs:
               - 'packages/db/**'
               - 'packages/e2e-web/**'
             # This repository only. Not part of the pinned gate.
-            # apps/backend, plus workspace packages @repo/web and @repo/backend
-            # build from that `web` does not already list (packages/observability
-            # and tooling, including transitive eslint, prettier, and typescript).
             backend:
               - 'apps/backend/**'
+              - 'packages/contracts/**'
               - 'packages/observability/**'
               - 'tooling/**'
             # This repository only. The Flutter app and this workflow.
@@ -217,20 +212,30 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-backend-
 
-      - name: Generate ephemeral auth secret and seed password
+      - name: Generate ephemeral auth secret and seed passwords
         run: |
           set -euo pipefail
           auth_secret="$(openssl rand -base64 32 | tr -d '\n')"
           seed_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_a_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_b_password="$(openssl rand -base64 24 | tr -d '\n')"
           echo "::add-mask::${auth_secret}"
           echo "::add-mask::${seed_password}"
+          echo "::add-mask::${user_a_password}"
+          echo "::add-mask::${user_b_password}"
           {
             printf 'BETTER_AUTH_SECRET=%s\n' "$auth_secret"
             printf 'SEED_ADMIN_PASSWORD=%s\n' "$seed_password"
+            printf 'E2E_TEST_EMAIL=%s\n' 'e2e-user-a@turbo-template.local'
+            printf 'E2E_TEST_PASSWORD=%s\n' "$user_a_password"
+            printf 'E2E_TEST_PASSWORD_B=%s\n' "$user_b_password"
           } >> "$GITHUB_ENV"
 
       - name: Seed the local database
         run: pnpm db:seed
+
+      - name: Seed ordinary e2e users
+        run: pnpm db:seed:e2e
 
       - name: Backend e2e
         run: pnpm -F @repo/backend test:e2e

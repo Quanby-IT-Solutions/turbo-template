@@ -12,8 +12,6 @@ alwaysApply: true
 
 ### Skills (`.claude/skills/`)
 
-When a task matches a skill's trigger description, **load that skill first** for specialized context before writing code:
-
 | Skill | Trigger |
 |-------|---------|
 | `drizzle-postgres` | Database schema, migrations, queries, relations |

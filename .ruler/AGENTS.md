@@ -10,7 +10,7 @@ Workspaces: Next.js web (`apps/web`, port 3001), NestJS API (`apps/backend`, por
 - **Enforced** — Lint suppression descriptions and allowlist: `tooling/eslint/disable-comments.mjs` and `disable-comments.test.mjs`.
 - **Enforced** — GitHub secret scanning push protection blocks supported credentials. Keep all real credentials out of commits.
 - **Not enforceable** — Edit sources under `.ruler/` and run `pnpm dlx @intellectronica/ruler apply`. Generated files are ignored and source ownership needs context.
-- **Not enforceable** — Use pnpm and target scripts with `pnpm -F @repo/<name> <script>`. Translating upstream examples needs context. See [vendored skill overrides](.ruler/OVERRIDES.md).
+- **Not enforceable** — Use pnpm and target scripts with `pnpm -F @repo/<name> <script>`. Translating upstream examples needs context.
 - **Not enforceable** — Use `workspace:*` for internal dependencies and run `pnpm lint:ws` after dependency edits. Choosing a dependency and running a local check before handoff are workflow decisions.
 - **Not enforceable** — Start new modules with `pnpm gen:module <name>` and make endpoint changes in `packages/contracts/` first. Checks validate the resulting code, not how it was created or edited.
 - **Not enforceable** — Edit the Drizzle schema under `packages/db/src/` and review `pnpm db:generate` output before applying changes. Migration intent and data impact need review.

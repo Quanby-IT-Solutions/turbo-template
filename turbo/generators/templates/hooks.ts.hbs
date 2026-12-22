@@ -21,6 +21,8 @@ export function use{{pascal}}Query() {
 export function useCreate{{pascal}}Mutation() {
 	const queryClient = useQueryClient()
 	return useMutation({
+		// Do not persist an offline mutation without registered replay defaults.
+		networkMode: "always",
 		mutationFn: ({ idempotencyKey, ...input }: Create{{pascal}}Vars) =>
 			api.{{camel}}.create(input, {
 				context: { headers: { "Idempotency-Key": idempotencyKey } },

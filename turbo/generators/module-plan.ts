@@ -34,6 +34,77 @@ export type PlannedEdit = {
 export type ModulePlan = { names: ModuleNames; files: PlannedFile[]; edits: PlannedEdit[] }
 
 const KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const RESERVED_WORDS = new Set([
+	"any",
+	"arguments",
+	"await",
+	"boolean",
+	"break",
+	"case",
+	"catch",
+	"class",
+	"const",
+	"continue",
+	"debugger",
+	"declare",
+	"default",
+	"delete",
+	"do",
+	"else",
+	"enum",
+	"eval",
+	"export",
+	"extends",
+	"false",
+	"finally",
+	"for",
+	"function",
+	"if",
+	"implements",
+	"import",
+	"in",
+	"instanceof",
+	"interface",
+	"let",
+	"new",
+	"null",
+	"number",
+	"package",
+	"private",
+	"protected",
+	"public",
+	"return",
+	"static",
+	"string",
+	"super",
+	"switch",
+	"symbol",
+	"this",
+	"throw",
+	"true",
+	"try",
+	"type",
+	"typeof",
+	"undefined",
+	"var",
+	"void",
+	"while",
+	"with",
+	"yield",
+])
+const RESERVED_BINDINGS = new Set([
+	"authorId",
+	"createTable",
+	"db",
+	"defineRelations",
+	"desc",
+	"eq",
+	"index",
+	"Injectable",
+	"ORPCError",
+	"primaryKey",
+	"V1Inputs",
+])
 // Resolved from the repo root, not import.meta: `turbo gen` may load this as CommonJS.
 const TEMPLATES = "turbo/generators/templates"
 
@@ -61,7 +132,14 @@ export function validateModuleName(name: string, root: string): true | string {
 	if (!KEBAB.test(name)) {
 		return `"${name}" must be kebab-case: lowercase words joined by single hyphens, starting with a letter (e.g. "widget-notes").`
 	}
-	const { camel } = moduleNames(name)
+	const { camel, pascal } = moduleNames(name)
+	if (
+		RESERVED_WORDS.has(camel) ||
+		RESERVED_BINDINGS.has(camel) ||
+		pascal === "V1"
+	) {
+		return `"${name}" conflicts with a generated TypeScript binding; choose a different kebab-case name.`
+	}
 	const taken = [
 		`${BACKEND}/${name}`,
 		`${BACKEND}/examples/${name}`,
@@ -107,6 +185,7 @@ export function planModule(name: string, root: string): ModulePlan {
 			file(`${BACKEND}/${n.kebab}/${n.kebab}.service.ts`, "service.ts"),
 			file(`${BACKEND}/${n.kebab}/${n.kebab}.service.spec.ts`, "service.spec.ts"),
 			file(`${FEATURES}/${n.kebab}/api/${n.kebab}.hooks.ts`, "hooks.ts"),
+			file(`${FEATURES}/${n.kebab}/api/${n.kebab}.hooks.test.tsx`, "hooks.test.tsx"),
 			file(`${FEATURES}/${n.kebab}/components/${n.kebab}-view.tsx`, "view.tsx"),
 			file(`${FEATURES}/${n.kebab}/components/${n.kebab}-view.test.tsx`, "view.test.tsx"),
 		],
@@ -140,6 +219,12 @@ export function planModule(name: string, root: string): ModulePlan {
 				anchor: /\nexport const relations = defineRelations\(/,
 				position: "before",
 				insert: render("table.ts", n, root),
+			},
+			{
+				path: DB_SCHEMA,
+				anchor: /export const schema = Object\.assign\(\n\t\{\n/,
+				position: "after",
+				insert: `\t\t${n.camel},\n`,
 			},
 		],
 	}

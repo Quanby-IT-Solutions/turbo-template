@@ -54,7 +54,7 @@ export function {{pascal}}View() {
 			) : null}
 			<ul className="flex flex-col gap-2">
 				{query.data?.map(item => (
-					<li key={item.id} className="rounded-lg border p-3">
+					<li key={item.id} className="wrap-anywhere rounded-lg border p-3">
 						{item.title}
 					</li>
 				))}

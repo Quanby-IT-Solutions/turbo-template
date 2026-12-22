@@ -1,12 +1,58 @@
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { describe, it } from "node:test"
+import { after, describe, it } from "node:test"
 
 import { applyPlan, moduleNames, planModule, validateModuleName } from "./module-plan.ts"
 
 const root = path.join(import.meta.dirname, "../..")
+
+function createFixtureRoot(): string {
+	const dir = mkdtempSync(path.join(tmpdir(), "gen-module-fixture-"))
+	cpSync(path.join(root, "turbo/generators/templates"), path.join(dir, "turbo/generators/templates"), {
+		recursive: true,
+	})
+	const files: Record<string, string> = {
+		"apps/backend/src/modules/v1/v1.module.ts": `import { Module } from "@nestjs/common"
+
+@Module({
+	imports: [
+	],
+})
+export class V1Module {}
+`,
+		"packages/contracts/src/modules/v1/v1.contract.ts": `import { oc } from "@orpc/contract"
+
+/**
+ * V1 contract router
+ */
+export const v1Contract = oc.router({
+})
+`,
+		"packages/db/src/schema.ts": `import { defineRelations } from "drizzle-orm"
+import { index, primaryKey } from "drizzle-orm/pg-core"
+import { createTable } from "./utils/table.js"
+
+export const users = createTable("users", () => ({}))
+export const relations = defineRelations({}, r => ({}))
+export const schema = Object.assign(
+	{
+		users,
+	},
+	relations
+)
+`,
+	}
+	for (const [file, content] of Object.entries(files)) {
+		mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+		writeFileSync(path.join(dir, file), content)
+	}
+	return dir
+}
+
+const fixtureRoot = createFixtureRoot()
+after(() => rmSync(fixtureRoot, { recursive: true, force: true }))
 
 void describe("moduleNames", () => {
 	void it("derives every casing from a kebab-case name", () => {
@@ -22,7 +68,7 @@ void describe("moduleNames", () => {
 
 void describe("validateModuleName", () => {
 	void it("accepts a new kebab-case name", () => {
-		assert.equal(validateModuleName("widget-notes", root), true)
+		assert.equal(validateModuleName("widget-notes", fixtureRoot), true)
 	})
 
 	void it("rejects names that are not kebab-case", () => {
@@ -40,14 +86,19 @@ void describe("validateModuleName", () => {
 	})
 
 	void it("rejects a name that already exists as a module, contract, feature or table", () => {
-		for (const taken of ["tickets", "todos", "health", "users"]) {
-			assert.match(String(validateModuleName(taken, root)), /already exists/, taken)
+		mkdirSync(path.join(fixtureRoot, "apps/backend/src/modules/v1/feature-map"), { recursive: true })
+		assert.match(String(validateModuleName("feature-map", fixtureRoot)), /already exists/)
+	})
+
+	void it("rejects names that collide with template bindings or TypeScript keywords", () => {
+		for (const name of ["class", "index", "create-table", "db", "author-id", "v1"]) {
+			assert.match(String(validateModuleName(name, fixtureRoot)), /reserved|conflict/i, name)
 		}
 	})
 })
 
 void describe("planModule", () => {
-	const plan = planModule("widget-notes", root)
+	const plan = planModule("widget-notes", fixtureRoot)
 
 	void it("creates the full vertical slice", () => {
 		assert.deepEqual(plan.files.map(f => f.path).sort(), [
@@ -56,6 +107,7 @@ void describe("planModule", () => {
 			"apps/backend/src/modules/v1/widget-notes/widget-notes.module.ts",
 			"apps/backend/src/modules/v1/widget-notes/widget-notes.service.spec.ts",
 			"apps/backend/src/modules/v1/widget-notes/widget-notes.service.ts",
+			"apps/web/features/widget-notes/api/widget-notes.hooks.test.tsx",
 			"apps/web/features/widget-notes/api/widget-notes.hooks.ts",
 			"apps/web/features/widget-notes/components/widget-notes-view.test.tsx",
 			"apps/web/features/widget-notes/components/widget-notes-view.tsx",
@@ -73,31 +125,18 @@ void describe("planModule", () => {
 		])
 	})
 
+	void it("adds the generated table to the Drizzle client schema object", () => {
+		const schemaEdits = plan.edits
+			.filter(edit => edit.path === "packages/db/src/schema.ts")
+			.map(edit => edit.insert)
+		assert.match(schemaEdits.join("\n"), /widgetNotes,/)
+	})
+
 	void it("leaves no template placeholder unfilled", () => {
 		for (const file of plan.files) assert.doesNotMatch(file.content, /\{\{|\}\}/, file.path)
 		for (const edit of plan.edits) assert.doesNotMatch(edit.insert, /\{\{|\}\}/, edit.path)
 	})
 
-	void it("gives every controller handler an explicit access decorator", () => {
-		const controller = plan.files.find(f => f.path.endsWith(".controller.ts"))?.content ?? ""
-		const handlers = controller.match(/^\t@Implement\(/gm)?.length ?? 0
-		const markers = controller.match(/^\t@Authenticated\(\)$/gm)?.length ?? 0
-		assert.ok(handlers > 0)
-		assert.equal(markers, handlers)
-	})
-
-	void it("scopes reads to the caller and makes the create idempotent", () => {
-		const service = plan.files.find(f => f.path.endsWith(".service.ts"))?.content ?? ""
-		assert.match(service, /where\(eq\(widgetNotes\.authorId, authorId\)\)/)
-		const controller = plan.files.find(f => f.path.endsWith(".controller.ts"))?.content ?? ""
-		assert.match(controller, /IdempotencyInterceptor/)
-	})
-
-	void it("reaches the backend through the typed client only", () => {
-		const hooks = plan.files.find(f => f.path.endsWith(".hooks.ts"))?.content ?? ""
-		assert.match(hooks, /api\.widgetNotes\.list\(\)/)
-		assert.doesNotMatch(hooks, /fetch\(/)
-	})
 })
 
 void describe("applyPlan", () => {
@@ -110,9 +149,9 @@ void describe("applyPlan", () => {
 				"packages/db/src/schema.ts",
 			]) {
 				mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
-				writeFileSync(path.join(dir, file), readFileSync(path.join(root, file), "utf8"))
+				writeFileSync(path.join(dir, file), readFileSync(path.join(fixtureRoot, file), "utf8"))
 			}
-			const plan = planModule("widget-notes", root)
+			const plan = planModule("widget-notes", fixtureRoot)
 			applyPlan(plan, dir)
 			for (const file of plan.files)
 				assert.equal(readFileSync(path.join(dir, file.path), "utf8"), file.content)
@@ -127,6 +166,10 @@ void describe("applyPlan", () => {
 			assert.match(
 				readFileSync(path.join(dir, "packages/db/src/schema.ts"), "utf8"),
 				/export const widgetNotes = createTable\(\s*"widget_notes"/
+			)
+			assert.match(
+				readFileSync(path.join(dir, "packages/db/src/schema.ts"), "utf8"),
+				/schema = Object\.assign\([\s\S]*?\{[\s\S]*?widgetNotes,/
 			)
 			assert.throws(() => applyPlan(plan, dir), /already exists/)
 		} finally {

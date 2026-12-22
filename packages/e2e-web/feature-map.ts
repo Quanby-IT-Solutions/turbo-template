@@ -398,10 +398,10 @@ export const featureMap: readonly FeatureMapEntry[] = [
 	{
 		id: "privacy",
 		name: "Read the privacy policy",
-		routes: ["/privacy-unmapped"],
+		routes: ["/privacy"],
 		access: "anonymous",
 		steps: ["Open the privacy policy and find the account deletion section."],
-		spec: "tests/missing-privacy.spec.ts",
+		spec: "tests/navigation.spec.ts",
 		critical: false,
 	},
 	{

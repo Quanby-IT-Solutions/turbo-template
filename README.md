@@ -345,6 +345,41 @@ stored. If the database was seeded with a different or random password, set
 
 ## Web e2e (Playwright)
 
+### Record a feature proof
+
+From the repo root, with the local web and API servers up:
+
+```bash
+pnpm app:prove login
+pnpm app:prove account --start --video
+pnpm app:prove --changed
+```
+
+`pnpm app:prove --help` lists the [feature IDs](packages/e2e-web/feature-map.ts).
+Each run prints the path to its `summary.json` inside `.artifacts/proof/<feature-id>/`.
+That run directory contains numbered screenshots, `trace.zip`, and `journey.webm`
+when `--video` is set. Open the trace with
+`pnpm -F @repo/e2e-web exec playwright show-trace <path-to-trace.zip>`.
+A failed step returns a nonzero exit status and records its name and any console
+errors. `--changed` selects affected journeys from the worktree and branch diff
+against the merge base with `origin/dev`, falling back to local `dev`.
+
+Use the seed and fixture credentials below for signed-in journeys. `--start`
+starts missing local app processes and leaves existing ones running. It expects
+the database to be configured, migrated or pushed, and seeded already. The
+default web and auth addresses are `http://localhost:3001` and
+`http://localhost:3000/api/v1/auth/`. Override them with `BASE_URL` and
+`E2E_AUTH_API_URL`. Use `APP_PROVE_WEB_MODE=production` with `--start` for
+service-worker journeys and the production diagnostics check. For a journey
+that expects a session-service outage, point `APP_PROVE_UNAVAILABLE_URL` at a
+separate local web instance whose API is stopped.
+
+For a visible Chrome run, set `APP_PROVE_CHANNEL=chrome` and `APP_PROVE_HEADED=1`.
+`APP_PROVE_WIDTH` and `APP_PROVE_HEIGHT` set the viewport. Keep traces and videos
+local. They can include seeded session data, and Git ignores the proof directory.
+
+### Run the full suite
+
 Authenticated projects stay off until `E2E_AUTH_API_URL` is set. Leave
 `EMAIL_VERIFICATION_REQUIRED=true`. The suite does not turn verification off
 and does not register accounts. `pnpm db:seed:e2e` creates or updates userA

@@ -375,6 +375,26 @@ jobs:
       - name: Install Playwright chromium
         run: pnpm --filter @repo/e2e-web exec playwright install --with-deps chromium
 
+      - name: Prove the account journey
+        run: |
+          status=0
+          pnpm app:prove account --start --video || status=$?
+          summary=$(find .artifacts/proof/account -name summary.json -print -quit)
+          node --input-type=module - "$summary" <<'NODE'
+            import assert from "node:assert/strict"
+            import { readFileSync, statSync } from "node:fs"
+            import { dirname, join } from "node:path"
+            const file = process.argv[2]
+            const report = JSON.parse(readFileSync(file, "utf8"))
+            process.stdout.write(`Account proof ${report.status}, step: ${report.failedStep ?? "none"}\n`)
+            assert.equal(report.status, "passed")
+            assert.ok(report.steps.length > 0 && report.steps.every(step => step.status === "passed"))
+            for (const artifact of ["trace.zip", "journey.webm", ...report.steps.map(step => step.screenshot)]) {
+              assert.ok(statSync(join(dirname(file), artifact)).size > 0, artifact)
+            }
+          NODE
+          exit "$status"
+
       - name: Web e2e
         run: pnpm test:e2e:web
 

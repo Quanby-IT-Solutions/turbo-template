@@ -23,6 +23,7 @@ Workspaces: Next.js web (`apps/web`, port 3001), NestJS API (`apps/backend`, por
 
 ### Before you finish
 
+- **Not enforceable** — When applying `verification-before-completion` to a UI change, run `pnpm app:prove <feature-id>` and cite its summary and screenshots in the PR. Choosing the relevant journey and reviewing the evidence require judgment.
 - **Enforced** — For a web feature, add or update the feature-map entry in `packages/e2e-web/feature-map.ts`. Run `pnpm -F @repo/e2e-web test:feature-map`.
 - **Enforced** — `.husky/pre-push` runs affected lint and typecheck, then unit tests. Reproduce it with `pnpm check:push`.
 - **Not enforceable** — Run `pnpm check:push` and `pnpm format:fix` before handoff. A local handoff can occur without pushing.

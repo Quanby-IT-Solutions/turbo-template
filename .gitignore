@@ -135,6 +135,7 @@ pids
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Playwright
+/.artifacts/proof/
 /packages/e2e-web/playwright-report/
 /packages/e2e-web/blob-report/
 /packages/e2e-web/test-results/

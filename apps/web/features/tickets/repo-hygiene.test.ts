@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest"
 const root = join(__dirname, "../../../..")
 const read = (p: string) => readFileSync(join(root, p), "utf8")
 
-function checkMarkdownLocations(directory: string): void {
+function checkMarkdownLocations(directory: string, env = process.env): void {
 	const tracked = execFileSync(
 		"git",
 		[
@@ -30,7 +30,7 @@ function checkMarkdownLocations(directory: string): void {
 			":(glob)packages/*/package.json",
 			":(glob)tooling/*/package.json",
 		],
-		{ cwd: directory, encoding: "utf8" }
+		{ cwd: directory, encoding: "utf8", env }
 	).split("\0")
 	const approved = new Set([
 		"README.md",
@@ -70,7 +70,9 @@ describe("tracked Markdown locations", () => {
 
 	it("reports disallowed paths only after they are added to the index", () => {
 		const directory = mkdtempSync(join(tmpdir(), "markdown-locations-"))
-		const git = (...args: string[]) => execFileSync("git", args, { cwd: directory })
+		const callerIndex = join(directory, "caller-index")
+		const env: NodeJS.ProcessEnv = { ...process.env, GIT_INDEX_FILE: callerIndex }
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: directory, env })
 		const allowed = [
 			"README.md",
 			"TESTING.md",
@@ -90,6 +92,10 @@ describe("tracked Markdown locations", () => {
 			"packages/example/src/Draft Plan.MD",
 		]
 		try {
+			const localGitVariables = execFileSync("git", ["rev-parse", "--local-env-vars"], {
+				encoding: "utf8",
+			})
+			for (const variable of localGitVariables.trim().split("\n")) delete env[variable]
 			git("init", "--quiet")
 			for (const file of [...allowed, ...disallowed]) {
 				const path = join(directory, file)
@@ -97,15 +103,16 @@ describe("tracked Markdown locations", () => {
 				writeFileSync(path, file.endsWith(".json") ? "{}\n" : "# Fixture\n")
 			}
 			git("add", "--force", "--", ...allowed)
-			expect(() => checkMarkdownLocations(directory)).not.toThrow()
+			expect(() => checkMarkdownLocations(directory, env)).not.toThrow()
 
 			git("add", "--force", "--", ...disallowed)
-			expect(() => checkMarkdownLocations(directory)).toThrow(
+			expect(() => checkMarkdownLocations(directory, env)).toThrow(
 				[
 					"New documentation locations need a human decision. Use root README.md or TESTING.md, docs/, a workspace README.md under apps/, packages/, or tooling/, .ruler/, or .github/.",
 					...disallowed.map(file => JSON.stringify(file)),
 				].join("\n")
 			)
+			expect(existsSync(callerIndex)).toBe(false)
 		} finally {
 			rmSync(directory, { recursive: true, force: true })
 		}

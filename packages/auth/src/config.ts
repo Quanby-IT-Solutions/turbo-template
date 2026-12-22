@@ -33,8 +33,6 @@ import { authSecretSchema } from "./secret-schema.js"
 export const authEnv = createEnv({
 	server: {
 		// Authentication.
-		// Shared with the backend's own env config via `authSecretSchema` so both
-		// processes reject the same weak/placeholder secrets.
 		BETTER_AUTH_SECRET: authSecretSchema,
 		BETTER_AUTH_TRUSTED_ORIGINS: z.string(),
 		// Any non-empty value used to enable cross-subdomain cookies,

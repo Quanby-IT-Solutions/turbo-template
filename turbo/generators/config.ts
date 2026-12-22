@@ -39,7 +39,8 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 					"Next:",
 					"  1. pnpm db:generate   (writes the migration for the new table; review it in its own commit)",
 					`  2. render <${plan.names.pascal}View /> from a page under apps/web/app/`,
-					"  3. pnpm lint && pnpm typecheck && pnpm test",
+					`  3. Complete the "${kebab}" routes, steps and Playwright spec in packages/e2e-web/feature-map.ts. The feature map test fails until then.`,
+					"  4. pnpm lint && pnpm typecheck && pnpm test",
 				].join("\n")
 			},
 		],

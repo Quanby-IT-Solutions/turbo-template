@@ -465,11 +465,8 @@ jobs:
       - name: Test scripts
         run: node --test "scripts/*.test.mjs"
 
-  # `pnpm gen:module` must keep producing a slice that passes the gate as
-  # generated, or agents fall back to copying a nearby module. This job
-  # generates a throwaway module and runs lint, typecheck and the unit tests on
-  # it. The generator writes the Drizzle table but never a migration
-  # (migrations are reviewed on their own), and the job checks that too.
+  # The generated journey must fail until the author supplies its coverage.
+  # Check that failure, then run the gate on the rest of the generated slice.
   generator:
     name: Module generator
     runs-on: ubuntu-latest
@@ -498,7 +495,17 @@ jobs:
         run: node --test "turbo/generators/*.test.ts"
 
       - name: Generate a throwaway module
-        run: pnpm gen:module generator-smoke-${GITHUB_RUN_ID}
+        run: pnpm gen:module "generator-smoke-${GITHUB_RUN_ID}"
+
+      - name: Verify the unfinished feature map entry fails
+        run: |
+          if output=$(pnpm -F @repo/e2e-web test:feature-map 2>&1); then
+            echo "Expected the generated feature map stub to fail validation"
+            exit 1
+          fi
+          echo "$output"
+          grep -F "Feature map entry \"generator-smoke-${GITHUB_RUN_ID}\" needs" <<< "$output"
+          git restore -- packages/e2e-web/feature-map.ts
 
       - name: No migration was generated
         run: |

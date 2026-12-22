@@ -59,6 +59,18 @@ test.describe("authenticated dashboard", () => {
 	})
 })
 
+test("the account placeholder links back to the dashboard", async ({ page }) => {
+	await page.goto("/account")
+	await expect(
+		page.getByText("Profile and account settings will be available here soon.")
+	).toBeVisible()
+	await page.getByRole("link", { name: "Back to dashboard" }).click()
+	await expect(page).toHaveURL("/dashboard")
+	await expect(
+		page.locator('[data-slot="breadcrumb-page"]', { hasText: /dashboard/i })
+	).toBeVisible()
+})
+
 test.describe("authenticated session page", () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto("/session")

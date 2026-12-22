@@ -117,6 +117,7 @@ const FEATURES = "apps/web/features"
 const V1_MODULE = `${BACKEND}/v1.module.ts`
 const V1_CONTRACT = `${CONTRACTS}/v1.contract.ts`
 const DB_SCHEMA = "packages/db/src/schema.ts"
+const FEATURE_MAP = "packages/e2e-web/feature-map.ts"
 
 export function moduleNames(kebab: string): ModuleNames {
 	const words = kebab.split("-")
@@ -156,6 +157,9 @@ export function validateModuleName(name: string, root: string): true | string {
 	}
 	if (new RegExp(`^\\s+${camel}:`, "m").test(read(V1_CONTRACT))) {
 		taken.push(`${V1_CONTRACT} (router key "${camel}")`)
+	}
+	if (new RegExp(`\\bid\\s*:\\s*["']${name}["']`).test(read(FEATURE_MAP))) {
+		taken.push(`${FEATURE_MAP} (feature id "${name}")`)
 	}
 	return taken.length > 0 ? `"${name}" already exists: ${taken.join(", ")}` : true
 }
@@ -228,6 +232,12 @@ export function planModule(name: string, root: string): ModulePlan {
 				anchor: /export const schema = Object\.assign\(\n\t\{\n/,
 				position: "after",
 				insert: `\t\t${n.camel},\n`,
+			},
+			{
+				path: FEATURE_MAP,
+				anchor: /export const featureMap: readonly FeatureMapEntry\[\] = \[\n/,
+				position: "after",
+				insert: render("feature-map-entry.ts", n, root),
 			},
 		],
 	}

@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { after, describe, it } from "node:test"
+import { pathToFileURL } from "node:url"
 
 import { applyPlan, moduleNames, planModule, validateModuleName } from "./module-plan.ts"
 
@@ -10,9 +11,13 @@ const root = path.join(import.meta.dirname, "../..")
 
 function createFixtureRoot(): string {
 	const dir = mkdtempSync(path.join(tmpdir(), "gen-module-fixture-"))
-	cpSync(path.join(root, "turbo/generators/templates"), path.join(dir, "turbo/generators/templates"), {
-		recursive: true,
-	})
+	cpSync(
+		path.join(root, "turbo/generators/templates"),
+		path.join(dir, "turbo/generators/templates"),
+		{
+			recursive: true,
+		}
+	)
 	const files: Record<string, string> = {
 		"apps/backend/src/modules/v1/v1.module.ts": `import { Module } from "@nestjs/common"
 import { RbacAdminModule } from "./rbac/rbac.module"
@@ -44,6 +49,10 @@ export const schema = Object.assign(
 	},
 	relations
 )
+`,
+		"packages/e2e-web/feature-map.ts": `export const featureMap: readonly FeatureMapEntry[] = [
+	{ id: "existing-journey" },
+]
 `,
 	}
 	for (const [file, content] of Object.entries(files)) {
@@ -88,8 +97,17 @@ void describe("validateModuleName", () => {
 	})
 
 	void it("rejects a name that already exists as a module, contract, feature or table", () => {
-		mkdirSync(path.join(fixtureRoot, "apps/backend/src/modules/v1/feature-map"), { recursive: true })
+		mkdirSync(path.join(fixtureRoot, "apps/backend/src/modules/v1/feature-map"), {
+			recursive: true,
+		})
 		assert.match(String(validateModuleName("feature-map", fixtureRoot)), /already exists/)
+	})
+
+	void it("rejects an existing journey ID even when no matching module exists", () => {
+		assert.throws(
+			() => planModule("existing-journey", fixtureRoot),
+			/already exists: .*feature-map\.ts/
+		)
 	})
 
 	void it("rejects names that collide with template bindings or TypeScript keywords", () => {
@@ -130,11 +148,12 @@ void describe("planModule", () => {
 		])
 	})
 
-	void it("registers the contract, the Nest module and the table", () => {
+	void it("registers the contract, Nest module, table and feature", () => {
 		assert.deepEqual([...new Set(plan.edits.map(e => e.path))].sort(), [
 			"apps/backend/src/modules/v1/v1.module.ts",
 			"packages/contracts/src/modules/v1/v1.contract.ts",
 			"packages/db/src/schema.ts",
+			"packages/e2e-web/feature-map.ts",
 		])
 	})
 
@@ -149,22 +168,36 @@ void describe("planModule", () => {
 		for (const file of plan.files) assert.doesNotMatch(file.content, /\{\{|\}\}/, file.path)
 		for (const edit of plan.edits) assert.doesNotMatch(edit.insert, /\{\{|\}\}/, edit.path)
 	})
-
 })
 
 void describe("applyPlan", () => {
-	void it("writes the files, applies each edit at its anchor, and refuses to overwrite", () => {
-		const dir = mkdtempSync(path.join(tmpdir(), "gen-module-"))
+	void it("adds an authenticated stub with unfinished coverage and preserves existing journeys", async () => {
+		const dir = createFixtureRoot()
 		try {
-			for (const file of [
-				"apps/backend/src/modules/v1/v1.module.ts",
-				"packages/contracts/src/modules/v1/v1.contract.ts",
-				"packages/db/src/schema.ts",
-			]) {
-				mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
-				writeFileSync(path.join(dir, file), readFileSync(path.join(fixtureRoot, file), "utf8"))
-			}
-			const plan = planModule("widget-notes", fixtureRoot)
+			applyPlan(planModule("widget-notes", dir), dir)
+			const map = pathToFileURL(path.join(dir, "packages/e2e-web/feature-map.ts"))
+			const { featureMap } = await import(map.href)
+			assert.deepEqual(featureMap, [
+				{
+					id: "widget-notes",
+					name: "Widget notes",
+					routes: [],
+					access: "authenticated",
+					steps: [],
+					spec: "",
+					critical: false,
+				},
+				{ id: "existing-journey" },
+			])
+		} finally {
+			rmSync(dir, { recursive: true, force: true })
+		}
+	})
+
+	void it("writes the files, applies each edit at its anchor, and refuses to overwrite", () => {
+		const dir = createFixtureRoot()
+		try {
+			const plan = planModule("widget-notes", dir)
 			applyPlan(plan, dir)
 			for (const file of plan.files)
 				assert.equal(readFileSync(path.join(dir, file.path), "utf8"), file.content)

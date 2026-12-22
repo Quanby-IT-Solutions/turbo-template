@@ -4,6 +4,8 @@
 	"private": true,
 	"scripts": {
 		"test": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test session-read-recovery.test.ts seed-hint.test.ts",
+		"test:cov": "pnpm test",
+		"test:feature-map": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test feature-map.test.ts",
 		"test:e2e": "playwright test",
 		"show-report": "playwright show-report",
 		"lint": "eslint --flag unstable_native_nodejs_ts_config \"**/*.ts\" --max-warnings 0",
@@ -12,6 +14,7 @@
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.64.1",
+		"@repo/contracts": "workspace:*",
 		"@repo/eslint-config": "workspace:*",
 		"@repo/tsconfig": "workspace:*",
 		"@types/node": "catalog:",

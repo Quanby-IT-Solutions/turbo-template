@@ -61,9 +61,6 @@ jobs:
       # Mirrors the pinned gate's `web` filter. That list is not extended here.
       # (quality-gate.yml@db900a082cd9f7d1315d1192748324cf49647410, job `changes`).
       web: ${{ steps.filter.outputs.web }}
-      # This repository's own filter. The pinned gate is unchanged and has no
-      # `backend` filter. Paths are apps/backend plus the workspace packages
-      # @repo/web and @repo/backend build from that `web` does not already list.
       backend: ${{ steps.filter.outputs.backend }}
       # This repository only. The Flutter app; the pinned gate cannot test it.
       mobile: ${{ steps.filter.outputs.mobile }}

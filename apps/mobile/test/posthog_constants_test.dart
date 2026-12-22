@@ -24,11 +24,14 @@ void main() {
         );
     expect(autoInit, hasLength(1));
     expect(autoInit.single, contains('android:value="false"'));
+    final ios = xml('ios/Runner/Info.plist');
+    final keys = RegExp(
+      r'<key>com\.posthog\.posthog\.AUTO_INIT</key>',
+    ).allMatches(ios);
+    expect(keys, hasLength(1));
     expect(
-      xml('ios/Runner/Info.plist'),
-      contains(
-        RegExp(r'<key>com\.posthog\.posthog\.AUTO_INIT</key>\s*<false\s*/>'),
-      ),
+      RegExp(r'\s*<false\s*/>').matchAsPrefix(ios, keys.single.end),
+      isNotNull,
     );
   });
 

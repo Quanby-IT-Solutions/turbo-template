@@ -25,4 +25,3 @@ export function useSubmitTicketMutation() {
 	})
 }
 
-// Temporary: makes the Evidence workflow run. Removed before merge.

@@ -20,4 +20,3 @@ export class HealthController {
 	}
 }
 
-// Temporary: makes the Evidence workflow run. Removed before merge.

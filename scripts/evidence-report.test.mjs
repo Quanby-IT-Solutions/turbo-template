@@ -107,6 +107,21 @@ describe("the comment", () => {
 		assert.doesNotMatch(text, /Web proof/)
 	})
 
+	it("keeps a name with a backtick or a pipe inside its code span", () => {
+		const text = renderEvidence(
+			{
+				web: null,
+				access: {
+					ran: true,
+					summary: { total: 1, passed: 0, failed: 1, failures: ["a` @you |\nb"] },
+				},
+				featureMap: "passed",
+			},
+			links
+		)
+		assert.ok(text.includes("- `a  @you   b`"), text)
+	})
+
 	it("says so when a suite should have run and produced nothing", () => {
 		const text = renderEvidence(
 			{

@@ -1,3 +1,5 @@
+import { mkdir, readdir, rename } from "node:fs/promises"
+import path from "node:path"
 import type { Page, TestInfo } from "@playwright/test"
 
 import type { FeatureMapEntry } from "../feature-map.ts"
@@ -118,5 +120,19 @@ export async function captureSettled(page: Settling): Promise<void> {
 				error instanceof Error && /Execution context was destroyed|navigating/.test(error.message)
 			if (!navigating || attempt === CAPTURE_ATTEMPTS) throw error
 		}
+	}
+}
+
+/**
+ * Moves a failed try's files aside before a retry writes its own, so the trace
+ * that explains the failure reaches the upload.
+ */
+export async function keepEarlierAttempt(output: string, retry: number): Promise<void> {
+	if (retry === 0) return
+	const earlier = path.join(output, `attempt-${retry - 1}`)
+	await mkdir(earlier, { recursive: true })
+	for (const name of await readdir(output)) {
+		if (name === ".playwright" || name.startsWith("attempt-")) continue
+		await rename(path.join(output, name), path.join(earlier, name))
 	}
 }

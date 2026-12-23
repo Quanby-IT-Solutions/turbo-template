@@ -320,6 +320,14 @@ describe("the workflow", () => {
 		for (const step of steps) assert.match(step, /if: \$\{\{ !cancelled\(\)/, step.split("\n")[0])
 	})
 
+	it("stops a slow proof early enough to still report it", () => {
+		const [, proof = ""] = workflow().split("id: proof\n")
+		const step = Number(/timeout-minutes: (\d+)/.exec(proof.split("- name:")[0] ?? "")?.[1])
+		const [, evidence = ""] = workflow().split("\n  evidence:\n")
+		const job = Number(/timeout-minutes: (\d+)/.exec(evidence)?.[1])
+		assert.ok(step >= 30 && job - step >= 15, `step ${step}, job ${job}`)
+	})
+
 	it("pins every action to a commit", () => {
 		for (const [, ref] of workflow().matchAll(/uses: \S+@(\S+)/g)) {
 			assert.match(ref ?? "", /^[0-9a-f]{40}$/)

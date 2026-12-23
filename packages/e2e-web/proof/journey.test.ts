@@ -1,10 +1,19 @@
 import assert from "node:assert/strict"
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { test } from "node:test"
 
 import { featureMap } from "../feature-map.ts"
 import { advancedJourneys } from "./advanced-journeys.ts"
 import { coreJourneys } from "./core-journeys.ts"
-import { captureSettled, createRecorder, establishSession, initialRole } from "./journey.ts"
+import {
+	captureSettled,
+	createRecorder,
+	establishSession,
+	initialRole,
+	keepEarlierAttempt,
+} from "./journey.ts"
 
 const feature = featureMap.find(entry => entry.id === "public-home")!
 const succeed = async () => {}
@@ -151,4 +160,25 @@ void test("does not retry any other screenshot failure, or retry for ever", asyn
 	}
 	assert.equal(await failing("disk full")(), 1)
 	assert.equal(await failing("Execution context was destroyed")(), 5)
+})
+
+void test("a retry keeps the failed try's files beside its own", async () => {
+	const output = await mkdtemp(path.join(tmpdir(), "attempt-"))
+	try {
+		await keepEarlierAttempt(output, 0)
+		assert.deepEqual(await readdir(output), [])
+		await mkdir(path.join(output, ".playwright"))
+		for (const file of ["summary.json", "trace.zip"])
+			await writeFile(path.join(output, file), "first")
+		await keepEarlierAttempt(output, 1)
+		await writeFile(path.join(output, "summary.json"), "second")
+		await keepEarlierAttempt(output, 2)
+		assert.deepEqual((await readdir(output)).sort(), [".playwright", "attempt-0", "attempt-1"])
+		assert.deepEqual((await readdir(path.join(output, "attempt-0"))).sort(), [
+			"summary.json",
+			"trace.zip",
+		])
+	} finally {
+		await rm(output, { recursive: true, force: true })
+	}
 })

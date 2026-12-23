@@ -12,6 +12,7 @@ import {
 	createRecorder,
 	establishSession,
 	initialRole,
+	keepEarlierAttempt,
 	type ProofJourney,
 } from "./journey.ts"
 
@@ -41,6 +42,8 @@ test(`prove ${id}`, async ({ browser, baseURL, viewport }, info) => {
 	if (!feature || !output || !baseURL) throw new Error("Invalid proof configuration")
 	const journey = journeys[feature.id]
 	if (!journey) throw new Error(`No journey for ${feature.id}`)
+
+	await keepEarlierAttempt(output, info.retry)
 
 	const context = await browser.newContext({
 		baseURL,

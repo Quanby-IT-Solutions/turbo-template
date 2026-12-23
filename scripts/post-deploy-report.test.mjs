@@ -311,9 +311,9 @@ describe("filing", () => {
 			}
 			if (query.includes("query Open")) {
 				const found = open.some(print => variables.filter.description.contains.includes(print))
-				return { issues: { nodes: found ? [{ identifier: "X-1" }] : [] } }
+				return { issues: { nodes: found ? [{ identifier: "open-issue" }] : [] } }
 			}
-			return { issueCreate: { success: true, issue: { identifier: "X-2" } } }
+			return { issueCreate: { success: true, issue: { identifier: "new-issue" } } }
 		}
 		return { calls, gql }
 	}
@@ -322,8 +322,8 @@ describe("filing", () => {
 		const { calls, gql } = linear([fingerprint(/** @type {any} */ (failures[0]))])
 		const filed = await fileIssues(failures, context, { gql, team: "ENG", secrets: [] })
 		assert.deepEqual(filed, [
-			{ feature: "a", issue: "X-1", created: false },
-			{ feature: "b", issue: "X-2", created: true },
+			{ feature: "a", issue: "open-issue", created: false },
+			{ feature: "b", issue: "new-issue", created: true },
 		])
 		const created = calls.filter(c => c.query.includes("mutation"))
 		assert.equal(created.length, 1)

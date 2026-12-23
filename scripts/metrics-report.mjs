@@ -27,7 +27,8 @@ import { isAgentPr } from "../tooling/eslint/guardrail-loop.mjs"
  * @typedef {{ merged: number, agent: number, agentShare: number | null, contributors: string[], bots: string[] }} PrSummary
  * @typedef {{ created_at: string, expired: boolean, workflow_run: { id: number, head_branch: string, repository_id: number, head_repository_id: number } }} PerformanceArtifact
  * @typedef {{ improvements: string[], regressions: string[] }} PerformanceDiff
- * @typedef {{ thresholds?: { warn: number, floors: Record<string, number> }, bundle?: Record<string, number>, vitals?: Record<string, Record<string, number>>, latency?: Record<string, Record<string, number>> }} PerformanceResults
+ * @typedef {PerformanceDiff & { at: Date }} SinceLastReport
+ * @typedef {{ thresholds?: { warn: number, floors: Record<string, number>, reportFloors?: Record<string, number> }, calibrationMs?: number, bundle?: Record<string, number>, vitals?: Record<string, Record<string, number>>, latency?: Record<string, Record<string, number>> }} PerformanceResults
  * @typedef {{ label: string, performance?: PerformanceDiff | null, prs: PrSummary | null, reverts: number | null, guardrails: Guardrails | null, escapes: number | null, comments: CommentRow[] | null, ci: CiSummary | null }} MonthReport
  */
 
@@ -214,11 +215,19 @@ export function diffPerformance(previous, current) {
 	for (const [route, then] of Object.entries(previous.bundle ?? {})) {
 		judge(`client JS ${route}`, then, current.bundle?.[route], BUNDLE_NOISE, 0)
 	}
+	// Slower or faster machines, not slower or faster code.
+	const speed =
+		previous.calibrationMs && current.calibrationMs
+			? Math.min(2, Math.max(0.5, current.calibrationMs / previous.calibrationMs))
+			: 1
+	const floors = current.thresholds?.reportFloors ?? current.thresholds?.floors
 	for (const kind of /** @type {const} */ (["vitals", "latency"])) {
 		for (const [name, metrics] of Object.entries(previous[kind] ?? {})) {
 			for (const [metric, then] of Object.entries(metrics)) {
-				const floor = current.thresholds?.floors[metric] ?? 0
-				judge(`${name} ${metric}`, then, current[kind]?.[name]?.[metric], warn, floor)
+				const now = current[kind]?.[name]?.[metric]
+				const scaled = ["tbt", "p50", "p95"].includes(metric) ? speed : 1
+				const comparable = now === undefined ? now : Math.round((now / scaled) * 10) / 10
+				judge(`${name} ${metric}`, then, comparable, warn, floors?.[metric] ?? 0)
 			}
 		}
 	}
@@ -230,8 +239,9 @@ const NOT_MEASURED = "not measured"
 /**
  * @param {MonthReport[]} months
  * @param {Date} generatedAt
+ * @param {SinceLastReport | null} [sinceLast]
  */
-export function renderReport(months, generatedAt) {
+export function renderReport(months, generatedAt, sinceLast = null) {
 	const cell = (/** @type {unknown} */ value) =>
 		value === null || value === undefined ? NOT_MEASURED : String(value)
 	const pct = (/** @type {number} */ value) => `${value}%`
@@ -326,6 +336,24 @@ export function renderReport(months, generatedAt) {
 			}
 		}
 		lines.push("")
+	}
+
+	if (sinceLast) {
+		lines.push(
+			`## Performance since the last report (${sinceLast.at.toISOString().slice(0, 10)})`,
+			""
+		)
+		for (const [heading, items] of /** @type {const} */ ([
+			["Improvements", sinceLast.improvements],
+			["Regressions", sinceLast.regressions],
+		])) {
+			lines.push(
+				`**${heading}**`,
+				"",
+				...(items.length ? items.map(item => `- ${item}`) : ["none"]),
+				""
+			)
+		}
 	}
 
 	lines.push(
@@ -628,6 +656,30 @@ export function runsToCompare(runs, month) {
 	return current && previous ? [previous.id, current.id] : null
 }
 
+/**
+ * The newest run, and the newest one that existed at the last report.
+ *
+ * @param {Array<{ at: Date, id: number }>} runs oldest first
+ * @param {Date} lastReport
+ * @returns {[number, number] | null} previous, current
+ */
+export function runsSince(runs, lastReport) {
+	const previous = runs.filter(run => run.at <= lastReport).at(-1)
+	const current = runs.filter(run => run.at > lastReport).at(-1)
+	return current && previous ? [previous.id, current.id] : null
+}
+
+/** When the report workflow last succeeded, not counting this run. @param {string} repo */
+function lastReportAt(repo) {
+	const at = run("gh", [
+		"api",
+		`repos/${repo}/actions/workflows/metrics-report.yml/runs?status=success&per_page=5`,
+		"--jq",
+		`[.workflow_runs[] | select(.id != ${Number(process.env.GITHUB_RUN_ID ?? 0)})][0].created_at // ""`,
+	]).trim()
+	return at ? new Date(at) : null
+}
+
 /** @param {string} repo */
 function performanceArtifacts(repo) {
 	return run("gh", [
@@ -720,7 +772,17 @@ function main() {
 			ci: attempt(`${month.label} CI`, () => ciIn(repo, month, prs ? prs.merged : null)),
 		})
 	}
-	process.stdout.write(renderReport(reports, new Date()))
+	const sinceLast = attempt("performance since the last report", () => {
+		const at = lastReportAt(repo)
+		const pair = at && runsSince(runs, at)
+		if (!at || !pair) return null
+		const diff = diffPerformance(
+			performanceResults(repo, pair[0]),
+			performanceResults(repo, pair[1])
+		)
+		return { at, ...diff }
+	})
+	process.stdout.write(renderReport(reports, new Date(), sinceLast))
 }
 
 const invokedPath = process.argv[1]

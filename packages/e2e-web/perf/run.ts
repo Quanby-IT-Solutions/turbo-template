@@ -15,11 +15,18 @@ import { e2eLog, e2eWarn } from "../log.ts"
 import { budgetsFrom, checkBudgets, readRouteSizes, type RouteSizes } from "./bundle.ts"
 import { compare, renderTable, type Measurements, type Thresholds } from "./compare.ts"
 import { measureLatency } from "./latency.ts"
+import { calibrate, confirm, normalise, speedFactor } from "./noise.ts"
 import { signIn } from "./sign-in.ts"
 import { measureVitals } from "./vitals.ts"
 
-type Baseline = { thresholds: Thresholds; vitals: Measurements; latency: Measurements }
+type Baseline = {
+	thresholds: Thresholds
+	calibrationMs?: number
+	vitals: Measurements
+	latency: Measurements
+}
 type Results = {
+	calibrationMs?: number
 	thresholds?: Thresholds
 	bundle?: RouteSizes
 	vitals?: Measurements
@@ -70,8 +77,29 @@ function bundle(): boolean {
 	return failures.length === 0
 }
 
-function judge(title: string, current: Measurements, baseline: Measurements, limits: Thresholds) {
-	const rows = compare(current, baseline, limits)
+/**
+ * Measures, scales to the baseline machine's speed, and compares. A failure is
+ * measured a second time before it fails the run.
+ */
+async function judge(
+	title: string,
+	kind: "vitals" | "latency",
+	measure: (stored: Baseline) => Promise<Measurements>
+): Promise<boolean> {
+	const stored = readJson<Baseline>(baselineFile)
+	const attempt = async () => {
+		const calibrationMs = calibrate()
+		const current = await measure(stored)
+		const factor = speedFactor(calibrationMs, stored.calibrationMs)
+		save({ thresholds: stored.thresholds, calibrationMs, [kind]: current })
+		e2eLog(`Runner speed: ${calibrationMs} ms calibration, factor ${factor.toFixed(2)}`)
+		return compare(normalise(current, factor), stored[kind], stored.thresholds)
+	}
+	let rows = await attempt()
+	if (rows.some(row => row.status === "fail")) {
+		e2eLog(`${title}: measuring again to confirm a failure`)
+		rows = confirm(rows, await attempt())
+	}
 	publish(renderTable(title, rows))
 	for (const row of rows) {
 		const text = `${title}, ${row.name} ${row.metric}: ${row.baseline} -> ${row.current}`
@@ -90,26 +118,23 @@ function accountFor(entry: FeatureMapEntry) {
 	return { email, password }
 }
 
-async function vitals(): Promise<boolean> {
-	const { thresholds, vitals: baseline } = readJson<Baseline>(baselineFile)
-	const current = await measureVitals(
-		featureMap.filter(entry => entry.critical),
-		{ webUrl, apiUrl, accountFor }
+const vitals = () =>
+	judge("Web vitals", "vitals", () =>
+		measureVitals(
+			featureMap.filter(entry => entry.critical),
+			{ webUrl, apiUrl, accountFor }
+		)
 	)
-	save({ thresholds, vitals: current })
-	return judge("Web vitals", current, baseline, thresholds)
-}
 
 async function latency(): Promise<boolean> {
-	const { thresholds, latency: baseline } = readJson<Baseline>(baselineFile)
 	const email = "admin@turbo-template.local"
 	const password = process.env.E2E_ADMIN_PASSWORD
 	if (!password) throw new Error("Set E2E_ADMIN_PASSWORD to measure latency")
 	const cookies = await signIn(apiUrl, webUrl, { email, password })
 	const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ")
-	const current = await measureLatency(Object.keys(baseline), apiUrl, cookie)
-	save({ thresholds, latency: current })
-	return judge("API latency (ms)", current, baseline, thresholds)
+	return judge("API latency (ms)", "latency", stored =>
+		measureLatency(Object.keys(stored.latency), apiUrl, cookie)
+	)
 }
 
 function adopt(file: string): boolean {
@@ -118,6 +143,7 @@ function adopt(file: string): boolean {
 	if (results.bundle) writeJson(budgetsFile, budgetsFrom(results.bundle))
 	writeJson(baselineFile, {
 		...stored,
+		calibrationMs: results.calibrationMs ?? stored.calibrationMs,
 		vitals: results.vitals ?? stored.vitals,
 		latency: results.latency ?? stored.latency,
 	})

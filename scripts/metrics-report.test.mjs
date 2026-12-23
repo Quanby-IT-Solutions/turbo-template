@@ -10,6 +10,7 @@ import {
 	performanceRuns,
 	renderReport,
 	revertCount,
+	runsSince,
 	runsToCompare,
 	summarizeCi,
 	summarizePrs,
@@ -272,6 +273,42 @@ describe("performance runs", () => {
 
 	it("has nothing to compare in a month without a run", () => {
 		assert.equal(runsToCompare(runs, october ?? assert.fail()), null)
+	})
+})
+
+describe("since the last report", () => {
+	const runs = [
+		{ at: new Date("2026-11-01T00:00:00Z"), id: 1 },
+		{ at: new Date("2026-11-20T00:00:00Z"), id: 2 },
+		{ at: new Date("2026-12-05T00:00:00Z"), id: 3 },
+	]
+
+	it("compares the newest run with the one the last report could see", () => {
+		assert.deepEqual(runsSince(runs, new Date("2026-11-25T00:00:00Z")), [2, 3])
+	})
+
+	it("has nothing to compare without a run on both sides", () => {
+		assert.equal(runsSince(runs, new Date("2026-10-01T00:00:00Z")), null)
+		assert.equal(runsSince(runs, new Date("2026-12-25T00:00:00Z")), null)
+	})
+
+	it("shows both sides, even when one is empty", () => {
+		const since = {
+			at: new Date("2026-11-25T00:00:00Z"),
+			improvements: ["login lcp: 300 -> 200 (-33%)"],
+			regressions: [],
+		}
+		const text = renderReport([], new Date(), since)
+		assert.match(text, /## Performance since the last report \(2026-11-25\)/)
+		assert.match(text, /\*\*Improvements\*\*\n\n- login lcp/)
+		assert.match(text, /\*\*Regressions\*\*\n\nnone/)
+	})
+
+	it("scales timings by how fast each run's machine was", () => {
+		const thresholds = { warn: 0.1, floors: {} }
+		const before = { thresholds, calibrationMs: 100, latency: { a: { p50: 10 } } }
+		const slower = { thresholds, calibrationMs: 200, latency: { a: { p50: 20 } } }
+		assert.deepEqual(diffPerformance(before, slower), { improvements: [], regressions: [] })
 	})
 })
 

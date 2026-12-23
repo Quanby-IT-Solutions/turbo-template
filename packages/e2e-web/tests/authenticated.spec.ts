@@ -256,7 +256,9 @@ test.describe("todos under random user actions", () => {
 	test.use({ storageState: ADMIN_AUTH_FILE })
 
 	test("keeps its list, its alerts and a clean console", async ({ page }) => {
-		test.setTimeout(240_000)
+		// Longer runs, as after a deploy, get proportionally longer.
+		const numRuns = Number(process.env.E2E_PROPERTY_RUNS) || 4
+		test.setTimeout(Math.max(240_000, numRuns * 30_000))
 		await fc.assert(
 			fc.asyncProperty(todoActions, async actions => {
 				await gotoAndSettle(page, "/todos")
@@ -266,7 +268,7 @@ test.describe("todos under random user actions", () => {
 			}),
 			{
 				examples: [[everyTodoAction]],
-				numRuns: Number(process.env.E2E_PROPERTY_RUNS) || 4,
+				numRuns,
 				seed: Number(process.env.E2E_PROPERTY_SEED) || 20260,
 				// Shrinking replays the browser many times; CI reports the first failure.
 				endOnFailure: !!process.env.CI,

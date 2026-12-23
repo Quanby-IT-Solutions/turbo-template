@@ -4,12 +4,12 @@ import path from "node:path"
 
 import { featureMap } from "../feature-map.ts"
 import { e2eLog, e2eWarn } from "../log.ts"
-import { changedEntries, changedFiles, parseProofArgs } from "./selection.ts"
+import { changedEntries, changedFiles, parseProofArgs, splitRunnable } from "./selection.ts"
 
 const workspace = path.join(import.meta.dirname, "..")
 const root = path.join(workspace, "../..")
 const usage =
-	"Usage: pnpm app:prove <feature-id> [--start] [--video] or pnpm app:prove --changed [--start] [--video]"
+	"Usage: pnpm app:prove <feature-id> | --changed | --all, each with optional [--start] [--video]"
 const authUrl = process.env.E2E_AUTH_API_URL ?? "http://localhost:3000/api/v1/auth/"
 const webUrl = process.env.BASE_URL ?? "http://localhost:3001"
 
@@ -47,9 +47,14 @@ async function main(): Promise<number> {
 		e2eLog(`Features: ${featureMap.map(entry => entry.id).join(", ")}`)
 		return 0
 	}
-	const entries = options.changed
-		? changedEntries(featureMap, changedFiles(root))
-		: featureMap.filter(entry => entry.id === options.featureId)
+	const { entries, skipped } = options.all
+		? splitRunnable(featureMap, process.env)
+		: {
+				entries: options.changed
+					? changedEntries(featureMap, changedFiles(root))
+					: featureMap.filter(entry => entry.id === options.featureId),
+				skipped: [],
+			}
 	if (entries.length === 0) {
 		if (!options.changed) throw new Error(`Unknown feature ${options.featureId ?? ""}. ${usage}`)
 		e2eLog("No mapped features changed relative to dev.")
@@ -77,6 +82,8 @@ async function main(): Promise<number> {
 		path.join(proofs, "selected.json"),
 		JSON.stringify(entries.map(entry => entry.id))
 	)
+	await writeFile(path.join(proofs, "skipped.json"), JSON.stringify(skipped.map(entry => entry.id)))
+	if (skipped.length) e2eWarn(`Skipped, no broken app: ${skipped.map(e => e.id).join(", ")}`)
 	let status = 0
 	for (const [index, entry] of entries.entries()) {
 		const directory = path.join(root, ".artifacts/proof", entry.id)

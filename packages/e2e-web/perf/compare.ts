@@ -72,6 +72,20 @@ export function renderTable(title: string, rows: Row[]): string {
 	].join("\n")
 }
 
+/** For a first run against an environment that has no stored numbers yet. */
+export function renderUncompared(title: string, current: Measurements): string {
+	return [
+		`### ${title}: no stored baseline yet, nothing compared`,
+		"",
+		"| Name | Metric | Now |",
+		"|---|---|---:|",
+		...Object.entries(current).flatMap(([name, metrics]) =>
+			Object.entries(metrics).map(([metric, value]) => `| ${name} | ${metric} | ${value} |`)
+		),
+		"",
+	].join("\n")
+}
+
 export function median(values: number[]): number {
 	const sorted = [...values].sort((a, b) => a - b)
 	const middle = Math.floor(sorted.length / 2)

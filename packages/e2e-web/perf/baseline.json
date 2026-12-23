@@ -19,36 +19,37 @@
 	},
 	"vitals": {
 		"login": {
-			"lcp": 300,
+			"lcp": 340,
 			"cls": 0,
-			"tbt": 278
+			"tbt": 330
 		},
 		"signed-in-home": {
-			"lcp": 264,
+			"lcp": 288,
 			"cls": 0,
-			"tbt": 246
+			"tbt": 283
 		}
 	},
 	"latency": {
 		"me.permissions": {
-			"p50": 4.4,
-			"p95": 6.6
+			"p50": 4.1,
+			"p95": 6.5
 		},
 		"example.todo.list": {
-			"p50": 3.4,
-			"p95": 5.1
+			"p50": 3.6,
+			"p95": 5.5
 		},
 		"ticket.list": {
 			"p50": 3.9,
-			"p95": 5.8
+			"p95": 5.7
 		},
 		"rbac.users.list": {
 			"p50": 4.8,
 			"p95": 6.2
 		},
 		"health.check": {
-			"p50": 2.6,
-			"p95": 3.6
+			"p50": 2.7,
+			"p95": 4.4
 		}
-	}
+	},
+	"calibrationMs": 90.4
 }

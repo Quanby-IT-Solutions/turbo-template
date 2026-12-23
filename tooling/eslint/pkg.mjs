@@ -74,6 +74,7 @@ export const packageConfig = defineConfig(
 		// import (src/seed-guard.ts) stay strict.
 		"src/seed.ts",
 		"src/seed-e2e-users.ts",
+		"src/seed-staging.ts",
 	]),
 	loggerModules(["src/logger.ts"]),
 	// `any` in product code: an error that names the fix

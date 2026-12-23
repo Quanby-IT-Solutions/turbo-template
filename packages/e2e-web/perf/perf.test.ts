@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { describe, it } from "node:test"
 
 import { budgetsFrom, checkBudgets, readRouteSizes } from "./bundle.ts"
-import { compare, median, percentile, renderTable } from "./compare.ts"
+import { compare, median, percentile, renderTable, renderUncompared } from "./compare.ts"
 import { resolveProcedure } from "./latency.ts"
 
 const thresholds = { warn: 0.1, fail: 0.25, floors: { lcp: 200, p50: 5 } }
@@ -168,4 +168,16 @@ void describe("latency procedures", () => {
 	void it("rejects a name the contract does not have", () => {
 		assert.throws(() => resolveProcedure("todo.nothing"), /todo\.nothing/)
 	})
+})
+
+void it("a first run lists its numbers and says nothing was compared", () => {
+	const table = renderUncompared("Web vitals", { login: { lcp: 300 } })
+	assert.match(table, /no stored baseline yet/)
+	assert.match(table, /\| login \| lcp \| 300 \|/)
+})
+
+void it("the staging baseline uses the same thresholds as the local one", () => {
+	const read = (name: string) =>
+		JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")) as { thresholds: unknown }
+	assert.deepEqual(read("baseline.staging.json").thresholds, read("baseline.json").thresholds)
 })

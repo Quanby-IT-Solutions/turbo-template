@@ -1,0 +1,255 @@
+# Explores staging after each deploy and files what breaks.
+#
+# Staging needs, before the first run:
+#   variables  STAGING_WEB_URL, STAGING_API_URL (ends in /api), LINEAR_TEAM_KEY
+#   secrets    STAGING_E2E_ADMIN_PASSWORD, STAGING_E2E_TEST_PASSWORD,
+#              STAGING_E2E_TEST_PASSWORD_B (24+ characters each, all different),
+#              STAGING_ARTIFACT_KEY, LINEAR_API_KEY
+#   accounts   seeded once, against the staging database, with the same passwords:
+#              SEED_TARGET=staging DATABASE_URL=... E2E_ADMIN_PASSWORD=... \
+#              E2E_TEST_PASSWORD=... E2E_TEST_PASSWORD_B=... pnpm -F @repo/db seed:staging
+#
+# A pull request that changes this run, and a manual run with target "local",
+# rehearse it against a throwaway stack. A rehearsal reads no secret and prints
+# the issues it would file.
+#
+# The traces hold staging sessions and sign-in requests, so they are uploaded
+# encrypted. To read them:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -in post-deploy-traces.tar.gz.enc | tar xz
+name: Post-deploy
+
+on:
+  workflow_run:
+    workflows: ["Deploy Staging (EC2 + Elastic IP)"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to run against
+        type: choice
+        options: [local, staging]
+        default: local
+  pull_request:
+    branches: [dev]
+    paths:
+      - ".github/workflows/post-deploy.yml"
+      - "scripts/post-deploy-report*.mjs"
+      - "packages/db/src/seed-staging.ts"
+      - "packages/e2e-web/proof/**"
+      - "packages/e2e-web/perf/**"
+
+concurrency:
+  group: post-deploy-${{ github.event.pull_request.number || 'staging' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Choose the target
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      ${{ github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'staging' &&
+      github.event.workflow_run.head_repository.full_name == github.repository) }}
+    outputs:
+      target: ${{ steps.target.outputs.target }}
+    steps:
+      - id: target
+        env:
+          TARGET: ${{ github.event_name == 'workflow_run' && 'staging' || inputs.target || 'local' }}
+        run: echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+
+  run:
+    name: Explore the deployment
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      # Only a rehearsal uses it.
+      postgres:
+        image: postgres:16.15@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d # 16.15 2026-10-21
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: turbo-template
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d turbo-template"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      BASE_URL: ${{ needs.plan.outputs.target == 'staging' && vars.STAGING_WEB_URL || needs.plan.outputs.target != 'staging' && 'http://localhost:3001' || '' }}
+      NEXT_PUBLIC_API_BASE_URL: ${{ needs.plan.outputs.target == 'staging' && vars.STAGING_API_URL || needs.plan.outputs.target != 'staging' && 'http://localhost:3000/api' || '' }}
+      NEXT_PUBLIC_APP_URL: ${{ needs.plan.outputs.target == 'staging' && vars.STAGING_WEB_URL || needs.plan.outputs.target != 'staging' && 'http://localhost:3001' || '' }}
+      NEXT_PUBLIC_API_VERSION: v1
+      E2E_ADMIN_EMAIL: staging-e2e-admin@turbo-template.local
+      E2E_TEST_EMAIL: staging-e2e-user-a@turbo-template.local
+      E2E_TEST_EMAIL_B: staging-e2e-user-b@turbo-template.local
+      E2E_ALLOW_DEFAULT_THROTTLE: "1"
+    steps:
+      - name: Checkout the deployed commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.BUILD_SHA }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.27.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Staging accounts and addresses
+        if: ${{ needs.plan.outputs.target == 'staging' }}
+        env:
+          ADMIN: ${{ needs.plan.outputs.target == 'staging' && secrets.STAGING_E2E_ADMIN_PASSWORD || '' }}
+          USER_A: ${{ needs.plan.outputs.target == 'staging' && secrets.STAGING_E2E_TEST_PASSWORD || '' }}
+          USER_B: ${{ needs.plan.outputs.target == 'staging' && secrets.STAGING_E2E_TEST_PASSWORD_B || '' }}
+          ARTIFACT_KEY: ${{ needs.plan.outputs.target == 'staging' && secrets.STAGING_ARTIFACT_KEY || '' }}
+        run: |
+          set -euo pipefail
+          for name in BASE_URL NEXT_PUBLIC_API_BASE_URL ADMIN USER_A USER_B ARTIFACT_KEY; do
+            [ -n "${!name:-}" ] || { echo "Missing for staging: $name. See the header of this workflow."; exit 1; }
+          done
+          {
+            printf 'E2E_ADMIN_PASSWORD=%s\n' "$ADMIN"
+            printf 'E2E_TEST_PASSWORD=%s\n' "$USER_A"
+            printf 'E2E_TEST_PASSWORD_B=%s\n' "$USER_B"
+            printf 'STAGING_ARTIFACT_KEY=%s\n' "$ARTIFACT_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Throwaway accounts and secrets for a rehearsal
+        if: ${{ needs.plan.outputs.target != 'staging' }}
+        run: |
+          set -euo pipefail
+          new() { openssl rand -base64 32 | tr -d '\n'; }
+          admin="$(new)"; user_a="$(new)"; user_b="$(new)"; auth="$(new)"; key="$(new)"; seed="$(new)"
+          for value in "$admin" "$user_a" "$user_b" "$auth" "$key" "$seed"; do echo "::add-mask::${value}"; done
+          {
+            printf 'E2E_ADMIN_PASSWORD=%s\n' "$admin"
+            printf 'E2E_TEST_PASSWORD=%s\n' "$user_a"
+            printf 'E2E_TEST_PASSWORD_B=%s\n' "$user_b"
+            printf 'STAGING_ARTIFACT_KEY=%s\n' "$key"
+            printf 'BETTER_AUTH_SECRET=%s\n' "$auth"
+            printf 'SEED_ADMIN_PASSWORD=%s\n' "$seed"
+            echo 'DATABASE_URL=postgres://postgres@localhost:5432/turbo-template'
+            echo 'CORS_ORIGINS=http://localhost:3001,http://localhost:3002'
+            echo 'BETTER_AUTH_TRUSTED_ORIGINS=http://localhost:3001'
+            echo 'APP_WEB_URL=http://localhost:3001'
+            echo 'THROTTLE_LIMIT=5000'
+            echo 'THROTTLE_TTL=60000'
+            echo 'THROTTLE_STRICT_LIMIT=1000'
+            # The outage journeys need it. Staging has no broken copy, so they are skipped there.
+            echo 'APP_PROVE_UNAVAILABLE_URL=http://localhost:3002'
+          } >> "$GITHUB_ENV"
+
+      - name: Build and seed the rehearsal stack
+        if: ${{ needs.plan.outputs.target != 'staging' }}
+        run: |
+          set -euo pipefail
+          pnpm db:seed
+          SEED_TARGET=staging pnpm -F @repo/db seed:staging
+          pnpm turbo run build --filter=@repo/backend --filter=@repo/web
+
+      - name: Start the rehearsal stack
+        if: ${{ needs.plan.outputs.target != 'staging' }}
+        run: |
+          set -euo pipefail
+          nohup pnpm -F @repo/backend start > "$RUNNER_TEMP/backend.log" 2>&1 &
+          nohup pnpm -F @repo/web start > "$RUNNER_TEMP/web.log" 2>&1 &
+          INTERNAL_API_BASE_URL=http://localhost:3999/api nohup pnpm -F @repo/web exec next start -p 3002 > "$RUNNER_TEMP/outage.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/v1/health >/dev/null && curl -sf http://localhost:3001/login >/dev/null &&
+              curl -sf http://localhost:3002/login >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "the apps did not become ready"
+          tail -n 80 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/web.log" "$RUNNER_TEMP/outage.log" || true
+          exit 1
+
+      - name: Install Playwright chromium
+        run: |
+          pnpm turbo run build --filter=@repo/e2e-web^...
+          pnpm --filter @repo/e2e-web exec playwright install --with-deps chromium
+
+      - name: Start the clock
+        run: |
+          echo "STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+          echo "E2E_AUTH_API_URL=${NEXT_PUBLIC_API_BASE_URL%/}/v1/auth/" >> "$GITHUB_ENV"
+
+      - name: Every feature-map journey
+        id: journeys
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
+        env:
+          APP_PROVE_WEB_MODE: production
+        run: pnpm app:prove --all
+
+      - name: The UI property test, longer and seeded by this run
+        id: property
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        env:
+          E2E_NO_WEBSERVER: "1"
+          E2E_PROPERTY_RUNS: 25
+          E2E_PROPERTY_SEED: ${{ github.run_id }}
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/.artifacts/post-deploy/property.json
+        run: >-
+          pnpm -F @repo/e2e-web exec playwright test --project=chromium-authenticated
+          -g "todos under random user actions" --reporter=list,json --trace=retain-on-failure
+
+      - name: Web performance against the staging baseline
+        id: perf
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        env:
+          PERF_BASELINE: staging
+        run: pnpm -F @repo/e2e-web perf vitals
+
+      - name: Encrypt the traces
+        id: encrypt
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir -p .artifacts packages/e2e-web/test-results
+          tar czf - .artifacts packages/e2e-web/test-results |
+            openssl enc -aes-256-cbc -pbkdf2 -pass env:STAGING_ARTIFACT_KEY -out post-deploy-traces.tar.gz.enc
+
+      - name: Upload the encrypted traces
+        id: upload
+        if: ${{ !cancelled() && steps.encrypt.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: post-deploy-traces
+          path: post-deploy-traces.tar.gz.enc
+          retention-days: 30
+
+      - name: Summarise, and file an issue for each new failure
+        if: ${{ !cancelled() }}
+        env:
+          JOURNEYS_OUTCOME: ${{ steps.journeys.outcome }}
+          PROPERTY_OUTCOME: ${{ steps.property.outcome }}
+          PERF_OUTCOME: ${{ steps.perf.outcome }}
+          DRY_RUN: ${{ needs.plan.outputs.target != 'staging' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+          LINEAR_TEAM_KEY: ${{ vars.LINEAR_TEAM_KEY }}
+          LINEAR_API_KEY: ${{ needs.plan.outputs.target == 'staging' && secrets.LINEAR_API_KEY || '' }}
+        run: node scripts/post-deploy-report.mjs

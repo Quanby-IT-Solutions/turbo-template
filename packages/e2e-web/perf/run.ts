@@ -13,7 +13,13 @@ import { dirname, join } from "node:path"
 import { featureMap, type FeatureMapEntry } from "../feature-map.ts"
 import { e2eLog, e2eWarn } from "../log.ts"
 import { budgetsFrom, checkBudgets, readRouteSizes, type RouteSizes } from "./bundle.ts"
-import { compare, renderTable, type Measurements, type Thresholds } from "./compare.ts"
+import {
+	compare,
+	renderTable,
+	renderUncompared,
+	type Measurements,
+	type Thresholds,
+} from "./compare.ts"
 import { measureLatency } from "./latency.ts"
 import { signIn } from "./sign-in.ts"
 import { measureVitals } from "./vitals.ts"
@@ -24,11 +30,17 @@ type Results = {
 	bundle?: RouteSizes
 	vitals?: Measurements
 	latency?: Measurements
+	/** "subject metric" for each number that failed against the baseline. */
+	regressions?: string[]
 }
 
 const root = join(import.meta.dirname, "../../..")
 const budgetsFile = join(import.meta.dirname, "budgets.json")
-const baselineFile = join(import.meta.dirname, "baseline.json")
+// A deployed environment has its own stored numbers.
+const baselineFile = join(
+	import.meta.dirname,
+	process.env.PERF_BASELINE === "staging" ? "baseline.staging.json" : "baseline.json"
+)
 const resultsFile = join(root, ".artifacts/performance/results.json")
 
 const webUrl = process.env.BASE_URL ?? "http://localhost:3001"
@@ -73,6 +85,11 @@ function bundle(): boolean {
 function judge(title: string, current: Measurements, baseline: Measurements, limits: Thresholds) {
 	const rows = compare(current, baseline, limits)
 	publish(renderTable(title, rows))
+	save({
+		regressions: rows
+			.filter(row => row.status === "fail" || row.status === "missing")
+			.map(row => `${row.name} ${row.metric}`),
+	})
 	for (const row of rows) {
 		const text = `${title}, ${row.name} ${row.metric}: ${row.baseline} -> ${row.current}`
 		if (row.status === "warn") e2eWarn(`::warning::${text}`)
@@ -81,10 +98,14 @@ function judge(title: string, current: Measurements, baseline: Measurements, lim
 	return !rows.some(row => row.status === "fail" || row.status === "missing")
 }
 
+function adminEmail() {
+	return process.env.E2E_ADMIN_EMAIL ?? "admin@turbo-template.local"
+}
+
 function accountFor(entry: FeatureMapEntry) {
 	if (entry.access === "anonymous") return null
 	const admin = entry.access !== "authenticated"
-	const email = admin ? "admin@turbo-template.local" : process.env.E2E_TEST_EMAIL
+	const email = admin ? adminEmail() : process.env.E2E_TEST_EMAIL
 	const password = admin ? process.env.E2E_ADMIN_PASSWORD : process.env.E2E_TEST_PASSWORD
 	if (!email || !password) throw new Error(`Set the e2e account variables to measure ${entry.id}`)
 	return { email, password }
@@ -97,12 +118,16 @@ async function vitals(): Promise<boolean> {
 		{ webUrl, apiUrl, accountFor }
 	)
 	save({ thresholds, vitals: current })
+	if (Object.keys(baseline).length === 0) {
+		publish(renderUncompared("Web vitals", current))
+		return true
+	}
 	return judge("Web vitals", current, baseline, thresholds)
 }
 
 async function latency(): Promise<boolean> {
 	const { thresholds, latency: baseline } = readJson<Baseline>(baselineFile)
-	const email = "admin@turbo-template.local"
+	const email = adminEmail()
 	const password = process.env.E2E_ADMIN_PASSWORD
 	if (!password) throw new Error("Set E2E_ADMIN_PASSWORD to measure latency")
 	const cookies = await signIn(apiUrl, webUrl, { email, password })

@@ -70,6 +70,13 @@ async function main(): Promise<number> {
 	}
 
 	process.umask(0o077)
+	// Written first, so a run that is cut off still says what it left unproved.
+	const proofs = path.join(root, ".artifacts/proof")
+	await mkdir(proofs, { recursive: true, mode: 0o700 })
+	await writeFile(
+		path.join(proofs, "selected.json"),
+		JSON.stringify(entries.map(entry => entry.id))
+	)
 	let status = 0
 	for (const [index, entry] of entries.entries()) {
 		const directory = path.join(root, ".artifacts/proof", entry.id)

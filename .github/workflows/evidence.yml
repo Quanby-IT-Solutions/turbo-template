@@ -1,0 +1,256 @@
+# Machine-made proof on pull requests: the changed web features are driven in a
+# browser, the generated access suite runs when the API changed, and a comment
+# and the description's Evidence section carry the results
+# (scripts/evidence-report.mjs). Actions are pinned to commits and permissions
+# are the least each job needs, as in ci.yml.
+name: Evidence
+on:
+  pull_request:
+    branches: [dev]
+
+concurrency:
+  group: evidence-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Detect changed paths
+        id: filter
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        with:
+          token: ${{ github.token }}
+          filters: |
+            web:
+              - 'apps/web/**'
+            api:
+              - 'apps/backend/**'
+              - 'packages/contracts/**'
+
+  # Runs the pull request's code, so it can only read.
+  evidence:
+    name: Run the proof
+    needs: changes
+    if: ${{ needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      proof-url: ${{ steps.upload.outputs.artifact-url }}
+    services:
+      postgres:
+        image: postgres:16.15@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d # 16.15 2026-10-21
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: turbo-template
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d turbo-template"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/turbo-template
+      E2E_AUTH_API_URL: http://localhost:3000/api/v1/auth/
+      BASE_URL: http://localhost:3001
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3000/api
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+      NEXT_PUBLIC_API_VERSION: v1
+      CORS_ORIGINS: http://localhost:3001
+      BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3001
+      APP_WEB_URL: http://localhost:3001
+      E2E_TEST_EMAIL: e2e-user-a@turbo-template.local
+      E2E_TEST_EMAIL_B: e2e-user-b@turbo-template.local
+      THROTTLE_LIMIT: 5000
+      THROTTLE_TTL: 60000
+      THROTTLE_STRICT_LIMIT: 1000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # app:prove --changed compares with the shared commit on origin/dev.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.27.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Every page has a feature map entry
+        id: map
+        run: pnpm -F @repo/e2e-web test:feature-map
+
+      - name: Generate ephemeral auth secret and e2e passwords
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          auth_secret="$(openssl rand -base64 32 | tr -d '\n')"
+          seed_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_a_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_b_password="$(openssl rand -base64 24 | tr -d '\n')"
+          echo "::add-mask::${auth_secret}"
+          echo "::add-mask::${seed_password}"
+          echo "::add-mask::${user_a_password}"
+          echo "::add-mask::${user_b_password}"
+          {
+            printf 'BETTER_AUTH_SECRET=%s\n' "$auth_secret"
+            printf 'SEED_ADMIN_PASSWORD=%s\n' "$seed_password"
+            printf 'E2E_ADMIN_PASSWORD=%s\n' "$seed_password"
+            printf 'E2E_TEST_PASSWORD=%s\n' "$user_a_password"
+            printf 'E2E_TEST_PASSWORD_B=%s\n' "$user_b_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Seed the local database
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm db:seed
+          pnpm db:seed:e2e
+
+      - name: Production build
+        id: build
+        if: ${{ !cancelled() }}
+        run: pnpm turbo run build --filter=@repo/backend --filter=@repo/web
+
+      - name: Access suite
+        id: access
+        if: ${{ !cancelled() && needs.changes.outputs.api == 'true' && steps.build.outcome == 'success' }}
+        run: |
+          mkdir -p .artifacts/evidence
+          pnpm -F @repo/backend test:e2e contract-access --json --outputFile="$GITHUB_WORKSPACE/.artifacts/evidence/access.json"
+
+      - name: Install Playwright chromium
+        if: ${{ !cancelled() && needs.changes.outputs.web == 'true' && steps.build.outcome == 'success' }}
+        run: pnpm --filter @repo/e2e-web exec playwright install --with-deps chromium
+
+      # Started here so each feature's run reuses them instead of rebuilding.
+      - name: Start the apps
+        id: start
+        if: ${{ !cancelled() && needs.changes.outputs.web == 'true' && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          nohup pnpm -F @repo/backend start > "$RUNNER_TEMP/backend.log" 2>&1 &
+          nohup pnpm -F @repo/web start > "$RUNNER_TEMP/web.log" 2>&1 &
+          # The same build with an unreachable session service, for the outage journeys.
+          INTERNAL_API_BASE_URL=http://localhost:3999/api nohup pnpm -F @repo/web exec next start -p 3002 > "$RUNNER_TEMP/outage.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/v1/health >/dev/null && curl -sf http://localhost:3001/login >/dev/null &&
+              curl -sf http://localhost:3002/login >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "the apps did not become ready"
+          tail -n 80 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/web.log" "$RUNNER_TEMP/outage.log" || true
+          exit 1
+
+      - name: Prove the changed features
+        id: proof
+        # Ends before the job does, so what was proved is still posted.
+        timeout-minutes: 40
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        env:
+          APP_PROVE_WEB_MODE: production
+          APP_PROVE_UNAVAILABLE_URL: http://localhost:3002
+        run: pnpm app:prove --changed --start --video
+
+      - name: Collect the results
+        if: ${{ !cancelled() }}
+        env:
+          WEB_TOUCHED: ${{ needs.changes.outputs.web }}
+          API_TOUCHED: ${{ needs.changes.outputs.api }}
+          FEATURE_MAP_OUTCOME: ${{ steps.map.outcome }}
+          ACCESS_OUTCOME: ${{ steps.access.outcome }}
+          PROOF_OUTCOME: ${{ steps.proof.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/evidence-report.mjs collect
+
+      # The accounts and the database in these traces die with this runner.
+      - name: Upload the proof
+        id: upload
+        if: ${{ !cancelled() && needs.changes.outputs.web == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: proof
+          path: .artifacts/proof/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload the summary
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evidence-summary
+          path: .artifacts/evidence/evidence.json
+          include-hidden-files: true
+          retention-days: 14
+
+  # A fork's token cannot write, so its results stay in the run.
+  comment:
+    name: Post the evidence
+    needs: [changes, evidence]
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' &&
+      github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+
+      - name: Download the summary
+        if: ${{ needs.evidence.result != 'skipped' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: evidence-summary
+          path: .artifacts/evidence
+
+      - name: Comment and fill the description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PROOF_URL: ${{ needs.evidence.outputs.proof-url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Replaces earlier results when a later push removed what they covered.
+          NOTHING_TO_PROVE: ${{ needs.evidence.result == 'skipped' }}
+        run: node scripts/evidence-report.mjs publish

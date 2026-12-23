@@ -22,6 +22,10 @@ const context = {
 }
 const ok = { ready: "success", journeys: "success", property: "success", perf: "success" }
 
+const root = join(fileURLToPath(import.meta.url), "../..")
+const read = (/** @type {string} */ path) => readFileSync(join(root, path), "utf8")
+const workflow = () => read(".github/workflows/post-deploy.yml")
+
 /** @param {Record<string, unknown>} files */
 function workspace(files) {
 	const root = mkdtempSync(join(tmpdir(), "post-deploy-"))
@@ -152,6 +156,14 @@ describe("collecting a post-deploy run", () => {
 			assert.deepEqual(run.failures, [])
 			assert.match(renderRunSummary(run, { seconds: 1, sha: "a", issues: [] }), /Cancelled/)
 		})
+	})
+
+	it("files nothing when the job was cancelled during setup", () => {
+		const setup = { ready: "skipped", journeys: "skipped", property: "skipped", perf: "skipped" }
+		withRun({}, { ...setup, job: "cancelled" }, run => assert.deepEqual(run.failures, []))
+		withRun({}, { ...setup, job: "failure" }, run => assert.equal(run.failures.length, 1))
+		assert.match(workflow(), /JOB_STATUS: \$\{\{ job\.status \}\}/)
+		assert.match(read(".github/workflows/post-deploy.yml"), /READY_OUTCOME/)
 	})
 
 	it("keeps separate issues at five failures, and at exactly half", () => {
@@ -370,10 +382,6 @@ describe("the job summary", () => {
 })
 
 describe("the workflow", () => {
-	const root = join(fileURLToPath(import.meta.url), "../..")
-	const read = (/** @type {string} */ path) => readFileSync(join(root, path), "utf8")
-	const workflow = () => read(".github/workflows/post-deploy.yml")
-
 	it("follows a successful staging deploy, by the name that workflow has", () => {
 		const [, name = ""] = /^name: (.+)$/m.exec(read(".github/workflows/deploy-staging.yml")) ?? []
 		assert.ok(workflow().includes(`workflows: ["${name}"]`), name)

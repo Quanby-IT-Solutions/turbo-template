@@ -4,7 +4,7 @@
  *
  *   node scripts/post-deploy-report.mjs
  *
- * Reads READY_OUTCOME, JOURNEYS_OUTCOME, PROPERTY_OUTCOME, PERF_OUTCOME, BUILD_SHA, RUN_URL,
+ * Reads JOB_STATUS, READY_OUTCOME, JOURNEYS_OUTCOME, PROPERTY_OUTCOME, PERF_OUTCOME, BUILD_SHA, RUN_URL,
  * ARTIFACT_URL, STARTED_AT (epoch seconds), LINEAR_API_KEY, LINEAR_TEAM_KEY and
  * DRY_RUN. With DRY_RUN=true the issues are printed instead of created.
  * Exits 1 when the run found a failure.
@@ -313,6 +313,7 @@ function linearApi(/** @type {string} */ key) {
 async function main() {
 	const env = process.env
 	const run = collectRun(process.cwd(), {
+		job: env.JOB_STATUS,
 		ready: env.READY_OUTCOME,
 		journeys: env.JOURNEYS_OUTCOME,
 		property: env.PROPERTY_OUTCOME,

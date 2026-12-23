@@ -286,6 +286,7 @@ jobs:
       - name: Summarise, and file an issue for each new failure
         if: ${{ always() && steps.has.outputs.run == 'true' }}
         env:
+          JOB_STATUS: ${{ job.status }}
           READY_OUTCOME: ${{ steps.ready.outcome }}
           JOURNEYS_OUTCOME: ${{ steps.journeys.outcome }}
           PROPERTY_OUTCOME: ${{ steps.property.outcome }}

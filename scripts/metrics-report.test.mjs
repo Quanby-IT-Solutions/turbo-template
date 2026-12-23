@@ -6,6 +6,7 @@ import {
 	countEscapes,
 	countGuardrails,
 	diffPerformance,
+	LAST_REPORT_QUERY,
 	monthWindows,
 	performanceRuns,
 	renderReport,
@@ -290,6 +291,16 @@ describe("since the last report", () => {
 	it("has nothing to compare without a run on both sides", () => {
 		assert.equal(runsSince(runs, new Date("2026-10-01T00:00:00Z")), null)
 		assert.equal(runsSince(runs, new Date("2026-12-25T00:00:00Z")), null)
+	})
+
+	it("counts only successful reports from dev, not a test run from another branch", () => {
+		assert.match(LAST_REPORT_QUERY, /status=success/)
+		assert.match(LAST_REPORT_QUERY, /branch=dev/)
+	})
+
+	it("keeps the heading when there is nothing to compare", () => {
+		const text = renderReport([], new Date(), null)
+		assert.match(text, /## Performance since the last report\n\nnot yet measured/)
 	})
 
 	it("shows both sides, even when one is empty", () => {

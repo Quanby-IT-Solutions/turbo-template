@@ -346,6 +346,13 @@ export function renderReport(months, generatedAt, sinceLast = null) {
 				""
 			)
 		}
+	} else {
+		lines.push(
+			"## Performance since the last report",
+			"",
+			"not yet measured: it needs an earlier report and a performance run on `dev` on each side of it.",
+			""
+		)
 	}
 
 	lines.push(
@@ -661,13 +668,17 @@ export function runsSince(runs, lastReport) {
 	return current && previous ? [previous.id, current.id] : null
 }
 
-/** When the report workflow last succeeded, not counting this run. @param {string} repo */
+/** Reports from dev only, so a test run on another branch does not move the starting point. */
+export const LAST_REPORT_QUERY =
+	"actions/workflows/metrics-report.yml/runs?branch=dev&status=success&per_page=1"
+
+/** When the report workflow last succeeded; the running one is not yet a success. @param {string} repo */
 function lastReportAt(repo) {
 	const at = run("gh", [
 		"api",
-		`repos/${repo}/actions/workflows/metrics-report.yml/runs?status=success&per_page=5`,
+		`repos/${repo}/${LAST_REPORT_QUERY}`,
 		"--jq",
-		`[.workflow_runs[] | select(.id != ${Number(process.env.GITHUB_RUN_ID ?? 0)})][0].created_at // ""`,
+		'.workflow_runs[0].created_at // ""',
 	]).trim()
 	return at ? new Date(at) : null
 }

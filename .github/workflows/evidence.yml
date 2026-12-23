@@ -73,7 +73,7 @@ jobs:
       NEXT_PUBLIC_API_BASE_URL: http://localhost:3000/api
       NEXT_PUBLIC_APP_URL: http://localhost:3001
       NEXT_PUBLIC_API_VERSION: v1
-      CORS_ORIGINS: http://localhost:3001
+      CORS_ORIGINS: http://localhost:3001,http://localhost:3002
       BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3001
       APP_WEB_URL: http://localhost:3001
       E2E_TEST_EMAIL: e2e-user-a@turbo-template.local

@@ -10,7 +10,7 @@ import { median, type Measurements, type Row } from "./compare.ts"
 const CPU_BOUND = new Set(["tbt", "p50", "p95"])
 
 const ROUNDS = 9
-const ITEMS = 20_000
+const ITEMS = 100_000
 
 /** Milliseconds this machine takes for a fixed piece of work, the median of several. */
 export function calibrate(): number {

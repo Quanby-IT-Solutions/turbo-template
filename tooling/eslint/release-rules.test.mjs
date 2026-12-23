@@ -90,13 +90,16 @@ void describe("the recorded release", () => {
 })
 
 void describe("the published dependencies", () => {
-	void it("are exact, so a new plugin release cannot add errors to an old preset", () => {
-		const { dependencies } = /** @type {{ dependencies: Record<string, string> }} */ (
-			readJson("package.json")
+	const dependenciesOf = (/** @type {string} */ folder) =>
+		/** @type {{ dependencies?: Record<string, string> }} */ (readJson(`../${folder}/package.json`))
+			.dependencies ?? {}
+
+	void it("are exact, so a new plugin release cannot change what an old preset reports", () => {
+		const loose = ["eslint", "prettier", "typescript"].flatMap(folder =>
+			Object.entries(dependenciesOf(folder)).filter(([, range]) => !/^\d+\.\d+\.\d+$/.test(range))
 		)
-		const loose = Object.entries(dependencies).filter(([, range]) => !/^\d+\.\d+\.\d+$/.test(range))
 		assert.deepEqual(loose, [])
 		// disable-comments.mjs imports the parser for one of its exports.
-		assert.ok("@typescript-eslint/parser" in dependencies)
+		assert.ok("@typescript-eslint/parser" in dependenciesOf("eslint"))
 	})
 })

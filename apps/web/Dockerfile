@@ -94,6 +94,7 @@ RUN --mount=type=secret,id=sentry_auth_token,required=false \
   if [ -f /run/secrets/sentry_auth_token ]; then \
   export SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token)"; \
   fi; \
+  pnpm --filter @repo/contracts build && \
   pnpm --filter @repo/observability build && \
   pnpm --filter @repo/web build
 

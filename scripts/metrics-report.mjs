@@ -27,6 +27,7 @@ import { isAgentPr } from "../tooling/eslint/guardrail-loop.mjs"
  * @typedef {{ merged: number, agent: number, agentShare: number | null, contributors: string[], bots: string[] }} PrSummary
  * @typedef {{ created_at: string, expired: boolean, workflow_run: { id: number, head_branch: string, repository_id: number, head_repository_id: number } }} PerformanceArtifact
  * @typedef {{ improvements: string[], regressions: string[] }} PerformanceDiff
+ * @typedef {PerformanceDiff & { at: Date }} SinceLastReport
  * @typedef {{ thresholds?: { warn: number, floors: Record<string, number> }, bundle?: Record<string, number>, vitals?: Record<string, Record<string, number>>, latency?: Record<string, Record<string, number>> }} PerformanceResults
  * @typedef {{ label: string, performance?: PerformanceDiff | null, prs: PrSummary | null, reverts: number | null, guardrails: Guardrails | null, escapes: number | null, comments: CommentRow[] | null, ci: CiSummary | null }} MonthReport
  */
@@ -230,8 +231,9 @@ const NOT_MEASURED = "not measured"
 /**
  * @param {MonthReport[]} months
  * @param {Date} generatedAt
+ * @param {SinceLastReport | null} [sinceLast]
  */
-export function renderReport(months, generatedAt) {
+export function renderReport(months, generatedAt, sinceLast = null) {
 	const cell = (/** @type {unknown} */ value) =>
 		value === null || value === undefined ? NOT_MEASURED : String(value)
 	const pct = (/** @type {number} */ value) => `${value}%`
@@ -326,6 +328,31 @@ export function renderReport(months, generatedAt) {
 			}
 		}
 		lines.push("")
+	}
+
+	if (sinceLast) {
+		lines.push(
+			`## Performance since the last report (${sinceLast.at.toISOString().slice(0, 10)})`,
+			""
+		)
+		for (const [heading, items] of /** @type {const} */ ([
+			["Improvements", sinceLast.improvements],
+			["Regressions", sinceLast.regressions],
+		])) {
+			lines.push(
+				`**${heading}**`,
+				"",
+				...(items.length ? items.map(item => `- ${item}`) : ["none"]),
+				""
+			)
+		}
+	} else {
+		lines.push(
+			"## Performance since the last report",
+			"",
+			"not yet measured: it needs an earlier report and a performance run on `dev` on each side of it.",
+			""
+		)
 	}
 
 	lines.push(
@@ -628,6 +655,34 @@ export function runsToCompare(runs, month) {
 	return current && previous ? [previous.id, current.id] : null
 }
 
+/**
+ * The newest run, and the newest one that existed at the last report.
+ *
+ * @param {Array<{ at: Date, id: number }>} runs oldest first
+ * @param {Date} lastReport
+ * @returns {[number, number] | null} previous, current
+ */
+export function runsSince(runs, lastReport) {
+	const previous = runs.filter(run => run.at <= lastReport).at(-1)
+	const current = runs.filter(run => run.at > lastReport).at(-1)
+	return current && previous ? [previous.id, current.id] : null
+}
+
+/** Reports from dev only, so a test run on another branch does not move the starting point. */
+export const LAST_REPORT_QUERY =
+	"actions/workflows/metrics-report.yml/runs?branch=dev&status=success&per_page=1"
+
+/** When the report workflow last succeeded; the running one is not yet a success. @param {string} repo */
+function lastReportAt(repo) {
+	const at = run("gh", [
+		"api",
+		`repos/${repo}/${LAST_REPORT_QUERY}`,
+		"--jq",
+		'.workflow_runs[0].created_at // ""',
+	]).trim()
+	return at ? new Date(at) : null
+}
+
 /** @param {string} repo */
 function performanceArtifacts(repo) {
 	return run("gh", [
@@ -720,7 +775,17 @@ function main() {
 			ci: attempt(`${month.label} CI`, () => ciIn(repo, month, prs ? prs.merged : null)),
 		})
 	}
-	process.stdout.write(renderReport(reports, new Date()))
+	const sinceLast = attempt("performance since the last report", () => {
+		const at = lastReportAt(repo)
+		const pair = at && runsSince(runs, at)
+		if (!at || !pair) return null
+		const diff = diffPerformance(
+			performanceResults(repo, pair[0]),
+			performanceResults(repo, pair[1])
+		)
+		return { at, ...diff }
+	})
+	process.stdout.write(renderReport(reports, new Date(), sinceLast))
 }
 
 const invokedPath = process.argv[1]

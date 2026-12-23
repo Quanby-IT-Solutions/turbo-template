@@ -2,12 +2,62 @@ import { describe, expect, it } from "vitest"
 
 import { REDACTED_VALUE } from "@repo/observability"
 
-import { scrubSentryBreadcrumb } from "./sentry-config"
+import {
+	browserTracesSampleRate,
+	scrubSentryBreadcrumb,
+	scrubSentryTelemetry,
+} from "./sentry-config"
 
 // The OAuth callback breadcrumb records the query the SDK already
 // parsed off the URL. `state` and `code` are credentials *as query parameters*,
 // so the structured field deny-list never sees them — only the query-parameter
 // list does.
+
+describe("browserTracesSampleRate", () => {
+	it("samples a low non-zero share of page loads when unset, so web vitals are reported", () => {
+		expect(browserTracesSampleRate(undefined)).toBe(0.1)
+	})
+
+	it("keeps a configured rate, including zero", () => {
+		expect(browserTracesSampleRate(0)).toBe(0)
+		expect(browserTracesSampleRate(0.5)).toBe(0.5)
+	})
+})
+
+describe("scrubSentryTelemetry", () => {
+	const url = "https://app.example/reset-password?token=live-token&keep=1"
+
+	it("removes a token from every place a trace carries the page address", () => {
+		const scrubbed = scrubSentryTelemetry({
+			type: "transaction",
+			request: { url, headers: { Referer: url } },
+			contexts: { trace: { data: { "url.full": url, "url.query": "?token=live-token" } } },
+			spans: [
+				{ description: `GET ${url}`, data: { "http.url": url, "http.query": "token=live-token" } },
+				{ description: url, data: { "sentry.segment.name.source": "url" } },
+			],
+		})
+
+		expect(JSON.stringify(scrubbed)).not.toContain("live-token")
+		expect(JSON.stringify(scrubbed)).toContain("keep=1")
+		expect(scrubbed.request.url).toContain("/reset-password?")
+	})
+
+	it("removes a token from a bare query and from a URL that follows a question mark", () => {
+		const scrubbed = scrubSentryTelemetry({
+			data: { query: "token=live-token", query_string: "?token=live-token" },
+			description: `Retry? GET ${url}`,
+		})
+
+		expect(JSON.stringify(scrubbed)).not.toContain("live-token")
+		expect(scrubbed.description).toContain("Retry? GET https://app.example/reset-password?")
+	})
+
+	it("leaves text without a query alone", () => {
+		const span = { description: "ui.paint", data: { value: 12, path: "/todos" } }
+		expect(scrubSentryTelemetry(span)).toEqual(span)
+	})
+})
 
 describe("scrubSentryBreadcrumb", () => {
 	it("redacts credential query parameters in a parsed `query` object", () => {

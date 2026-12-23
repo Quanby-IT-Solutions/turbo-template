@@ -11,7 +11,9 @@
  * report never fails because of one metric.
  */
 import { execFileSync } from "node:child_process"
-import { realpathSync } from "node:fs"
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { isAgentPr } from "../tooling/eslint/guardrail-loop.mjs"
@@ -23,7 +25,10 @@ import { isAgentPr } from "../tooling/eslint/guardrail-loop.mjs"
  * @typedef {{ workspace: string, comment: number, total: number, share: number }} CommentRow
  * @typedef {{ runs: number, minutes: number, minutesPerPr: number | null, failuresByCheck: Array<[string, number]>, incomplete: string | null }} CiSummary
  * @typedef {{ merged: number, agent: number, agentShare: number | null, contributors: string[], bots: string[] }} PrSummary
- * @typedef {{ label: string, prs: PrSummary | null, reverts: number | null, guardrails: Guardrails | null, escapes: number | null, comments: CommentRow[] | null, ci: CiSummary | null }} MonthReport
+ * @typedef {{ created_at: string, expired: boolean, workflow_run: { id: number, head_branch: string, repository_id: number, head_repository_id: number } }} PerformanceArtifact
+ * @typedef {{ improvements: string[], regressions: string[] }} PerformanceDiff
+ * @typedef {{ thresholds?: { warn: number, floors: Record<string, number> }, bundle?: Record<string, number>, vitals?: Record<string, Record<string, number>>, latency?: Record<string, Record<string, number>> }} PerformanceResults
+ * @typedef {{ label: string, performance?: PerformanceDiff | null, prs: PrSummary | null, reverts: number | null, guardrails: Guardrails | null, escapes: number | null, comments: CommentRow[] | null, ci: CiSummary | null }} MonthReport
  */
 
 /**
@@ -182,6 +187,44 @@ export function summarizeCi(runs, failedJobs, mergedPrs, gaps = {}) {
 	}
 }
 
+/** Route sizes are exact, so they need far less slack than timings. */
+const BUNDLE_NOISE = 0.02
+
+/**
+ * What got better and what got worse between two performance runs. Lower is
+ * better for every measurement. Timings within the run's own warning threshold
+ * and floor are noise.
+ *
+ * @param {PerformanceResults} previous
+ * @param {PerformanceResults} current
+ * @returns {PerformanceDiff}
+ */
+export function diffPerformance(previous, current) {
+	/** @type {PerformanceDiff} */
+	const diff = { improvements: [], regressions: [] }
+	const warn = current.thresholds?.warn ?? 0.1
+	/** @param {string} name @param {number} then @param {number | undefined} now @param {number} share @param {number} floor */
+	const judge = (name, then, now, share, floor) => {
+		if (now === undefined) return
+		const change = now - then
+		if (Math.abs(change) <= floor || Math.abs(change) < then * share) return
+		const percent = then ? ` (${change > 0 ? "+" : ""}${Math.round((change / then) * 100)}%)` : ""
+		diff[change > 0 ? "regressions" : "improvements"].push(`${name}: ${then} -> ${now}${percent}`)
+	}
+	for (const [route, then] of Object.entries(previous.bundle ?? {})) {
+		judge(`client JS ${route}`, then, current.bundle?.[route], BUNDLE_NOISE, 0)
+	}
+	for (const kind of /** @type {const} */ (["vitals", "latency"])) {
+		for (const [name, metrics] of Object.entries(previous[kind] ?? {})) {
+			for (const [metric, then] of Object.entries(metrics)) {
+				const floor = current.thresholds?.floors[metric] ?? 0
+				judge(`${name} ${metric}`, then, current[kind]?.[name]?.[metric], warn, floor)
+			}
+		}
+	}
+	return diff
+}
+
 const NOT_MEASURED = "not measured"
 
 /**
@@ -228,7 +271,11 @@ export function renderReport(months, generatedAt) {
 			if (m.ci.minutesPerPr === null) return "n/a"
 			return m.ci.incomplete ? `${m.ci.minutesPerPr} (incomplete)` : m.ci.minutesPerPr
 		}),
-		row("Performance improvements / regressions", () => "not yet measured"),
+		row("Performance improvements / regressions", m =>
+			m.performance
+				? `${m.performance.improvements.length} / ${m.performance.regressions.length}`
+				: "not yet measured"
+		),
 		"",
 	]
 
@@ -248,6 +295,17 @@ export function renderReport(months, generatedAt) {
 				`**Guardrails:** ${g.total} = ${g.customRules} custom lint rules + ${g.restrictionEntries} restriction entries + ${g.structuralTests} structural tests.`,
 				""
 			)
+		}
+		if (latest.performance) {
+			for (const side of /** @type {const} */ (["improvements", "regressions"])) {
+				const items = latest.performance[side]
+				lines.push(
+					`**Performance ${side}** since the last report:`,
+					"",
+					...(items.length ? items.map(item => `- ${item}`) : ["none"]),
+					""
+				)
+			}
 		}
 		lines.push("**Comment lines per workspace** (at the end of the month):", "")
 		if (latest.comments) {
@@ -282,7 +340,7 @@ export function renderReport(months, generatedAt) {
 		"- **Comment lines:** lines starting with `//`, `/*` or `*` in TypeScript, JavaScript and Dart files.",
 		"- **CI failures by check:** failed jobs in the CI workflow's runs created in the month, every attempt included (a flaky job re-run to green still counts). Pre-push runs locally and is not measured.",
 		"- **CI minutes:** wall-clock duration of the CI workflow's runs created in the month (parallel jobs bill more). A proxy for verification cost.",
-		"- **Performance:** not yet measured; it needs the performance budget to land."
+		`- **Performance:** the last CI performance run on \`dev\` in the month against the last one before the month. Route sizes count from ${BUNDLE_NOISE * 100}%; timings count past the run's warning threshold and floor. Run results are kept 90 days, so older months show "not yet measured".`
 	)
 	return `${lines.join("\n")}\n`
 }
@@ -535,6 +593,82 @@ function ciIn(repo, month, mergedPrs) {
 	return summarizeCi(timed, failedJobs, mergedPrs, { skipped, truncatedAt, jobLookupsFailed })
 }
 
+/** The artifact each CI performance run on dev uploads. */
+const PERFORMANCE_ARTIFACT = "performance-results"
+
+/**
+ * This repository's runs on dev that uploaded results, oldest first. A fork can
+ * name its branch `dev` and upload an artifact of the same name, so the head
+ * repository has to be this one.
+ *
+ * @param {PerformanceArtifact[]} artifacts
+ * @returns {Array<{ at: Date, id: number }>}
+ */
+export function performanceRuns(artifacts) {
+	return artifacts
+		.filter(
+			({ expired, workflow_run: from }) =>
+				!expired && from.head_branch === "dev" && from.head_repository_id === from.repository_id
+		)
+		.map(artifact => ({ at: new Date(artifact.created_at), id: artifact.workflow_run.id }))
+		.sort((a, b) => a.at.getTime() - b.at.getTime())
+}
+
+/**
+ * The month's last run and the last one before the month, or null when there
+ * are not both.
+ *
+ * @param {Array<{ at: Date, id: number }>} runs oldest first
+ * @param {Month} month
+ * @returns {[number, number] | null} previous, current
+ */
+export function runsToCompare(runs, month) {
+	const current = runs.filter(run => run.at >= month.from && run.at < month.to).at(-1)
+	const previous = runs.filter(run => run.at < month.from).at(-1)
+	return current && previous ? [previous.id, current.id] : null
+}
+
+/** @param {string} repo */
+function performanceArtifacts(repo) {
+	return run("gh", [
+		"api",
+		"--paginate",
+		`repos/${repo}/actions/artifacts?name=${PERFORMANCE_ARTIFACT}&per_page=100`,
+		"--jq",
+		".artifacts[] | {created_at, expired, workflow_run}",
+	])
+		.split("\n")
+		.filter(Boolean)
+		.map(line => /** @type {PerformanceArtifact} */ (parseJson(line)))
+}
+
+/**
+ * @param {string} repo
+ * @param {number} runId
+ * @returns {PerformanceResults}
+ */
+function performanceResults(repo, runId) {
+	const directory = mkdtempSync(join(tmpdir(), "performance-"))
+	try {
+		run("gh", [
+			"run",
+			"download",
+			String(runId),
+			"--repo",
+			repo,
+			"--name",
+			PERFORMANCE_ARTIFACT,
+			"--dir",
+			directory,
+		])
+		return /** @type {PerformanceResults} */ (
+			parseJson(readFileSync(join(directory, "results.json"), "utf8"))
+		)
+	} finally {
+		rmSync(directory, { recursive: true, force: true })
+	}
+}
+
 /** @param {string[]} args */
 function parseMonths(args) {
 	if (args.length === 0) return 6
@@ -558,13 +692,20 @@ function main() {
 		}) ?? "HEAD"
 	/** @type {MonthReport[]} */
 	const reports = []
+	const runs = attempt("performance runs", () => performanceRuns(performanceArtifacts(repo))) ?? []
 	for (const month of monthWindows(new Date(), count)) {
+		const pair = runsToCompare(runs, month)
 		const prList = attempt(`${month.label} PRs`, () => prsIn(repo, month))
 		const prs = prList ? summarizePrs(prList) : null
 		const prTitles = prList ? prList.map(pr => pr.title) : null
 		const rev = attempt(`${month.label} revision`, () => revisionAt(month.to, ref))
 		reports.push({
 			label: month.label,
+			performance: pair
+				? attempt(`${month.label} performance`, () =>
+						diffPerformance(performanceResults(repo, pair[0]), performanceResults(repo, pair[1]))
+					)
+				: null,
 			prs,
 			reverts: prTitles
 				? attempt(`${month.label} reverts`, () => revertsIn(ref, month, prTitles))

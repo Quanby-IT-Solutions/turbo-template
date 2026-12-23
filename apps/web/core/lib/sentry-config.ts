@@ -28,6 +28,14 @@ import { logger } from "@/core/lib/logger"
 import { env } from "@/env"
 
 /**
+ * The browser traces a share of page loads even when no rate is set, which is
+ * what carries real-user web vitals. Server and edge stay at 0 by default.
+ */
+export function browserTracesSampleRate(configured: number | undefined): number {
+	return configured ?? 0.1
+}
+
+/**
  * Structural check on a DSN: `https://<publicKey>@<host>/<projectId>`.
  *
  * Not a Sentry-side validation — it only catches the mistakes that would
@@ -296,6 +304,34 @@ export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
 
 	return event
 }
+
+/**
+ * `beforeSendTransaction` and `beforeSendSpan` hook. A trace repeats the page
+ * address in many places (request, span descriptions, attributes, headers), so
+ * every string is checked rather than a list of fields. `beforeSend` does not
+ * run for traces or spans.
+ */
+export function scrubSentryTelemetry<T>(telemetry: T): T {
+	const walk = (value: unknown, key: string, depth: number): unknown => {
+		if (typeof value === "string") {
+			if (bareQueryKeys.has(key) && !value.startsWith("?")) return scrubQueryString(value)
+			// Word by word: a query starts at the first "?" of a URL, not of the sentence.
+			return value.replace(/\S*\?\S*/g, word => sanitizeLogUrl(word) ?? "")
+		}
+		if (!value || typeof value !== "object" || depth >= MAX_TELEMETRY_DEPTH) return value
+		if (Array.isArray(value)) return value.map(item => walk(item, key, depth + 1))
+		return Object.fromEntries(
+			Object.entries(value).map(([name, item]) => [name, walk(item, name, depth + 1)])
+		)
+	}
+	return walk(telemetry, "", 0) as T
+}
+
+/** Keys whose value can be a query with no leading "?". */
+const bareQueryKeys = new Set<string>(["url.query", ...BREADCRUMB_QUERY_KEYS])
+
+/** Traces nest deeper than error events: `contexts.trace.data` and `spans[].data`. */
+const MAX_TELEMETRY_DEPTH = 8
 
 /**
  * `beforeBreadcrumb` hook: scrub a breadcrumb as it is recorded.

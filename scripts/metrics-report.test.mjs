@@ -7,8 +7,10 @@ import {
 	countGuardrails,
 	diffPerformance,
 	monthWindows,
+	performanceRuns,
 	renderReport,
 	revertCount,
+	runsToCompare,
 	summarizeCi,
 	summarizePrs,
 } from "./metrics-report.mjs"
@@ -232,6 +234,44 @@ describe("diffPerformance", () => {
 			improvements: [],
 			regressions: [],
 		})
+	})
+})
+
+describe("performance runs", () => {
+	/** @param {string} at @param {number} id @param {string} [branch] @param {number} [head] */
+	const artifact = (at, id, branch = "dev", head = 1) => ({
+		created_at: at,
+		expired: false,
+		workflow_run: { id, head_branch: branch, repository_id: 1, head_repository_id: head },
+	})
+
+	it("takes only this repository's runs on dev, oldest first", () => {
+		const runs = performanceRuns([
+			artifact("2026-11-20T00:00:00Z", 3),
+			artifact("2026-11-05T00:00:00Z", 2),
+			artifact("2026-11-30T00:00:00Z", 4, "dev", 99),
+			artifact("2026-11-30T00:00:00Z", 5, "feature"),
+			{ ...artifact("2026-11-30T00:00:00Z", 6), expired: true },
+		])
+		assert.deepEqual(
+			runs.map(run => run.id),
+			[2, 3]
+		)
+	})
+
+	const runs = performanceRuns([
+		artifact("2026-09-10T00:00:00Z", 1),
+		artifact("2026-11-05T00:00:00Z", 2),
+		artifact("2026-11-20T00:00:00Z", 3),
+	])
+	const [october, november] = monthWindows(new Date("2026-12-01T00:00:00Z"), 2)
+
+	it("compares a month's last run with the last one before the month, however old", () => {
+		assert.deepEqual(runsToCompare(runs, november ?? assert.fail()), [1, 3])
+	})
+
+	it("has nothing to compare in a month without a run", () => {
+		assert.equal(runsToCompare(runs, october ?? assert.fail()), null)
 	})
 })
 

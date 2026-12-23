@@ -14,7 +14,7 @@ export function resolveProcedure(name: string): Route {
 }
 
 const RUNS = 3
-const SAMPLES = 50
+const SAMPLES = 200
 const WARMUP = 5
 
 const round = (value: number) => Math.round(value * 10) / 10

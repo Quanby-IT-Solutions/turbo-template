@@ -25,6 +25,7 @@ import { isAgentPr } from "../tooling/eslint/guardrail-loop.mjs"
  * @typedef {{ workspace: string, comment: number, total: number, share: number }} CommentRow
  * @typedef {{ runs: number, minutes: number, minutesPerPr: number | null, failuresByCheck: Array<[string, number]>, incomplete: string | null }} CiSummary
  * @typedef {{ merged: number, agent: number, agentShare: number | null, contributors: string[], bots: string[] }} PrSummary
+ * @typedef {{ created_at: string, expired: boolean, workflow_run: { id: number, head_branch: string, repository_id: number, head_repository_id: number } }} PerformanceArtifact
  * @typedef {{ improvements: string[], regressions: string[] }} PerformanceDiff
  * @typedef {{ thresholds?: { warn: number, floors: Record<string, number> }, bundle?: Record<string, number>, vitals?: Record<string, Record<string, number>>, latency?: Record<string, Record<string, number>> }} PerformanceResults
  * @typedef {{ label: string, performance?: PerformanceDiff | null, prs: PrSummary | null, reverts: number | null, guardrails: Guardrails | null, escapes: number | null, comments: CommentRow[] | null, ci: CiSummary | null }} MonthReport
@@ -339,7 +340,7 @@ export function renderReport(months, generatedAt) {
 		"- **Comment lines:** lines starting with `//`, `/*` or `*` in TypeScript, JavaScript and Dart files.",
 		"- **CI failures by check:** failed jobs in the CI workflow's runs created in the month, every attempt included (a flaky job re-run to green still counts). Pre-push runs locally and is not measured.",
 		"- **CI minutes:** wall-clock duration of the CI workflow's runs created in the month (parallel jobs bill more). A proxy for verification cost.",
-		`- **Performance:** the last CI performance run on \`dev\` in the month against the last one in the month before. Route sizes count from ${BUNDLE_NOISE * 100}%; timings count past the run's warning threshold and floor. Run results are kept 90 days, so older months show "not yet measured".`
+		`- **Performance:** the last CI performance run on \`dev\` in the month against the last one before the month. Route sizes count from ${BUNDLE_NOISE * 100}%; timings count past the run's warning threshold and floor. Run results are kept 90 days, so older months show "not yet measured".`
 	)
 	return `${lines.join("\n")}\n`
 }
@@ -596,36 +597,63 @@ function ciIn(repo, month, mergedPrs) {
 const PERFORMANCE_ARTIFACT = "performance-results"
 
 /**
- * The results of the newest performance run on dev created within the month.
+ * This repository's runs on dev that uploaded results, oldest first. A fork can
+ * name its branch `dev` and upload an artifact of the same name, so the head
+ * repository has to be this one.
  *
- * @param {string} repo
- * @param {Month} month
- * @returns {PerformanceResults | null}
+ * @param {PerformanceArtifact[]} artifacts
+ * @returns {Array<{ at: Date, id: number }>}
  */
-function performanceIn(repo, month) {
-	const listed = run("gh", [
+export function performanceRuns(artifacts) {
+	return artifacts
+		.filter(
+			({ expired, workflow_run: from }) =>
+				!expired && from.head_branch === "dev" && from.head_repository_id === from.repository_id
+		)
+		.map(artifact => ({ at: new Date(artifact.created_at), id: artifact.workflow_run.id }))
+		.sort((a, b) => a.at.getTime() - b.at.getTime())
+}
+
+/**
+ * The month's last run and the last one before the month, or null when there
+ * are not both.
+ *
+ * @param {Array<{ at: Date, id: number }>} runs oldest first
+ * @param {Month} month
+ * @returns {[number, number] | null} previous, current
+ */
+export function runsToCompare(runs, month) {
+	const current = runs.filter(run => run.at >= month.from && run.at < month.to).at(-1)
+	const previous = runs.filter(run => run.at < month.from).at(-1)
+	return current && previous ? [previous.id, current.id] : null
+}
+
+/** @param {string} repo */
+function performanceArtifacts(repo) {
+	return run("gh", [
 		"api",
 		"--paginate",
 		`repos/${repo}/actions/artifacts?name=${PERFORMANCE_ARTIFACT}&per_page=100`,
 		"--jq",
-		'.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "dev") | [.created_at, .workflow_run.id] | @tsv',
+		".artifacts[] | {created_at, expired, workflow_run}",
 	])
 		.split("\n")
 		.filter(Boolean)
-		.map(line => line.split("\t"))
-		.filter(([created = ""]) => {
-			const at = new Date(created)
-			return at >= month.from && at < month.to
-		})
-		.sort(([a = ""], [b = ""]) => a.localeCompare(b))
-	const newest = listed.at(-1)?.[1]
-	if (!newest) return null
+		.map(line => /** @type {PerformanceArtifact} */ (parseJson(line)))
+}
+
+/**
+ * @param {string} repo
+ * @param {number} runId
+ * @returns {PerformanceResults}
+ */
+function performanceResults(repo, runId) {
 	const directory = mkdtempSync(join(tmpdir(), "performance-"))
 	try {
 		run("gh", [
 			"run",
 			"download",
-			newest,
+			String(runId),
 			"--repo",
 			repo,
 			"--name",
@@ -664,21 +692,20 @@ function main() {
 		}) ?? "HEAD"
 	/** @type {MonthReport[]} */
 	const reports = []
-	// One month further back, so the oldest reported month has something to compare with.
-	const windows = monthWindows(new Date(), count + 1)
-	const measured = windows.map(month =>
-		attempt(`${month.label} performance`, () => performanceIn(repo, month))
-	)
-	for (const [index, month] of windows.slice(1).entries()) {
-		const before = measured[index]
-		const after = measured[index + 1]
+	const runs = attempt("performance runs", () => performanceRuns(performanceArtifacts(repo))) ?? []
+	for (const month of monthWindows(new Date(), count)) {
+		const pair = runsToCompare(runs, month)
 		const prList = attempt(`${month.label} PRs`, () => prsIn(repo, month))
 		const prs = prList ? summarizePrs(prList) : null
 		const prTitles = prList ? prList.map(pr => pr.title) : null
 		const rev = attempt(`${month.label} revision`, () => revisionAt(month.to, ref))
 		reports.push({
 			label: month.label,
-			performance: before && after ? diffPerformance(before, after) : null,
+			performance: pair
+				? attempt(`${month.label} performance`, () =>
+						diffPerformance(performanceResults(repo, pair[0]), performanceResults(repo, pair[1]))
+					)
+				: null,
 			prs,
 			reverts: prTitles
 				? attempt(`${month.label} reverts`, () => revertsIn(ref, month, prTitles))

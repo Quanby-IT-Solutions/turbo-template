@@ -40,6 +40,9 @@ export function budgetsFrom(sizes: RouteSizes): RouteSizes {
 export function checkBudgets(sizes: RouteSizes, budgets: RouteSizes) {
 	const failures =
 		Object.keys(sizes).length === 0 ? ["(build): no routes were measured"] : ([] as string[])
+	for (const route of Object.keys(budgets).sort()) {
+		if (!(route in sizes)) failures.push(`${route}: has a budget but the build has no such route`)
+	}
 	const rows = Object.keys(sizes)
 		.sort()
 		.map(route => {

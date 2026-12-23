@@ -306,6 +306,32 @@ export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
 }
 
 /**
+ * `beforeSendTransaction` and `beforeSendSpan` hook. A trace repeats the page
+ * address in many places (request, span descriptions, attributes, headers), so
+ * every string is checked rather than a list of fields. `beforeSend` does not
+ * run for traces or spans.
+ */
+export function scrubSentryTelemetry<T>(telemetry: T): T {
+	const walk = (value: unknown, key: string, depth: number): unknown => {
+		if (typeof value === "string") {
+			if (key === "url.query" || key === "http.query") {
+				return value.startsWith("?") ? sanitizeLogUrl(value) : (scrubQueryString(value) as string)
+			}
+			return value.includes("?") ? sanitizeLogUrl(value) : value
+		}
+		if (!value || typeof value !== "object" || depth >= MAX_TELEMETRY_DEPTH) return value
+		if (Array.isArray(value)) return value.map(item => walk(item, key, depth + 1))
+		return Object.fromEntries(
+			Object.entries(value).map(([name, item]) => [name, walk(item, name, depth + 1)])
+		)
+	}
+	return walk(telemetry, "", 0) as T
+}
+
+/** Traces nest deeper than error events: `contexts.trace.data` and `spans[].data`. */
+const MAX_TELEMETRY_DEPTH = 8
+
+/**
  * `beforeBreadcrumb` hook: scrub a breadcrumb as it is recorded.
  *
  * Breadcrumbs are captured continuously and only attached when something goes

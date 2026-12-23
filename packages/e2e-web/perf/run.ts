@@ -7,7 +7,7 @@
  * The stored numbers (budgets.json, baseline.json) change only through a pull
  * request that says why.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { featureMap, type FeatureMapEntry } from "../feature-map.ts"
@@ -52,6 +52,8 @@ function publish(markdown: string) {
 
 function bundle(): boolean {
 	const sizes = readRouteSizes(join(root, "apps/web"))
+	// The first check of a run: numbers from an earlier build must not survive.
+	rmSync(resultsFile, { force: true })
 	save({ bundle: sizes })
 	const { rows, failures } = checkBudgets(sizes, readJson<RouteSizes>(budgetsFile))
 	publish(

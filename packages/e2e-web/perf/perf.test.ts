@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, it } from "node:test"
@@ -53,6 +53,33 @@ void describe("compare", () => {
 		)
 		assert.match(table, /### Latency/)
 		assert.match(table, /\| a \| p50 \| 10 \| 20 \| \+100% \| fail \|/)
+	})
+})
+
+void describe("the stored floors", () => {
+	const stored = JSON.parse(readFileSync(join(import.meta.dirname, "baseline.json"), "utf8")) as {
+		thresholds: Parameters<typeof compare>[2]
+		vitals: Parameters<typeof compare>[0]
+		latency: Parameters<typeof compare>[0]
+	}
+	const grown = (measurements: typeof stored.vitals, factor: number) =>
+		Object.fromEntries(
+			Object.entries(measurements).map(([name, metrics]) => [
+				name,
+				Object.fromEntries(Object.entries(metrics).map(([k, v]) => [k, v * factor])),
+			])
+		)
+	const passing = (measurements: typeof stored.vitals, factor: number) =>
+		compare(grown(measurements, factor), measurements, stored.thresholds)
+			.filter(row => row.baseline !== 0 && row.status !== "fail")
+			.map(row => `${row.name} ${row.metric}`)
+
+	void it("still fail a 35% slower journey", () => {
+		assert.deepEqual(passing(stored.vitals, 1.35), [])
+	})
+
+	void it("still fail an endpoint that takes twice as long", () => {
+		assert.deepEqual(passing(stored.latency, 2), [])
 	})
 })
 
@@ -115,8 +142,16 @@ void describe("bundle budgets", () => {
 		assert.deepEqual(checkBudgets({ "/a": 110 }, { "/a": 110 }).failures, [])
 	})
 
+	void it("fails a budget for a route the build no longer has", () => {
+		const { failures } = checkBudgets({ "/a": 10 }, { "/a": 110, "/gone": 100 })
+		assert.deepEqual(
+			failures.map(f => f.split(":")[0]),
+			["/gone"]
+		)
+	})
+
 	void it("fails an empty measurement rather than passing it", () => {
-		assert.equal(checkBudgets({}, { "/a": 110 }).failures.length, 1)
+		assert.ok(checkBudgets({}, { "/a": 110 }).failures.length > 0)
 	})
 })
 

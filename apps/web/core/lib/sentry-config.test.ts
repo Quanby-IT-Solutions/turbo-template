@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest"
 
 import { REDACTED_VALUE } from "@repo/observability"
 
-import { browserTracesSampleRate, scrubSentryBreadcrumb } from "./sentry-config"
+import {
+	browserTracesSampleRate,
+	scrubSentryBreadcrumb,
+	scrubSentryTelemetry,
+} from "./sentry-config"
 
 // The OAuth callback breadcrumb records the query the SDK already
 // parsed off the URL. `state` and `code` are credentials *as query parameters*,
@@ -17,6 +21,31 @@ describe("browserTracesSampleRate", () => {
 	it("keeps a configured rate, including zero", () => {
 		expect(browserTracesSampleRate(0)).toBe(0)
 		expect(browserTracesSampleRate(0.5)).toBe(0.5)
+	})
+})
+
+describe("scrubSentryTelemetry", () => {
+	const url = "https://app.example/reset-password?token=live-token&keep=1"
+
+	it("removes a token from every place a trace carries the page address", () => {
+		const scrubbed = scrubSentryTelemetry({
+			type: "transaction",
+			request: { url, headers: { Referer: url } },
+			contexts: { trace: { data: { "url.full": url, "url.query": "?token=live-token" } } },
+			spans: [
+				{ description: `GET ${url}`, data: { "http.url": url, "http.query": "token=live-token" } },
+				{ description: url, data: { "sentry.segment.name.source": "url" } },
+			],
+		})
+
+		expect(JSON.stringify(scrubbed)).not.toContain("live-token")
+		expect(JSON.stringify(scrubbed)).toContain("keep=1")
+		expect(scrubbed.request.url).toContain("/reset-password?")
+	})
+
+	it("leaves text without a query alone", () => {
+		const span = { description: "ui.paint", data: { value: 12, path: "/todos" } }
+		expect(scrubSentryTelemetry(span)).toEqual(span)
 	})
 })
 

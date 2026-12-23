@@ -26,6 +26,7 @@ import {
 	clientSentryEnvironment,
 	scrubSentryBreadcrumb,
 	scrubSentryEvent,
+	scrubSentryTelemetry,
 } from "@/core/lib/sentry-config"
 import { env } from "@/env"
 
@@ -49,6 +50,10 @@ if (clientSentryDsn) {
 		tracesSampleRate: browserTracesSampleRate(env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE),
 
 		beforeSend: scrubSentryEvent,
+		// Traces and web vital spans skip `beforeSend` and carry the page address,
+		// which on reset and verification pages holds a token.
+		beforeSendTransaction: event => scrubSentryTelemetry(event),
+		beforeSendSpan: span => scrubSentryTelemetry(span),
 		beforeBreadcrumb: scrubSentryBreadcrumb,
 	})
 }

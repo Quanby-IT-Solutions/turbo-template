@@ -456,6 +456,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -497,6 +499,7 @@ jobs:
         run: pnpm db:seed:e2e
 
       - name: Production build
+        id: build
         run: pnpm turbo run build --filter=@repo/backend --filter=@repo/web
 
       - name: Bundle budgets
@@ -504,7 +507,8 @@ jobs:
 
       - name: Start the apps
         id: start
-        if: ${{ !cancelled() }}
+        # A bundle over budget must not stop the runtime checks; a failed build does.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           set -euo pipefail
           nohup pnpm -F @repo/backend start > "$RUNNER_TEMP/backend.log" 2>&1 &

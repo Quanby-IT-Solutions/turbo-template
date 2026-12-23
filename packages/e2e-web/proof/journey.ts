@@ -44,6 +44,8 @@ type Summary = {
 	status: Status
 	failedStep: string | null
 	consoleErrors: string[]
+	/** Which try this was: 0, or 1 when the first one failed. */
+	attempt?: number
 	steps: Step[]
 }
 

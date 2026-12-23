@@ -220,6 +220,33 @@ describe("what must never read as a pass", () => {
 	})
 })
 
+describe("a journey that only passed on a retry", () => {
+	it("is collected and reported as flaky, not as a clean pass", () => {
+		const dir = mkdtempSync(join(tmpdir(), "proof-"))
+		try {
+			mkdirSync(join(dir, "a", "run-a"), { recursive: true })
+			writeFileSync(
+				join(dir, "a", "run-a", "summary.json"),
+				JSON.stringify({ featureId: "a", status: "passed", failedStep: null, attempt: 1 })
+			)
+			const features = collectProofs(dir)
+			assert.equal(features[0]?.retried, true)
+			const text = renderEvidence(
+				{ web: { ran: true, features }, access: null, featureMap: "passed" },
+				links
+			)
+			assert.match(text, /`a` \| passed on retry/)
+		} finally {
+			rmSync(dir, { recursive: true, force: true })
+		}
+	})
+
+	it("comes from one retry in CI and none locally", () => {
+		assert.match(read("packages/e2e-web/proof.config.ts"), /retries: process\.env\.CI \? 1 : 0/)
+		assert.match(read("packages/e2e-web/proof/proof.spec.ts"), /attempt = info\.retry/)
+	})
+})
+
 describe("filling the PR description", () => {
 	const section = "<!-- evidence:start -->\nold\n<!-- evidence:end -->"
 

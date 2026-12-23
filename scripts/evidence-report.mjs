@@ -21,7 +21,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 /**
- * @typedef {{ id: string, status: string, failedStep: string | null }} Proof
+ * @typedef {{ id: string, status: string, failedStep: string | null, retried?: boolean }} Proof
  * @typedef {{ ok: boolean, total: number, passed: number, failed: number, failures: string[] }} Access
  * @typedef {{ web: { ran: boolean, features: Proof[] } | null, access: { ran: boolean, passed: boolean, summary: Access | null } | null, featureMap: string }} Evidence
  */
@@ -51,12 +51,12 @@ export function collectProofs(dir) {
 		.sort()
 		.flatMap(id => {
 			const run = readdirSync(join(dir, id)).sort().at(-1)
-			const summary = /** @type {Proof & { featureId: string } | null} */ (
+			const summary = /** @type {Proof & { featureId: string, attempt?: number } | null} */ (
 				run ? readJson(join(dir, id, run, "summary.json")) : null
 			)
-			return summary
-				? [{ id: summary.featureId, status: summary.status, failedStep: summary.failedStep }]
-				: []
+			if (!summary) return []
+			const { featureId, status, failedStep, attempt } = summary
+			return [{ id: featureId, status, failedStep, ...(attempt ? { retried: true } : {}) }]
 		})
 }
 
@@ -110,7 +110,8 @@ export function renderEvidence(evidence, links) {
 		if (web.features.length) {
 			lines.push("| Feature | Result | Failed step |", "|---|---|---|")
 			for (const f of web.features) {
-				const status = f.status === "passed" ? "passed" : "failed"
+				const passed = f.retried ? "passed on retry" : "passed"
+				const status = f.status === "passed" ? passed : "failed"
 				lines.push(`| ${code(f.id)} | ${status} | ${f.failedStep ? code(f.failedStep) : ""} |`)
 			}
 		}

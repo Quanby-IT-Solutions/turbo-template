@@ -68,6 +68,7 @@ test(`prove ${id}`, async ({ browser, baseURL, viewport }, info) => {
 		})
 	})
 	const { summary } = recorder
+	summary.attempt = info.retry
 	context.on("console", message => {
 		if (message.type() === "error") summary.consoleErrors.push(message.text())
 	})

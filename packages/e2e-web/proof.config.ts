@@ -32,7 +32,8 @@ export default defineConfig({
 	outputDir: path.join(output, ".playwright"),
 	reporter: "list",
 	workers: 1,
-	retries: 0,
+	// As the e2e suite does. A journey that needed it is marked in the evidence.
+	retries: process.env.CI ? 1 : 0,
 	timeout: 180_000,
 	webServer: start
 		? [

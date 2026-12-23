@@ -25,7 +25,12 @@ const config = {
 	htmlWhitespaceSensitivity: "css",
 
 	// Plugins (Tailwind must be last)
-	plugins: ["@ianvs/prettier-plugin-sort-imports", "prettier-plugin-tailwindcss"],
+	plugins: [
+		// Resolved from here: a project that depends on this preset does not
+		// depend on the plugins, so Prettier cannot find them by name.
+		import.meta.resolve("@ianvs/prettier-plugin-sort-imports"),
+		import.meta.resolve("prettier-plugin-tailwindcss"),
+	],
 
 	// Tailwind configuration
 	tailwindFunctions: ["cn", "cva"],
@@ -43,7 +48,7 @@ const config = {
 		"<THIRD_PARTY_MODULES>",
 		"",
 		// 4. Monorepo packages
-		"^@repo/(.*)$",
+		"^@(repo|quanby-it-solutions)/(.*)$",
 		"",
 		// 5. Internal path aliases
 		"^@/core/(.*)$",

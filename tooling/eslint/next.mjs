@@ -14,6 +14,7 @@ import { webFetchBan } from "./contract-first.mjs"
 import { namingRule, sizeShorthandRule } from "./conventions.mjs"
 import { eslintCommentRules, loggerModules, relaxedForTestsAndCli } from "./disable-comments.mjs"
 import { effectsOutsideCoreBan } from "./effects.mjs"
+import { PROJECT_ROOT } from "./project-root.mjs"
 import { timerRules } from "./timers.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
@@ -23,7 +24,7 @@ import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
  */
 export const appConfig = defineConfig(
 	// Ignore files not tracked by VCS and any config files
-	includeIgnoreFile(path.join(import.meta.dirname, "../../.gitignore")),
+	includeIgnoreFile(path.join(PROJECT_ROOT, ".gitignore")),
 	{ ignores: ["**/*.config.*", "next-env.d.ts"] },
 	{
 		files: ["**/*.js", "**/*.ts", "**/*.tsx"],

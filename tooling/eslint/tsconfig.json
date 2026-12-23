@@ -1,5 +1,5 @@
 {
-	"extends": "@repo/tsconfig/tool",
+	"extends": "@quanby-it-solutions/tsconfig/tool",
 	"include": ["."],
 	"exclude": ["node_modules"]
 }

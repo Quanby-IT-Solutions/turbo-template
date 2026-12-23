@@ -1,5 +1,5 @@
 {
-	"extends": "@repo/tsconfig/nest.json",
+	"extends": "@quanby-it-solutions/tsconfig/nest.json",
 	"compilerOptions": {
 		"baseUrl": "./",
 		"outDir": "./dist",

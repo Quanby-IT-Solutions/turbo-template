@@ -1,7 +1,7 @@
 import { defineConfig } from "eslint/config"
 
-import { apiConfig } from "@repo/eslint-config/nest"
-import { typeSafetyTestAllowlist } from "@repo/eslint-config/type-safety"
+import { apiConfig } from "@quanby-it-solutions/eslint-config/nest"
+import { typeSafetyTestAllowlist } from "@quanby-it-solutions/eslint-config/type-safety"
 
 export default defineConfig(
 	{

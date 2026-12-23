@@ -22,11 +22,44 @@ void describe("the dependency table", () => {
 		assert.deepEqual(DEPENDENCY_TABLE["apps/web"]?.allow, [
 			"@repo/contracts",
 			"@repo/observability",
-			"@repo/eslint-config",
+			"@quanby-it-solutions/eslint-config",
 		])
 		assert.ok(DEPENDENCY_TABLE["apps/backend"]?.allow.includes("@repo/db"))
 	})
 })
+
+// A project built from the template adds its own packages to the table.
+ruleTester.run(
+	"workspace-imports with a project table",
+	boundariesPlugin.rules["workspace-imports"],
+	{
+		valid: [
+			{
+				code: 'import { x } from "@repo/billing"',
+				filename: at("apps/web/features/a.ts"),
+				options: [{ allow: { "apps/web": ["@repo/billing"] } }],
+			},
+			{
+				code: 'import { v1 } from "@repo/contracts"',
+				filename: at("apps/web/features/a.ts"),
+				options: [{ allow: { "apps/web": ["@repo/billing"] } }],
+			},
+		],
+		invalid: [
+			{
+				code: 'import { x } from "@repo/billing"',
+				filename: at("apps/web/features/a.ts"),
+				errors: [{ messageId: "notAllowed" }],
+			},
+			{
+				code: 'import { db } from "@repo/db"',
+				filename: at("apps/web/features/a.ts"),
+				options: [{ allow: { "apps/web": ["@repo/billing"] } }],
+				errors: [{ messageId: "notAllowed" }],
+			},
+		],
+	}
+)
 
 ruleTester.run("workspace-imports", boundariesPlugin.rules["workspace-imports"], {
 	valid: [

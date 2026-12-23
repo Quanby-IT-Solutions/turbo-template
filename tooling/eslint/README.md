@@ -1,4 +1,4 @@
-# @repo/eslint-config
+# @quanby-it-solutions/eslint-config
 
 The ESLint presets every workspace uses, and the home of the repo's guardrails:
 checks that turn a mistake we keep correcting into one the tools catch.
@@ -81,3 +81,118 @@ completed in the period. Both commands need the GitHub CLI (`gh`), signed in.
 
 `no-warning-comments` fails lint when a comment starts with `TODO`, `FIXME`, `HACK`,
 or `XXX`, including JSDoc. Resolve the work in the change or track it in an issue.
+
+## Using the presets in your project
+
+The three presets are published to GitHub Packages:
+`@quanby-it-solutions/eslint-config`, `@quanby-it-solutions/prettier-config` and
+`@quanby-it-solutions/tsconfig`. They expect the template's layout: a pnpm
+workspace with `apps/web`, `apps/backend` and `packages/*`.
+
+GitHub Packages asks for a token even for public packages. Add this `.npmrc` to
+the project root and set `NODE_AUTH_TOKEN` to a token with `read:packages`:
+
+```ini
+@quanby-it-solutions:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+In GitHub Actions, give the job `packages: read` and pass
+`NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` to the install step. If the
+Docker build installs dependencies, pass the token as a build secret, never as
+a build argument.
+
+```ts
+import { appConfig, restrictEnvAccess } from "@quanby-it-solutions/eslint-config/next"
+```
+
+### First move from the copied `tooling/` folders
+
+A project created from the template has its own copies. To switch:
+
+1. Delete `tooling/eslint`, `tooling/prettier` and `tooling/typescript`.
+2. Replace each `"@repo/eslint-config": "workspace:*"` (and the other two) with
+   `"@quanby-it-solutions/eslint-config": "^1.0.0"`, and rename the imports,
+   `extends` and `"prettier"` fields to match.
+3. Copy `type-safety-allowlist.json` from the template and keep only the files
+   your project still has.
+4. If you added packages, allow them in the app that imports them:
+
+```js
+{ rules: { "boundaries/workspace-imports": ["error", { allow: { "apps/web": ["@repo/billing"] } }] } }
+```
+
+5. Give every install a token, or it fails with 401:
+   - **GitHub Actions:** store a `read:packages` token as the `NPM_TOKEN` secret
+     and pass `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` to each
+     `pnpm install`. The shared quality gate does this in its `verify` job only.
+     Its e2e job installs without a token, so update the gate
+     (`Quanby-IT-Solutions/.github`) before switching.
+   - **Docker:** in both app Dockerfiles, copy `.npmrc` next to the lockfile
+     before the install and mount the token for that step only, then pass
+     `--secret id=npm_token,env=NODE_AUTH_TOKEN` to `docker build`:
+
+```dockerfile
+COPY .npmrc ./
+RUN --mount=type=secret,id=npm_token \
+  NODE_AUTH_TOKEN="$(cat /run/secrets/npm_token)" pnpm install --frozen-lockfile
+```
+
+6. Run `pnpm lint` and follow the upgrade note below.
+
+`pnpm guardrails:sample`, `guardrails:report` and the metrics report use scripts
+that stay in the template repository.
+
+## Upgrading
+
+1. Read the changelog entries between your version and the new one.
+2. Bump the version and run `pnpm lint`.
+3. For each new error, fix it. The message names the alternative.
+4. What you cannot fix now, allowlist. In the workspace that fails:
+
+```bash
+pnpm exec eslint --suppress-all .
+pnpm exec prettier --write eslint-suppressions.json
+```
+
+This records today's violations in `eslint-suppressions.json`; commit it.
+New violations still fail. As you fix old ones, run
+`pnpm exec eslint --prune-suppressions .`, then format the file again, so it
+only shrinks.
+A test file that cannot type a value goes in `type-safety-allowlist.json`
+with a reason instead.
+
+## Versioning
+
+The three packages follow semantic versioning.
+
+| Change                                                                      | Release |
+| --------------------------------------------------------------------------- | ------- |
+| Lint, format or typecheck can fail on something new: an error or a warning, | Major   |
+| a new restriction, a different format option, a stricter TypeScript flag    |         |
+| A new export or option that cannot fail an existing project                 | Minor   |
+| A fix that reports the same or less                                         | Patch   |
+
+Plugin versions are pinned exactly, so updating one is a preset release.
+
+`released-rules.json` records the three presets as released, and
+`release-rules.test.mjs` fails when they differ from it.
+`node tooling/eslint/release-rules.mjs --write` refuses a change without a new
+version, and a new ESLint rule without a major one. It cannot tell whether a
+custom rule now catches more, or whether a Prettier or TypeScript change can
+fail a project: a reviewer marks those.
+
+To release: bump `version` in the packages that changed, add a changelog entry,
+run `--write`, merge to `dev`, then run the **Publish presets** workflow.
+
+## Proposing a guardrail from your project
+
+[File a Guardrail issue](https://github.com/Quanby-IT-Solutions/turbo-template/issues/new?template=guardrail.yml)
+and name your project. It is built here first, then reaches you in a release.
+
+## Changelog
+
+### 1.0.0
+
+First published release: the `next`, `nest` and `pkg` presets and their custom
+rules.

@@ -129,7 +129,8 @@ jobs:
     # exactly one optional secret. Only that one is passed now, so a compromise
     # of the external repo receives no other repository secret.
     secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # A shared-agent branch lives in this repository but runs unreviewed code.
+      NPM_TOKEN: ${{ !startsWith(github.head_ref, 'agent/') && secrets.NPM_TOKEN || '' }}
 
   # Backend Jest e2e should run on PRs to dev.
   #

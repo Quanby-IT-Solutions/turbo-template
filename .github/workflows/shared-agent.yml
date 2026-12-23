@@ -1,0 +1,474 @@
+# One shared agent for the team. It writes on a branch of its own, checks its
+# work, and opens a draft pull request that a person reviews. It never merges.
+#
+# Off by default. To turn it on:
+#   variables  AGENT_ENABLED=true, LINEAR_TEAM_KEY, PR_BOT_APP_ID
+#   secrets    ANTHROPIC_API_KEY, LINEAR_API_KEY, PR_BOT_APP_PRIVATE_KEY
+#
+# Runner: the Claude Code CLI on GitHub Actions. Cost: API tokens, capped per run
+# by maxBudgetUsd and timeoutMinutes in .github/shared-agent.json. Give the key
+# its own spend limit: the agent can read it while it runs.
+#
+# Triggers
+#   - a Linear issue labelled `agent` (checked every hour; label it again to retry)
+#   - weekly: flaky e2e specs, guardrail allowlists, performance baselines
+#   - Sentry: turn on Sentry's Linear integration with an alert rule that creates
+#     an issue in Triage; it carries the stack trace and release. Nothing here
+#     needs to change. Error text can be written by anyone who can reach the app,
+#     so let a person add the `agent` label after reading it.
+#
+# Trust: treat an agent pull request like one from a fork. CI withholds NPM_TOKEN
+# from agent/* branches. The agent and verify jobs write no cache, but code on a
+# hosted runner can still reach the cache service, so keep secrets out of jobs
+# that restore caches where that matters to you.
+#
+# Permissions: no job's GITHUB_TOKEN can write. Only `publish` mints a token from
+# the PR bot app, and it pushes to agent/* alone (scripts/shared-agent.mjs).
+# Protect dev, staging and production with branch rules as well.
+#
+# A pull request that edits this agent rehearses it: a stand-in writes the change,
+# the checks run for real, and nothing is published.
+name: Shared agent
+on:
+  schedule:
+    - cron: "17 * * * *" # labelled issues
+    - cron: "23 3 * * 1" # flaky specs and allowlists
+    - cron: "23 3 * * 2" # performance baselines
+  workflow_dispatch:
+    inputs:
+      work:
+        type: choice
+        options: [issue, allowlists, baselines, flaky]
+        default: issue
+  pull_request:
+    branches: [dev]
+    paths:
+      - ".github/workflows/shared-agent.yml"
+      - ".github/shared-agent.json"
+      - "scripts/shared-agent*.mjs"
+
+concurrency:
+  group: >-
+    shared-agent-${{ github.event_name == 'pull_request' && github.ref || inputs.work ||
+    (github.event.schedule == '23 3 * * 1' && 'weekly') ||
+    (github.event.schedule == '23 3 * * 2' && 'baselines') || 'issue' }}
+
+permissions:
+  contents: read
+
+jobs:
+  pick:
+    name: Pick the work
+    if: >-
+      ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name != 'pull_request' && vars.AGENT_ENABLED == 'true' && inputs.work != 'flaky') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      found: ${{ steps.pick.outputs.found }}
+      work: ${{ steps.pick.outputs.work }}
+      model: ${{ steps.pick.outputs.model }}
+      budget: ${{ steps.pick.outputs.budget }}
+      timeout: ${{ steps.pick.outputs.timeout }}
+      cli: ${{ steps.pick.outputs.cli }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+
+      - name: Pick
+        id: pick
+        env:
+          WORK_KIND: >-
+            ${{ github.event_name == 'pull_request' && 'rehearsal' || inputs.work ||
+            (github.event.schedule == '23 3 * * 1' && 'allowlists') ||
+            (github.event.schedule == '23 3 * * 2' && 'baselines') || 'issue' }}
+          LINEAR_API_KEY: ${{ github.event_name != 'pull_request' && secrets.LINEAR_API_KEY || '' }}
+          LINEAR_TEAM_KEY: ${{ vars.LINEAR_TEAM_KEY }}
+        run: node scripts/shared-agent.mjs pick
+
+  agent:
+    name: Run the agent
+    needs: pick
+    if: ${{ needs.pick.outputs.found == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16.15@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d # 16.15 2026-10-21
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: turbo-template
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d turbo-template"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/turbo-template
+      E2E_AUTH_API_URL: http://localhost:3000/api/v1/auth/
+      BASE_URL: http://localhost:3001
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3000/api
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+      NEXT_PUBLIC_API_VERSION: v1
+      CORS_ORIGINS: http://localhost:3001
+      BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3001
+      APP_WEB_URL: http://localhost:3001
+      E2E_TEST_EMAIL: e2e-user-a@turbo-template.local
+      E2E_TEST_EMAIL_B: e2e-user-b@turbo-template.local
+      THROTTLE_LIMIT: 5000
+      THROTTLE_TTL: 60000
+      THROTTLE_STRICT_LIMIT: 1000
+      AGENT_SUMMARY: /tmp/agent/summary.md
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.27.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate the agent instructions
+        run: pnpm dlx @intellectronica/ruler@0.3.46 apply
+
+      - name: Generate ephemeral auth secret and e2e passwords
+        run: |
+          set -euo pipefail
+          auth_secret="$(openssl rand -base64 32 | tr -d '\n')"
+          seed_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_a_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_b_password="$(openssl rand -base64 24 | tr -d '\n')"
+          echo "::add-mask::${auth_secret}"
+          echo "::add-mask::${seed_password}"
+          echo "::add-mask::${user_a_password}"
+          echo "::add-mask::${user_b_password}"
+          {
+            printf 'BETTER_AUTH_SECRET=%s\n' "$auth_secret"
+            printf 'SEED_ADMIN_PASSWORD=%s\n' "$seed_password"
+            printf 'E2E_ADMIN_PASSWORD=%s\n' "$seed_password"
+            printf 'E2E_TEST_PASSWORD=%s\n' "$user_a_password"
+            printf 'E2E_TEST_PASSWORD_B=%s\n' "$user_b_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Seed the local database
+        run: |
+          pnpm db:seed
+          pnpm db:seed:e2e
+
+      - name: Install Playwright chromium
+        run: pnpm --filter @repo/e2e-web exec playwright install --with-deps chromium
+
+      - name: Write the change
+        if: ${{ fromJSON(needs.pick.outputs.work).kind != 'rehearsal' }}
+        timeout-minutes: ${{ fromJSON(needs.pick.outputs.timeout) }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROMPT: ${{ fromJSON(needs.pick.outputs.work).prompt }}
+          MODEL: ${{ needs.pick.outputs.model }}
+          BUDGET: ${{ needs.pick.outputs.budget }}
+          CLI: ${{ needs.pick.outputs.cli }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/agent
+          printf '%s' "$PROMPT" | pnpm dlx --allow-build=@anthropic-ai/claude-code \
+            "@anthropic-ai/claude-code@$CLI" --print --output-format json \
+            --model "$MODEL" --max-budget-usd "$BUDGET" --permission-mode acceptEdits \
+            --allowedTools Bash Read Edit Write Glob Grep > "$RUNNER_TEMP/result.json"
+          # Running out of budget must not read as success.
+          jq -e '.is_error == false' "$RUNNER_TEMP/result.json" > /dev/null
+
+      - name: Stand in for the agent
+        if: ${{ fromJSON(needs.pick.outputs.work).kind == 'rehearsal' }}
+        env:
+          CLI: ${{ needs.pick.outputs.cli }}
+        run: |
+          mkdir -p /tmp/agent
+          # The same install path as a real run, with no key.
+          pnpm dlx --allow-build=@anthropic-ai/claude-code "@anthropic-ai/claude-code@$CLI" --version
+          echo "rehearsal" > rehearsal-note.txt
+          echo "A stand-in wrote one file." > "$AGENT_SUMMARY"
+
+      - name: Keep the change
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/agent
+          git add -A
+          git diff --cached --binary "$GITHUB_SHA" > /tmp/agent/change.patch
+
+      # The artifact of a public repository can be downloaded by anyone signed in.
+      - name: Drop output that carries the key
+        if: ${{ !cancelled() }}
+        env:
+          KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}
+        run: |
+          if [ -n "$KEY" ] && grep -rqF -e "$KEY" /tmp/agent; then
+            rm -f /tmp/agent/*
+            echo "::error::The agent's output carried its API key. Rotate it."
+            exit 1
+          fi
+
+      - name: Upload the change
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: agent-change
+          path: /tmp/agent/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  # Runs what the agent wrote, so it holds no secrets and cannot write.
+  verify:
+    name: Check the change
+    needs: [pick, agent]
+    if: ${{ needs.agent.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.27.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+
+      - name: Download the change
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: agent-change
+          path: /tmp/agent
+
+      - name: Apply it
+        run: |
+          if [ -s /tmp/agent/change.patch ]; then git apply --index --binary /tmp/agent/change.patch; fi
+
+      # After the patch, so a dependency the agent added is here, and a lockfile
+      # that does not match fails.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check it
+        run: |
+          pnpm lint
+          pnpm lint:ws
+          pnpm typecheck
+          pnpm format
+          pnpm test
+          node --test "scripts/*.test.mjs"
+
+  publish:
+    name: Publish or report
+    needs: [pick, agent, verify]
+    if: ${{ always() && needs.pick.outputs.found == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Mint GitHub App token
+        id: app-token
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        with:
+          app-id: ${{ vars.PR_BOT_APP_ID }}
+          private-key: ${{ secrets.PR_BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # A clean checkout: this job runs the trusted script, never the agent's code.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          token: ${{ steps.app-token.outputs.token || github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+
+      - name: Download the change
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: agent-change
+          path: /tmp/agent
+
+      - name: Publish
+        env:
+          WORK: ${{ needs.pick.outputs.work }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
+          PATCH: /tmp/agent/change.patch
+          SUMMARY: /tmp/agent/summary.md
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ANTHROPIC_API_KEY: ${{ github.event_name != 'pull_request' && secrets.ANTHROPIC_API_KEY || '' }}
+          LINEAR_API_KEY: ${{ github.event_name != 'pull_request' && secrets.LINEAR_API_KEY || '' }}
+          APP_PRIVATE_KEY: ${{ github.event_name != 'pull_request' && secrets.PR_BOT_APP_PRIVATE_KEY || '' }}
+        run: node scripts/shared-agent.mjs publish
+
+  # Weekly, no model: repeat what failed or needed a retry, and file what stays so.
+  flaky:
+    name: Flaky specs
+    if: >-
+      ${{ vars.AGENT_ENABLED == 'true' &&
+      (github.event.schedule == '23 3 * * 1' || inputs.work == 'flaky') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16.15@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d # 16.15 2026-10-21
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: turbo-template
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d turbo-template"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/turbo-template
+      E2E_AUTH_API_URL: http://localhost:3000/api/v1/auth/
+      BASE_URL: http://localhost:3001
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3000/api
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+      NEXT_PUBLIC_API_VERSION: v1
+      CORS_ORIGINS: http://localhost:3001
+      BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:3001
+      APP_WEB_URL: http://localhost:3001
+      E2E_TEST_EMAIL: e2e-user-a@turbo-template.local
+      E2E_TEST_EMAIL_B: e2e-user-b@turbo-template.local
+      THROTTLE_LIMIT: 5000
+      THROTTLE_TTL: 60000
+      THROTTLE_STRICT_LIMIT: 1000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.27.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.22.1
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate ephemeral auth secret and e2e passwords
+        run: |
+          set -euo pipefail
+          auth_secret="$(openssl rand -base64 32 | tr -d '\n')"
+          seed_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_a_password="$(openssl rand -base64 24 | tr -d '\n')"
+          user_b_password="$(openssl rand -base64 24 | tr -d '\n')"
+          echo "::add-mask::${auth_secret}"
+          echo "::add-mask::${seed_password}"
+          echo "::add-mask::${user_a_password}"
+          echo "::add-mask::${user_b_password}"
+          {
+            printf 'BETTER_AUTH_SECRET=%s\n' "$auth_secret"
+            printf 'SEED_ADMIN_PASSWORD=%s\n' "$seed_password"
+            printf 'E2E_ADMIN_PASSWORD=%s\n' "$seed_password"
+            printf 'E2E_TEST_PASSWORD=%s\n' "$user_a_password"
+            printf 'E2E_TEST_PASSWORD_B=%s\n' "$user_b_password"
+          } >> "$GITHUB_ENV"
+
+      - name: Seed and build
+        run: |
+          pnpm db:seed
+          pnpm db:seed:e2e
+          pnpm turbo run build --filter=@repo/backend --filter=@repo/web
+
+      - name: Start backend
+        run: |
+          nohup pnpm -F @repo/backend start > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:3000/api/v1/health >/dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+
+      - name: Install Playwright chromium
+        run: pnpm --filter @repo/e2e-web exec playwright install --with-deps chromium
+
+      - name: Run the suite
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: /tmp/flaky/first.json
+        run: pnpm -F @repo/e2e-web exec playwright test --reporter=json --retries=2
+
+      - name: Choose what to repeat
+        id: select
+        env:
+          REPORT: /tmp/flaky/first.json
+          TARGETS: /tmp/flaky/targets
+        run: |
+          test -s "$REPORT"
+          node scripts/shared-agent.mjs flaky-select
+
+      - name: Repeat them
+        if: ${{ steps.select.outputs.count != '0' }}
+        continue-on-error: true
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: /tmp/flaky/again.json
+        run: |
+          mapfile -t targets < /tmp/flaky/targets
+          pnpm -F @repo/e2e-web exec playwright test "${targets[@]}" --reporter=json --repeat-each=3 --retries=0
+
+      - name: File what stays flaky
+        if: ${{ steps.select.outputs.count != '0' }}
+        env:
+          REPORT: /tmp/flaky/again.json
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          LINEAR_TEAM_KEY: ${{ vars.LINEAR_TEAM_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          test -s "$REPORT"
+          node scripts/shared-agent.mjs flaky-file

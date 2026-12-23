@@ -1,0 +1,7 @@
+{
+	"label": "agent",
+	"model": "claude-sonnet-5-5",
+	"maxBudgetUsd": 5,
+	"timeoutMinutes": 45,
+	"cliVersion": "2.1.357"
+}

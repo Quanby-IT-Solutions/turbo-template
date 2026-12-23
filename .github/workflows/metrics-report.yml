@@ -6,6 +6,11 @@ name: Metrics report
 # PR. Every run covers the last 6 complete months, so the first run is the
 # baseline. Results go to the job summary and the run log. A metric that cannot be read shows
 # "not measured"; the run does not fail because of it.
+#
+# Automerge pilot: NO-GO, decided 2026-12-24. Blocker: the report has no full
+# month since the verification gates landed (December 2026), and it needs two.
+# Review again on 2027-03-01, with January and February. Nothing merges by itself
+# until a person records a "go".
 on:
   schedule:
     - cron: "0 3 1 * *"

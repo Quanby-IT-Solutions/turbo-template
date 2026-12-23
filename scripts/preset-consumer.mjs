@@ -3,7 +3,10 @@
  * Packs the three presets, installs the tarballs into a new project outside this
  * repository and runs them there, the way a downstream project would.
  *
- *   node scripts/preset-consumer.mjs
+ *   node scripts/preset-consumer.mjs              # this checkout, packed
+ *   node scripts/preset-consumer.mjs --published  # these versions, from the registry
+ *
+ * `--published` needs NODE_AUTH_TOKEN with read access to the packages.
  *
  * Needs `pnpm install` here first, and the npm registry for the new project.
  */
@@ -44,7 +47,8 @@ function lint(cwd, args) {
 	)
 }
 
-try {
+/** Packs the three presets and returns a `file:` specifier for each. */
+function pack() {
 	const tarballs = join(temp, "tarballs")
 	mkdirSync(tarballs)
 	for (const folder of ["eslint", "prettier", "typescript"]) {
@@ -62,12 +66,26 @@ try {
 		assert.ok(file, `no tarball for ${name}`)
 		return `file:${join(tarballs, file)}`
 	}
-	const presets = {
+	return {
 		[`${SCOPE}/eslint-config`]: tarball("eslint-config"),
 		[`${SCOPE}/prettier-config`]: tarball("prettier-config"),
 		[`${SCOPE}/tsconfig`]: tarball("tsconfig"),
 	}
+}
 
+try {
+	const published = process.argv.includes("--published")
+	const version = (/** @type {string} */ folder) =>
+		manifest(join(root, "tooling", folder, "package.json")).version
+
+	/** The three presets, as dependency specifiers for the new project. */
+	const presets = published
+		? {
+				[`${SCOPE}/eslint-config`]: version("eslint"),
+				[`${SCOPE}/prettier-config`]: version("prettier"),
+				[`${SCOPE}/tsconfig`]: version("typescript"),
+			}
+		: pack()
 	const here = manifest(join(root, "package.json"))
 	const tooling = {
 		...presets,
@@ -84,6 +102,12 @@ try {
 		pnpm: { overrides: presets },
 		prettier: `${SCOPE}/prettier-config`,
 	})
+	if (published) {
+		write(
+			".npmrc",
+			`${SCOPE}:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=\${NODE_AUTH_TOKEN}\n`
+		)
+	}
 	write("pnpm-workspace.yaml", "packages:\n  - apps/*\n  - packages/*\n")
 	write(".gitignore", "node_modules/\nignored/\n")
 
@@ -165,7 +189,9 @@ try {
 		'import b from "../b"\nimport a from "node:path"\n\nexport const both = [a, b]\n'
 	)
 	assert.equal(prettier(["packages/util/src/order.ts"]).status, 1, "import sorting did not load")
-	console.log("ok: the packed presets install and run in a new project")
+	console.log(
+		`ok: the ${published ? "published" : "packed"} presets install and run in a new project`
+	)
 } finally {
 	rmSync(temp, { recursive: true, force: true })
 }

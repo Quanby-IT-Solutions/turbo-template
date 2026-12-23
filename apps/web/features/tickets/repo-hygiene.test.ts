@@ -446,6 +446,10 @@ describe("a repeated review correction becomes a guardrail", () => {
 		// A copy of the template must not publish under this organization's names.
 		expect(workflow).toContain("github.repository == 'Quanby-IT-Solutions/turbo-template'")
 		expect(workflow).toContain("--ignore-scripts")
+		// What was published is installed again, from the registry.
+		expect(workflow.indexOf("preset-consumer.mjs --published")).toBeGreaterThan(
+			workflow.indexOf("pnpm -r")
+		)
 		expect(workflow).toMatch(/packages:\s*write/)
 		expect(workflow.indexOf("preset-consumer.mjs")).toBeGreaterThan(-1)
 		expect(workflow.indexOf("preset-consumer.mjs")).toBeLessThan(workflow.indexOf("pnpm -r"))

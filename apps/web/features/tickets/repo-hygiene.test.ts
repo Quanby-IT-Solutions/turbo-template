@@ -443,6 +443,9 @@ describe("a repeated review correction becomes a guardrail", () => {
 		const workflow = read(".github/workflows/publish-presets.yml")
 		expect(workflow).toContain("workflow_dispatch")
 		expect(workflow).toContain("github.ref == 'refs/heads/dev'")
+		// A copy of the template must not publish under this organization's names.
+		expect(workflow).toContain("github.repository == 'Quanby-IT-Solutions/turbo-template'")
+		expect(workflow).toContain("--ignore-scripts")
 		expect(workflow).toMatch(/packages:\s*write/)
 		expect(workflow.indexOf("preset-consumer.mjs")).toBeGreaterThan(-1)
 		expect(workflow.indexOf("preset-consumer.mjs")).toBeLessThan(workflow.indexOf("pnpm -r"))

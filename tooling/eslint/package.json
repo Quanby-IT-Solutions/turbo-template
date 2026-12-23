@@ -36,22 +36,22 @@
 		"test:cov": "node --test type-safety.test.mjs access-marker.test.mjs guardrail-loop.test.mjs boundaries.test.mjs contract-first.test.mjs effects.test.mjs timers.test.mjs app-structure.test.mjs conventions.test.mjs env-access.test.mjs disable-comments.test.mjs project-root.test.mjs release-rules.test.mjs"
 	},
 	"dependencies": {
-		"@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
-		"@eslint/compat": "^1.4.1",
-		"@eslint/js": "catalog:",
+		"@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
+		"@eslint/compat": "1.4.1",
+		"@eslint/js": "9.39.2",
 		"@next/eslint-plugin-next": "16.4.1",
-		"@tanstack/eslint-plugin-query": "catalog:",
-		"eslint-config-prettier": "^10.1.8",
-		"eslint-plugin-react": "^7.37.5",
-		"eslint-plugin-react-hooks": "^7.0.1",
-		"globals": "^16.5.0",
-		"typescript-eslint": "catalog:"
+		"@tanstack/eslint-plugin-query": "5.91.2",
+		"@typescript-eslint/parser": "8.52.0",
+		"eslint-config-prettier": "10.1.8",
+		"eslint-plugin-react": "7.37.5",
+		"eslint-plugin-react-hooks": "7.0.1",
+		"globals": "16.5.0",
+		"typescript-eslint": "8.52.0"
 	},
 	"devDependencies": {
 		"@quanby-it-solutions/prettier-config": "workspace:*",
 		"@quanby-it-solutions/tsconfig": "workspace:*",
 		"@types/node": "catalog:",
-		"@typescript-eslint/parser": "^8.52.0",
 		"eslint": "catalog:",
 		"prettier": "catalog:",
 		"typescript": "catalog:"

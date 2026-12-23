@@ -53,6 +53,10 @@ try {
 			stdio: "ignore",
 		})
 	}
+	for (const file of readdirSync(tarballs)) {
+		const listed = execFileSync("tar", ["-tzf", join(tarballs, file)], { encoding: "utf8" })
+		assert.doesNotMatch(listed, /\.test\.|allowlist|released-rules|release-rules/, file)
+	}
 	const tarball = (/** @type {string} */ name) => {
 		const file = readdirSync(tarballs).find(f => f.startsWith(`quanby-it-solutions-${name}-`))
 		assert.ok(file, `no tarball for ${name}`)
@@ -92,7 +96,10 @@ try {
 			name: `@repo/${dir.split("/")[1]}`,
 			private: true,
 			type: "module",
-			devDependencies: { ...tooling, ...(preset === "next" && { react: "^19.2.0" }) },
+			devDependencies: {
+				...tooling,
+				...(preset === "next" && { "react": "^19.2.0", "@types/react": "^19.2.0" }),
+			},
 		})
 		write(
 			`${dir}/eslint.config.mjs`,
@@ -100,10 +107,11 @@ try {
 		)
 		write(`${dir}/tsconfig.json`, {
 			extends: `${SCOPE}/tsconfig/${preset === "next" ? "next.json" : preset === "nest" ? "nest.json" : "pkg"}`,
-			include: ["**/*.ts"],
+			include: ["**/*.ts", "**/*.tsx"],
 		})
 		write(`${dir}/src/good-file.ts`, "export const answer: number = 42\n")
 	}
+	write("apps/web/src/a-view.tsx", "export function AView() {\n\treturn <p>ok</p>\n}\n")
 	write("packages/util/src/BadName.ts", "export const value: any = 1\n")
 	write(
 		"apps/web/src/crosses.ts",
@@ -121,6 +129,14 @@ try {
 	])
 	// The upgrade note's way out: record today's violations, fail only new ones.
 	lint("packages/util", ["--suppress-all", "."])
+	execFileSync("pnpm", ["exec", "prettier", "--write", "packages/util/eslint-suppressions.json"], {
+		cwd: project,
+		stdio: "ignore",
+	})
+	execFileSync("pnpm", ["exec", "prettier", "--check", "packages/util/eslint-suppressions.json"], {
+		cwd: project,
+		stdio: "inherit",
+	})
 	assert.deepEqual(lint("packages/util", ["."]), [])
 	write("packages/util/src/added.ts", "export const added: any = 1\n")
 	assert.ok(lint("packages/util", ["."]).length > 0, "a new violation passed")
@@ -130,10 +146,12 @@ try {
 	assert.deepEqual(web, ["apps/web/src/crosses.ts boundaries/workspace-imports"])
 	assert.deepEqual(lint("apps/backend", ["."]), [])
 
-	execFileSync("pnpm", ["exec", "tsc", "--noEmit", "-p", "tsconfig.json"], {
-		cwd: join(project, "packages/util"),
-		stdio: "inherit",
-	})
+	for (const dir of ["apps/web", "apps/backend", "packages/util"]) {
+		execFileSync("pnpm", ["exec", "tsc", "--noEmit", "-p", "tsconfig.json"], {
+			cwd: join(project, dir),
+			stdio: "inherit",
+		})
+	}
 	const prettier = (/** @type {string[]} */ args) =>
 		spawnSync("pnpm", ["exec", "prettier", "--check", ...args], {
 			cwd: project,

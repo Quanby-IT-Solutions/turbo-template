@@ -122,7 +122,23 @@ A project created from the template has its own copies. To switch:
 { rules: { "boundaries/workspace-imports": ["error", { allow: { "apps/web": ["@repo/billing"] } }] } }
 ```
 
-5. Run `pnpm lint` and follow the upgrade note below.
+5. Give every install a token, or it fails with 401:
+   - **GitHub Actions:** store a `read:packages` token as the `NPM_TOKEN` secret
+     and pass `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}` to each
+     `pnpm install`. The shared quality gate does this in its `verify` job only.
+     Its e2e job installs without a token, so update the gate
+     (`Quanby-IT-Solutions/.github`) before switching.
+   - **Docker:** in both app Dockerfiles, copy `.npmrc` next to the lockfile
+     before the install and mount the token for that step only, then pass
+     `--secret id=npm_token,env=NODE_AUTH_TOKEN` to `docker build`:
+
+```dockerfile
+COPY .npmrc ./
+RUN --mount=type=secret,id=npm_token \
+  NODE_AUTH_TOKEN="$(cat /run/secrets/npm_token)" pnpm install --frozen-lockfile
+```
+
+6. Run `pnpm lint` and follow the upgrade note below.
 
 `pnpm guardrails:sample`, `guardrails:report` and the metrics report use scripts
 that stay in the template repository.
@@ -136,11 +152,13 @@ that stay in the template repository.
 
 ```bash
 pnpm exec eslint --suppress-all .
+pnpm exec prettier --write eslint-suppressions.json
 ```
 
 This records today's violations in `eslint-suppressions.json`; commit it.
 New violations still fail. As you fix old ones, run
-`pnpm exec eslint --prune-suppressions .` so the file only shrinks.
+`pnpm exec eslint --prune-suppressions .`, then format the file again, so it
+only shrinks.
 A test file that cannot type a value goes in `type-safety-allowlist.json`
 with a reason instead.
 
@@ -148,16 +166,21 @@ with a reason instead.
 
 The three packages follow semantic versioning.
 
-| Change                                                                     | Release |
-| -------------------------------------------------------------------------- | ------- |
-| Something becomes an error: a new rule, a new restriction, a stricter flag | Major   |
-| A new export, option or rule that does not add an error                    | Minor   |
-| A fix that reports the same or less                                        | Patch   |
+| Change                                                                      | Release |
+| --------------------------------------------------------------------------- | ------- |
+| Lint, format or typecheck can fail on something new: an error or a warning, | Major   |
+| a new restriction, a different format option, a stricter TypeScript flag    |         |
+| A new export or option that cannot fail an existing project                 | Minor   |
+| A fix that reports the same or less                                         | Patch   |
 
-`released-rules.json` records each preset's error rules. `release-rules.test.mjs`
-fails when they change, and `node tooling/eslint/release-rules.mjs --write`
-refuses a new error without a major version. It cannot see a custom rule that
-starts catching more, or a stricter TypeScript flag: a reviewer marks those.
+Plugin versions are pinned exactly, so updating one is a preset release.
+
+`released-rules.json` records the three presets as released, and
+`release-rules.test.mjs` fails when they differ from it.
+`node tooling/eslint/release-rules.mjs --write` refuses a change without a new
+version, and a new ESLint rule without a major one. It cannot tell whether a
+custom rule now catches more, or whether a Prettier or TypeScript change can
+fail a project: a reviewer marks those.
 
 To release: bump `version` in the packages that changed, add a changelog entry,
 run `--write`, merge to `dev`, then run the **Publish presets** workflow.

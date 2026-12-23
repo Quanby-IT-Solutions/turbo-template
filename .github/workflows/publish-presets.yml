@@ -14,7 +14,8 @@ concurrency:
 jobs:
   publish:
     name: Publish
-    if: github.ref == 'refs/heads/dev'
+    # A project copied from the template inherits this file; only this repository publishes.
+    if: github.repository == 'Quanby-IT-Solutions/turbo-template' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -39,7 +40,8 @@ jobs:
           scope: "@quanby-it-solutions"
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        # No lifecycle scripts in the job that holds the publish token.
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Preset tests
         run: pnpm -F @quanby-it-solutions/eslint-config test

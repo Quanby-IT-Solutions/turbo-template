@@ -155,7 +155,6 @@ export const workerJourneys: Record<string, ProofJourney> = {
 		await step(async () => {
 			const response = await retryUntilFetched(page)
 			expect(response.status()).toBe(200)
-			await response.finished()
 			await expect(page.getByTestId("session-unavailable")).toBeVisible()
 			await page.waitForLoadState("networkidle")
 			await noCachedErrors(page)

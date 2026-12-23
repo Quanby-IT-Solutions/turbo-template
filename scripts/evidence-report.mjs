@@ -47,17 +47,23 @@ const readJson = (/** @type {string} */ file) =>
  */
 export function collectProofs(dir) {
 	if (!existsSync(dir)) return []
-	return readdirSync(dir)
-		.sort()
-		.flatMap(id => {
-			const run = readdirSync(join(dir, id)).sort().at(-1)
+	const found = readdirSync(dir, { withFileTypes: true })
+		.filter(entry => entry.isDirectory())
+		.flatMap(({ name }) => {
+			const run = readdirSync(join(dir, name)).sort().at(-1)
 			const summary = /** @type {Proof & { featureId: string, attempt?: number } | null} */ (
-				run ? readJson(join(dir, id, run, "summary.json")) : null
+				run ? readJson(join(dir, name, run, "summary.json")) : null
 			)
 			if (!summary) return []
 			const { featureId, status, failedStep, attempt } = summary
 			return [{ id: featureId, status, failedStep, ...(attempt ? { retried: true } : {}) }]
 		})
+	// What app:prove set out to prove. A run that was killed leaves some without a result.
+	const selected = /** @type {string[] | null} */ (readJson(join(dir, "selected.json"))) ?? []
+	const missing = selected
+		.filter(id => !found.some(proof => proof.id === id))
+		.map(id => ({ id, status: "not proved", failedStep: null }))
+	return [...found, ...missing].sort((a, b) => a.id.localeCompare(b.id))
 }
 
 /**
@@ -111,7 +117,8 @@ export function renderEvidence(evidence, links) {
 			lines.push("| Feature | Result | Failed step |", "|---|---|---|")
 			for (const f of web.features) {
 				const passed = f.retried ? "passed on retry" : "passed"
-				const status = f.status === "passed" ? passed : "failed"
+				const failed = f.status === "not proved" ? "not proved" : "failed"
+				const status = f.status === "passed" ? passed : failed
 				lines.push(`| ${code(f.id)} | ${status} | ${f.failedStep ? code(f.failedStep) : ""} |`)
 			}
 		}

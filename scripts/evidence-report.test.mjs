@@ -44,6 +44,38 @@ describe("collecting proofs", () => {
 	})
 })
 
+describe("a proof that was cut off", () => {
+	it("lists every selected feature without a result as not proved", () => {
+		const dir = mkdtempSync(join(tmpdir(), "proof-"))
+		try {
+			writeFileSync(join(dir, "selected.json"), JSON.stringify(["done", "killed", "never"]))
+			mkdirSync(join(dir, "done", "run-a"), { recursive: true })
+			writeFileSync(
+				join(dir, "done", "run-a", "summary.json"),
+				JSON.stringify({ featureId: "done", status: "passed", failedStep: null })
+			)
+			mkdirSync(join(dir, "killed", "run-a"), { recursive: true })
+			const features = collectProofs(dir)
+			assert.deepEqual(
+				features.map(f => [f.id, f.status]),
+				[
+					["done", "passed"],
+					["killed", "not proved"],
+					["never", "not proved"],
+				]
+			)
+			const text = renderEvidence(
+				{ web: { ran: true, features }, access: null, featureMap: "passed" },
+				links
+			)
+			assert.match(text, /`never` \| not proved/)
+			assert.match(read("packages/e2e-web/proof/cli.ts"), /selected\.json/)
+		} finally {
+			rmSync(dir, { recursive: true, force: true })
+		}
+	})
+})
+
 describe("the access suite summary", () => {
 	it("counts results and names the failures", () => {
 		const jest = {

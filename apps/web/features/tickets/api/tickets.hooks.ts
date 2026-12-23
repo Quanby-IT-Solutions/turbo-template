@@ -24,4 +24,3 @@ export function useSubmitTicketMutation() {
 		mutationFn: payload => api.ticket.submit(payload),
 	})
 }
-

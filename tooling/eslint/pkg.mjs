@@ -7,7 +7,6 @@ import tseslint from "typescript-eslint"
 import { boundariesPlugin } from "./boundaries.mjs"
 import { namingRule } from "./conventions.mjs"
 import { eslintCommentRules, loggerModules, relaxedForTestsAndCli } from "./disable-comments.mjs"
-import { PROJECT_ROOT } from "./project-root.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -16,7 +15,7 @@ import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
  */
 export const packageConfig = defineConfig(
 	// Ignore files not tracked by VCS and any config files
-	includeIgnoreFile(path.join(PROJECT_ROOT, ".gitignore")),
+	includeIgnoreFile(path.join(import.meta.dirname, "../../.gitignore")),
 	{ ignores: ["**/*.config.*"] },
 	{
 		files: ["**/*.js", "**/*.mjs", "**/*.ts", "**/*.tsx"],

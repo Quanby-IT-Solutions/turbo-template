@@ -93,3 +93,28 @@ export function createRecorder(feature: FeatureMapEntry, capture: (file: string)
 	}
 	return { step, finish, summary }
 }
+
+type Settling = {
+	waitForLoadState: (state: "load") => Promise<unknown>
+	screenshot: () => Promise<unknown>
+}
+
+const CAPTURE_ATTEMPTS = 5
+
+/**
+ * Screenshots a page that may still be navigating: the offline fallback and the
+ * service worker journeys pass their step while the next document is loading.
+ */
+export async function captureSettled(page: Settling): Promise<void> {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			await page.waitForLoadState("load")
+			await page.screenshot()
+			return
+		} catch (error) {
+			const navigating =
+				error instanceof Error && /Execution context was destroyed|navigating/.test(error.message)
+			if (!navigating || attempt === CAPTURE_ATTEMPTS) throw error
+		}
+	}
+}

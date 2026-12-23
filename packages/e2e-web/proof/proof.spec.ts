@@ -7,7 +7,13 @@ import { featureMap } from "../feature-map.ts"
 import { ACCOUNTS, signInAs, type TestRole } from "../fixtures.ts"
 import { advancedJourneys } from "./advanced-journeys.ts"
 import { coreJourneys } from "./core-journeys.ts"
-import { createRecorder, establishSession, initialRole, type ProofJourney } from "./journey.ts"
+import {
+	captureSettled,
+	createRecorder,
+	establishSession,
+	initialRole,
+	type ProofJourney,
+} from "./journey.ts"
 
 const journeys: Record<string, ProofJourney> = { ...coreJourneys, ...advancedJourneys }
 const stateFiles = { userA: AUTH_FILE, userB: USER_B_AUTH_FILE, admin: ADMIN_AUTH_FILE }
@@ -56,7 +62,10 @@ test(`prove ${id}`, async ({ browser, baseURL, viewport }, info) => {
 		})
 	}
 	const recorder = createRecorder(feature, async file => {
-		await page.screenshot({ path: path.join(output, file), mask, timeout: 10_000 })
+		await captureSettled({
+			waitForLoadState: state => page.waitForLoadState(state, { timeout: 10_000 }),
+			screenshot: () => page.screenshot({ path: path.join(output, file), mask, timeout: 10_000 }),
+		})
 	})
 	const { summary } = recorder
 	context.on("console", message => {

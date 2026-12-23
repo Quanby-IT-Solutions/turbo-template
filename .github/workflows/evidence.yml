@@ -156,14 +156,17 @@ jobs:
           set -euo pipefail
           nohup pnpm -F @repo/backend start > "$RUNNER_TEMP/backend.log" 2>&1 &
           nohup pnpm -F @repo/web start > "$RUNNER_TEMP/web.log" 2>&1 &
+          # The same build with an unreachable session service, for the outage journeys.
+          INTERNAL_API_BASE_URL=http://localhost:3999/api nohup pnpm -F @repo/web exec next start -p 3002 > "$RUNNER_TEMP/outage.log" 2>&1 &
           for _ in $(seq 1 60); do
-            if curl -sf http://localhost:3000/api/v1/health >/dev/null && curl -sf http://localhost:3001/login >/dev/null; then
+            if curl -sf http://localhost:3000/api/v1/health >/dev/null && curl -sf http://localhost:3001/login >/dev/null &&
+              curl -sf http://localhost:3002/login >/dev/null; then
               exit 0
             fi
             sleep 2
           done
           echo "the apps did not become ready"
-          tail -n 80 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/web.log" || true
+          tail -n 80 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/web.log" "$RUNNER_TEMP/outage.log" || true
           exit 1
 
       - name: Prove the changed features
@@ -171,6 +174,7 @@ jobs:
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         env:
           APP_PROVE_WEB_MODE: production
+          APP_PROVE_UNAVAILABLE_URL: http://localhost:3002
         run: pnpm app:prove --changed --start --video
 
       - name: Collect the results
@@ -181,6 +185,8 @@ jobs:
           FEATURE_MAP_OUTCOME: ${{ steps.map.outcome }}
           ACCESS_OUTCOME: ${{ steps.access.outcome }}
           PROOF_OUTCOME: ${{ steps.proof.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/evidence-report.mjs collect
 
       # The accounts and the database in these traces die with this runner.
@@ -209,7 +215,7 @@ jobs:
     name: Post the evidence
     needs: [changes, evidence]
     if: >-
-      ${{ !cancelled() && needs.evidence.result != 'skipped' &&
+      ${{ !cancelled() && needs.changes.result == 'success' &&
       github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -228,6 +234,7 @@ jobs:
           node-version: 22.22.1
 
       - name: Download the summary
+        if: ${{ needs.evidence.result != 'skipped' }}
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: evidence-summary
@@ -240,4 +247,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           PROOF_URL: ${{ needs.evidence.outputs.proof-url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Replaces earlier results when a later push removed what they covered.
+          NOTHING_TO_PROVE: ${{ needs.evidence.result == 'skipped' }}
         run: node scripts/evidence-report.mjs publish

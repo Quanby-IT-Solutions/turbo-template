@@ -9,6 +9,7 @@
  */
 import { execFileSync } from "node:child_process"
 import {
+	appendFileSync,
 	existsSync,
 	mkdirSync,
 	readdirSync,
@@ -21,8 +22,8 @@ import { fileURLToPath } from "node:url"
 
 /**
  * @typedef {{ id: string, status: string, failedStep: string | null }} Proof
- * @typedef {{ total: number, passed: number, failed: number, failures: string[] }} Access
- * @typedef {{ web: { ran: boolean, features: Proof[] } | null, access: { ran: boolean, summary: Access | null } | null, featureMap: string }} Evidence
+ * @typedef {{ ok: boolean, total: number, passed: number, failed: number, failures: string[] }} Access
+ * @typedef {{ web: { ran: boolean, features: Proof[] } | null, access: { ran: boolean, passed: boolean, summary: Access | null } | null, featureMap: string }} Evidence
  */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -65,11 +66,13 @@ export function collectProofs(dir) {
  */
 export function summarizeAccess(report) {
 	const jest =
-		/** @type {{ numTotalTests?: number, numPassedTests?: number, numFailedTests?: number, testResults?: Array<{ assertionResults: Array<{ status: string, fullName: string }> }> } | null} */ (
+		/** @type {{ success?: boolean, numTotalTests?: number, numPassedTests?: number, numFailedTests?: number, testResults?: Array<{ assertionResults: Array<{ status: string, fullName: string }> }> } | null} */ (
 			report
 		)
 	if (!jest?.numTotalTests) return null
 	return {
+		// Also false for a broken hook or suite, which fails no individual test.
+		ok: jest.success === true,
 		total: jest.numTotalTests,
 		passed: jest.numPassedTests ?? 0,
 		failed: jest.numFailedTests ?? 0,
@@ -86,10 +89,13 @@ const code = (/** @type {string} */ text) => `\`${text.replace(/[`|\r\n]/g, " ")
 
 /**
  * @param {Evidence} evidence
- * @param {{ run: string, proof?: string }} links
+ * @param {{ run: string, proof?: string, sha?: string }} links
  */
 export function renderEvidence(evidence, links) {
-	const lines = [`From [this CI run](${links.run}).`]
+	// The result files are written by the pull request's code, so nothing in them
+	// reaches the text unquoted or unchecked.
+	const commit = links.sha ? ` for commit ${code(links.sha.slice(0, 7))}` : ""
+	const lines = [`From [this CI run](${links.run})${commit}.`]
 	if (evidence.featureMap === "failed") {
 		lines.push(
 			"",
@@ -104,7 +110,8 @@ export function renderEvidence(evidence, links) {
 		if (web.features.length) {
 			lines.push("| Feature | Result | Failed step |", "|---|---|---|")
 			for (const f of web.features) {
-				lines.push(`| ${code(f.id)} | ${f.status} | ${f.failedStep ? code(f.failedStep) : ""} |`)
+				const status = f.status === "passed" ? "passed" : "failed"
+				lines.push(`| ${code(f.id)} | ${status} | ${f.failedStep ? code(f.failedStep) : ""} |`)
 			}
 		}
 		if (links.proof) lines.push("", `[Screenshots, traces and videos](${links.proof})`)
@@ -114,7 +121,11 @@ export function renderEvidence(evidence, links) {
 		const summary = access.summary
 		if (!summary) lines.push("The access suite did not finish. See the run log.")
 		else {
-			lines.push(`${summary.passed} passed, ${summary.failed} failed, of ${summary.total}.`)
+			if (!access.passed || !summary.ok) lines.push("**Failed.**")
+			const count = (/** @type {number} */ value) => Number(value) || 0
+			lines.push(
+				`${count(summary.passed)} passed, ${count(summary.failed)} failed, of ${count(summary.total)}.`
+			)
 			for (const name of summary.failures.slice(0, 20)) lines.push(`- ${code(name)}`)
 		}
 	}
@@ -130,7 +141,7 @@ export function renderEvidence(evidence, links) {
 export function updateBody(body, evidence) {
 	const block = `${START}\n${evidence}\n${END}`
 	const from = body.indexOf(START)
-	const to = body.indexOf(END)
+	const to = body.indexOf(END, from)
 	// Sliced, not `replace`d: `$&` in the evidence must stay literal.
 	if (from !== -1 && to > from) return body.slice(0, from) + block + body.slice(to + END.length)
 	const before = body.trimEnd()
@@ -154,22 +165,43 @@ function collect() {
 						features,
 					}
 				: null,
-		access: API_TOUCHED === "true" ? { ran: finished(ACCESS_OUTCOME), summary } : null,
-		featureMap: FEATURE_MAP_OUTCOME === "failure" ? "failed" : "passed",
+		access:
+			API_TOUCHED === "true"
+				? { ran: finished(ACCESS_OUTCOME), passed: ACCESS_OUTCOME === "success", summary }
+				: null,
+		featureMap:
+			FEATURE_MAP_OUTCOME === "success"
+				? "passed"
+				: FEATURE_MAP_OUTCOME === "failure"
+					? "failed"
+					: "skipped",
 	}
 	mkdirSync(dirname(EVIDENCE_FILE), { recursive: true })
 	writeFileSync(EVIDENCE_FILE, JSON.stringify(evidence, null, "\t"))
+	// A fork's token cannot comment, so the run's own page carries the result.
+	const { GITHUB_STEP_SUMMARY, RUN_URL, HEAD_SHA } = process.env
+	if (GITHUB_STEP_SUMMARY && RUN_URL) {
+		appendFileSync(
+			GITHUB_STEP_SUMMARY,
+			`${renderEvidence(evidence, { run: RUN_URL, sha: HEAD_SHA })}\n`
+		)
+	}
 }
 
 /** @param {string[]} args */
 const gh = args => execFileSync("gh", args, { encoding: "utf8" })
 
 function publish() {
-	const { GH_REPO, PR_NUMBER, RUN_URL, PROOF_URL } = process.env
+	const { GH_REPO, PR_NUMBER, RUN_URL, PROOF_URL, HEAD_SHA, NOTHING_TO_PROVE } = process.env
 	if (!GH_REPO || !PR_NUMBER || !RUN_URL) throw new Error("Set GH_REPO, PR_NUMBER and RUN_URL")
 	const evidence = /** @type {Evidence | null} */ (readJson(EVIDENCE_FILE))
-	if (!evidence) throw new Error("No evidence was collected")
-	const text = renderEvidence(evidence, { run: RUN_URL, proof: PROOF_URL || undefined })
+	const nothing = NOTHING_TO_PROVE === "true"
+	if (!evidence && !nothing) throw new Error("No evidence was collected")
+	const links = { run: RUN_URL, proof: PROOF_URL || undefined, sha: HEAD_SHA }
+	const text = evidence
+		? renderEvidence(evidence, links)
+		: `${renderEvidence({ web: null, access: null, featureMap: "passed" }, links)}\n\nNothing here needs proof: no web app or API change.`
+	mkdirSync(dirname(EVIDENCE_FILE), { recursive: true })
 	const file = join(dirname(EVIDENCE_FILE), "text.md")
 	const send = (
 		/** @type {string} */ method,
@@ -186,8 +218,10 @@ function publish() {
 		"--paginate",
 		`repos/${GH_REPO}/issues/${PR_NUMBER}/comments`,
 		"--jq",
-		`.[] | select(.user.type == "Bot" and (.body | startswith("${COMMENT}"))) | .id`,
+		`.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("${COMMENT}"))) | .id`,
 	]).split("\n")[0]
+	// Only results that already exist can be stale.
+	if (nothing && !existing) return
 	if (existing) send("PATCH", `repos/${GH_REPO}/issues/comments/${existing}`, comment)
 	else send("POST", `repos/${GH_REPO}/issues/${PR_NUMBER}/comments`, comment)
 

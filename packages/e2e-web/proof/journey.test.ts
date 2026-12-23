@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { featureMap } from "../feature-map.ts"
 import { advancedJourneys } from "./advanced-journeys.ts"
 import { coreJourneys } from "./core-journeys.ts"
-import { createRecorder, establishSession, initialRole } from "./journey.ts"
+import { captureSettled, createRecorder, establishSession, initialRole } from "./journey.ts"
 
 const feature = featureMap.find(entry => entry.id === "public-home")!
 const succeed = async () => {}
@@ -118,4 +118,37 @@ void test("logout journeys never read or install even a valid shared session", a
 void test("each mapped feature has exactly one registered journey", () => {
 	const registered = [...Object.keys(coreJourneys), ...Object.keys(advancedJourneys)]
 	assert.deepEqual(registered.sort(), featureMap.map(entry => entry.id).sort())
+})
+
+void test("takes the screenshot again when the page navigates during it", async () => {
+	const calls: string[] = []
+	await captureSettled({
+		waitForLoadState: () => Promise.resolve(void calls.push("load")),
+		screenshot: () => {
+			calls.push("shot")
+			return calls.length < 4
+				? Promise.reject(new Error("page.screenshot: Execution context was destroyed"))
+				: Promise.resolve()
+		},
+	})
+	assert.deepEqual(calls, ["load", "shot", "load", "shot"])
+})
+
+void test("does not retry any other screenshot failure, or retry for ever", async () => {
+	const failing = (message: string) => {
+		let shots = 0
+		const page = {
+			waitForLoadState: () => Promise.resolve(),
+			screenshot: () => {
+				shots++
+				return Promise.reject(new Error(message))
+			},
+		}
+		return async () => {
+			await assert.rejects(captureSettled(page), { message })
+			return shots
+		}
+	}
+	assert.equal(await failing("disk full")(), 1)
+	assert.equal(await failing("Execution context was destroyed")(), 5)
 })

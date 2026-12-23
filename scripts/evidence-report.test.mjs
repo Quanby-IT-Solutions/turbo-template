@@ -60,6 +60,7 @@ describe("the access suite summary", () => {
 			],
 		}
 		assert.deepEqual(summarizeAccess(jest), {
+			ok: false,
 			total: 3,
 			passed: 2,
 			failed: 1,
@@ -149,6 +150,76 @@ describe("the comment", () => {
 	})
 })
 
+describe("what must never read as a pass", () => {
+	const summary = (/** @type {boolean} */ ok) => ({
+		ok,
+		total: 2,
+		passed: 2,
+		failed: 0,
+		failures: [],
+	})
+	const render = (/** @type {unknown} */ access) =>
+		renderEvidence(
+			/** @type {import("./evidence-report.mjs").Evidence} */ ({
+				web: null,
+				access,
+				featureMap: "passed",
+			}),
+			links
+		)
+
+	it("says failed when a hook or a suite broke while every test passed", () => {
+		assert.equal(
+			summarizeAccess({
+				success: false,
+				numTotalTests: 2,
+				numPassedTests: 2,
+				numFailedTests: 0,
+				testResults: [],
+			})?.ok,
+			false
+		)
+		assert.match(render({ ran: true, passed: false, summary: summary(true) }), /\*\*Failed\.\*\*/)
+		assert.match(render({ ran: true, passed: true, summary: summary(false) }), /\*\*Failed\.\*\*/)
+		assert.doesNotMatch(render({ ran: true, passed: true, summary: summary(true) }), /Failed/)
+	})
+
+	it("does not echo a result field as markup", () => {
+		const text = renderEvidence(
+			/** @type {import("./evidence-report.mjs").Evidence} */ (
+				/** @type {unknown} */ ({
+					web: { ran: true, features: [{ id: "a", status: "@you | ok", failedStep: null }] },
+					access: {
+						ran: true,
+						passed: true,
+						summary: { ok: true, total: "@me", passed: 1, failed: 0, failures: [] },
+					},
+					featureMap: "passed",
+				})
+			),
+			links
+		)
+		assert.doesNotMatch(text, /@you|@me/)
+		assert.match(text, /`a` \| failed/)
+	})
+
+	it("names the commit it proved", () => {
+		const text = renderEvidence(
+			{ web: null, access: null, featureMap: "passed" },
+			{ ...links, sha: "0123456789abcdef" }
+		)
+		assert.match(text, /commit `0123456`/)
+	})
+
+	it("replaces a section whose closing marker also appears earlier", () => {
+		const body =
+			"<!-- evidence:end -->\n\n## Evidence\n\n<!-- evidence:start -->\nold\n<!-- evidence:end -->"
+		const updated = updateBody(body, "new")
+		assert.equal(updated.match(/evidence:start/g)?.length, 1)
+		assert.doesNotMatch(updated, /old/)
+	})
+})
+
 describe("filling the PR description", () => {
 	const section = "<!-- evidence:start -->\nold\n<!-- evidence:end -->"
 
@@ -195,11 +266,24 @@ describe("the workflow", () => {
 		assert.ok(text.indexOf("pnpm -F @repo/web start") < text.indexOf("pnpm app:prove --changed"))
 	})
 
+	// The outage journeys need a second web app whose session service is unreachable.
+	it("gives the outage journeys their second app", () => {
+		assert.match(workflow(), /APP_PROVE_UNAVAILABLE_URL: http:\/\/localhost:3002/)
+		assert.match(workflow(), /INTERNAL_API_BASE_URL=http:\/\/localhost:3999\/api/)
+	})
+
 	it("gives write access to the commenting job alone", () => {
 		const jobs = workflow().split(/^ {2}(?=[a-z-]+:$)/m)
 		const writers = jobs.filter(job => /pull-requests: write/.test(job))
 		assert.equal(writers.length, 1)
 		assert.match(writers[0] ?? "", /^comment:/)
+	})
+
+	it("replaces old results when there is nothing left to prove, and reports forks in the run", () => {
+		assert.match(workflow(), /NOTHING_TO_PROVE/)
+		assert.match(workflow(), /HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/)
+		assert.match(read("scripts/evidence-report.mjs"), /GITHUB_STEP_SUMMARY/)
+		assert.match(read("scripts/evidence-report.mjs"), /github-actions\[bot\]/)
 	})
 
 	it("pins every action to a commit", () => {

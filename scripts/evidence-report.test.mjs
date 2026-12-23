@@ -187,6 +187,14 @@ describe("the workflow", () => {
 		assert.match(workflow(), /actions\/upload-artifact@[0-9a-f]{40}/)
 	})
 
+	// The service worker journeys exist only in a production build.
+	it("starts a production build once, before proving", () => {
+		const text = workflow()
+		assert.match(text, /turbo run build --filter=@repo\/backend --filter=@repo\/web/)
+		assert.ok(text.indexOf("pnpm -F @repo/web start") !== -1)
+		assert.ok(text.indexOf("pnpm -F @repo/web start") < text.indexOf("pnpm app:prove --changed"))
+	})
+
 	it("gives write access to the commenting job alone", () => {
 		const jobs = workflow().split(/^ {2}(?=[a-z-]+:$)/m)
 		const writers = jobs.filter(job => /pull-requests: write/.test(job))

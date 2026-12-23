@@ -132,10 +132,10 @@ jobs:
           pnpm db:seed
           pnpm db:seed:e2e
 
-      - name: Build backend
+      - name: Production build
         id: build
         if: ${{ !cancelled() }}
-        run: pnpm turbo run build --filter=@repo/backend
+        run: pnpm turbo run build --filter=@repo/backend --filter=@repo/web
 
       - name: Access suite
         id: access
@@ -148,9 +148,29 @@ jobs:
         if: ${{ !cancelled() && needs.changes.outputs.web == 'true' && steps.build.outcome == 'success' }}
         run: pnpm --filter @repo/e2e-web exec playwright install --with-deps chromium
 
+      # Started here so each feature's run reuses them instead of rebuilding.
+      - name: Start the apps
+        id: start
+        if: ${{ !cancelled() && needs.changes.outputs.web == 'true' && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          nohup pnpm -F @repo/backend start > "$RUNNER_TEMP/backend.log" 2>&1 &
+          nohup pnpm -F @repo/web start > "$RUNNER_TEMP/web.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/v1/health >/dev/null && curl -sf http://localhost:3001/login >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "the apps did not become ready"
+          tail -n 80 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/web.log" || true
+          exit 1
+
       - name: Prove the changed features
         id: proof
-        if: ${{ !cancelled() && needs.changes.outputs.web == 'true' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        env:
+          APP_PROVE_WEB_MODE: production
         run: pnpm app:prove --changed --start --video
 
       - name: Collect the results

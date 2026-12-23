@@ -19,7 +19,7 @@ const context = {
 	runUrl: "https://x/runs/1",
 	artifactUrl: "https://x/artifacts/2",
 }
-const ok = { journeys: "success", property: "success", perf: "success" }
+const ok = { ready: "success", journeys: "success", property: "success", perf: "success" }
 
 /** @param {Record<string, unknown>} files */
 function workspace(files) {
@@ -80,7 +80,7 @@ function withRun(
 
 describe("collecting a post-deploy run", () => {
 	it("finds every distinct failure and lists what ran and what did not", () => {
-		withRun(files, { journeys: "failure", property: "failure", perf: "failure" }, run => {
+		withRun(files, { ...ok, journeys: "failure" }, run => {
 			assert.deepEqual(
 				run.failures.map(f => `${f.feature}: ${f.step}`),
 				[
@@ -96,7 +96,7 @@ describe("collecting a post-deploy run", () => {
 	})
 
 	it("reports a stage that failed without leaving any result", () => {
-		withRun({}, { journeys: "failure", property: "failure", perf: "failure" }, run => {
+		withRun({}, { ...ok, journeys: "failure", property: "failure", perf: "failure" }, run => {
 			assert.deepEqual(
 				run.failures.map(f => f.feature),
 				["journeys", "ui-property", "performance"]
@@ -105,11 +105,86 @@ describe("collecting a post-deploy run", () => {
 	})
 
 	it("does not call a stage that never ran a clean one", () => {
-		withRun({}, { journeys: "skipped", property: "success", perf: "success" }, run => {
+		withRun({}, { ...ok, journeys: "skipped" }, run => {
 			assert.deepEqual(
 				run.failures.map(f => f.feature),
 				["journeys"]
 			)
+		})
+	})
+
+	it("files one failure when the environment was not ready, not one per stage", () => {
+		const outcomes = {
+			ready: "failure",
+			journeys: "skipped",
+			property: "skipped",
+			perf: "skipped",
+		}
+		withRun({}, outcomes, run => {
+			assert.deepEqual(
+				run.failures.map(f => f.feature),
+				["environment"]
+			)
+		})
+	})
+
+	it("files one failure when most journeys failed", () => {
+		const many = Object.fromEntries(
+			Array.from({ length: 12 }, (_, i) => [
+				`.artifacts/proof/f${i}/run-a/summary.json`,
+				summary(`f${i}`, i < 8 ? "failed" : "passed"),
+			])
+		)
+		withRun(many, { ...ok, journeys: "failure" }, run => {
+			assert.equal(run.failures.length, 1)
+			assert.equal(run.failures[0]?.feature, "journeys")
+			assert.equal(run.failures[0]?.detail.length, 8)
+		})
+	})
+
+	it("names the broken invariant and keeps the seed and counterexample", () => {
+		const report = (/** @type {string} */ message) => ({
+			".artifacts/post-deploy/property.json": {
+				suites: [
+					{
+						specs: [
+							{
+								title: "todos",
+								ok: false,
+								tests: [{ results: [{ error: { message } }] }],
+							},
+						],
+					},
+				],
+			},
+		})
+		const message =
+			"Property failed after 3 tests\n{ seed: 42 }\nstep 2 add: rows equal created minus deleted"
+		/** @type {string[]} */
+		const prints = []
+		for (const text of [
+			message,
+			message.replace("step 2 add", "step 5 toggle"),
+			"console errors",
+		]) {
+			withRun(report(text), { ...ok, property: "failure" }, run => {
+				const [failure] = run.failures
+				assert.ok(failure)
+				prints.push(fingerprint(failure))
+				if (text === message) assert.match(failure.detail.join("\n"), /seed: 42/)
+			})
+		}
+		assert.equal(prints[0], prints[1])
+		assert.notEqual(prints[0], prints[2])
+	})
+
+	it("lists journeys that only passed on a retry", () => {
+		const flaky = {
+			".artifacts/proof/login/run-a/summary.json": { ...summary("login", "passed"), attempt: 1 },
+		}
+		withRun(flaky, ok, run => {
+			assert.deepEqual(run.flaky, ["login"])
+			assert.match(renderRunSummary(run, { seconds: 1, sha: "a", issues: [] }), /retry: login/)
 		})
 	})
 
@@ -148,6 +223,12 @@ describe("an issue", () => {
 		assert.equal(fingerprint(failure), fingerprint({ ...failure, detail: ["other"] }))
 		assert.notEqual(fingerprint(failure), fingerprint({ ...failure, step: "Open it." }))
 		assert.match(fingerprint(failure), /^[0-9a-f]{12}$/)
+	})
+
+	it("also removes a secret that was encoded on the way", () => {
+		const secret = 'ab+c/d="e"'
+		const text = `${encodeURIComponent(secret)} ${JSON.stringify(secret)}`
+		assert.doesNotMatch(redact(text, [secret]), /ab/)
 	})
 
 	it("ignores blank secrets rather than blanking the text", () => {
@@ -234,7 +315,7 @@ describe("filing", () => {
 describe("the job summary", () => {
 	it("records the journeys run, the skipped ones, failures and the duration", () => {
 		const text = renderRunSummary(
-			{ ran: ["login", "todos"], skipped: ["retry-dashboard"], failures: [] },
+			{ ran: ["login", "todos"], skipped: ["retry-dashboard"], flaky: [], failures: [] },
 			{ seconds: 754, sha: context.sha, issues: [] }
 		)
 		assert.match(text, /2 journeys run/)
@@ -281,6 +362,22 @@ describe("the workflow", () => {
 			if (!line.includes("vars.STAGING_")) continue
 			assert.match(line, /\|\| needs\.plan\.outputs\.target != 'staging' && 'http/, line)
 		}
+	})
+
+	it("starts nothing until staging is reachable with the limits the run needs", () => {
+		assert.match(workflow(), /id: ready/)
+		assert.match(workflow(), /x-ratelimit-limit/)
+		assert.equal(workflow().match(/steps\.ready\.outcome == 'success'/g)?.length, 3)
+		assert.match(workflow(), /READY_OUTCOME: \$\{\{ steps\.ready\.outcome \}\}/)
+		assert.doesNotMatch(workflow(), /E2E_ALLOW_DEFAULT_THROTTLE/)
+	})
+
+	it("skips a deployed commit that predates it, and runs against staging only from staging", () => {
+		assert.match(workflow(), /test -f scripts\/post-deploy-report\.mjs/)
+		assert.match(workflow(), /github\.ref == 'refs\/heads\/staging'/)
+		assert.match(workflow(), /--retries=0/)
+		assert.match(workflow(), /inputs\.target \|\| 'staging'/)
+		assert.match(workflow(), /if: \$\{\{ always\(\)/)
 	})
 
 	it("creates issues only for staging, with a read-only token and pinned actions", () => {

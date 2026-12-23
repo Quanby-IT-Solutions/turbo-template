@@ -5,9 +5,17 @@
 #   secrets    STAGING_E2E_ADMIN_PASSWORD, STAGING_E2E_TEST_PASSWORD,
 #              STAGING_E2E_TEST_PASSWORD_B (24+ characters each, all different),
 #              STAGING_ARTIFACT_KEY, LINEAR_API_KEY
+#   backend    THROTTLE_LIMIT=5000 and THROTTLE_STRICT_LIMIT=1000 on staging only.
+#              With the production defaults the journeys and the property test hit
+#              429, so the run stops and files one "environment" issue instead.
 #   accounts   seeded once, against the staging database, with the same passwords:
-#              SEED_TARGET=staging DATABASE_URL=... E2E_ADMIN_PASSWORD=... \
-#              E2E_TEST_PASSWORD=... E2E_TEST_PASSWORD_B=... pnpm -F @repo/db seed:staging
+#              SEED_TARGET=staging STAGING_DATABASE_HOST=<host> DATABASE_URL=... \
+#              E2E_ADMIN_PASSWORD=... E2E_TEST_PASSWORD=... E2E_TEST_PASSWORD_B=... \
+#              pnpm -F @repo/db seed:staging
+#
+# Performance is compared once a baseline is stored. After a good run, decrypt
+# the traces and, in a pull request:
+#   PERF_BASELINE=staging pnpm -F @repo/e2e-web perf adopt .artifacts/performance/results.json
 #
 # A pull request that changes this run, and a manual run with target "local",
 # rehearse it against a throwaway stack. A rehearsal reads no secret and prints
@@ -39,7 +47,7 @@ on:
       - "packages/e2e-web/perf/**"
 
 concurrency:
-  group: post-deploy-${{ github.event.pull_request.number || 'staging' }}
+  group: post-deploy-${{ github.event.pull_request.number || inputs.target || 'staging' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -58,6 +66,13 @@ jobs:
     outputs:
       target: ${{ steps.target.outputs.target }}
     steps:
+      # A manual run tests the branch it is started from, so only staging's own
+      # branch may be pointed at staging.
+      - name: Staging is tested from the staging branch
+        if: ${{ inputs.target == 'staging' && !(github.ref == 'refs/heads/staging') }}
+        run: |
+          echo "Start a staging run from the staging branch."
+          exit 1
       - id: target
         env:
           TARGET: ${{ github.event_name == 'workflow_run' && 'staging' || inputs.target || 'local' }}
@@ -67,7 +82,7 @@ jobs:
     name: Explore the deployment
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 110
     services:
       # Only a rehearsal uses it.
       postgres:
@@ -92,7 +107,6 @@ jobs:
       E2E_ADMIN_EMAIL: staging-e2e-admin@turbo-template.local
       E2E_TEST_EMAIL: staging-e2e-user-a@turbo-template.local
       E2E_TEST_EMAIL_B: staging-e2e-user-b@turbo-template.local
-      E2E_ALLOW_DEFAULT_THROTTLE: "1"
     steps:
       - name: Checkout the deployed commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -100,22 +114,35 @@ jobs:
           ref: ${{ env.BUILD_SHA }}
           persist-credentials: false
 
+      # This file always comes from the default branch, the commit from staging.
+      - name: Does the deployed commit have this run
+        id: has
+        run: |
+          if test -f scripts/post-deploy-report.mjs; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The deployed commit predates the post-deploy run. Nothing to do."
+          fi
+
       - name: Setup pnpm
+        if: ${{ steps.has.outputs.run == 'true' }}
         uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.27.0
 
       - name: Setup Node
+        if: ${{ steps.has.outputs.run == 'true' }}
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22.22.1
           cache: pnpm
 
       - name: Install
+        if: ${{ steps.has.outputs.run == 'true' }}
         run: pnpm install --frozen-lockfile
 
       - name: Staging accounts and addresses
-        if: ${{ needs.plan.outputs.target == 'staging' }}
+        if: ${{ steps.has.outputs.run == 'true' && needs.plan.outputs.target == 'staging' }}
         env:
           ADMIN: ${{ needs.plan.outputs.target == 'staging' && secrets.STAGING_E2E_ADMIN_PASSWORD || '' }}
           USER_A: ${{ needs.plan.outputs.target == 'staging' && secrets.STAGING_E2E_TEST_PASSWORD || '' }}
@@ -134,7 +161,7 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Throwaway accounts and secrets for a rehearsal
-        if: ${{ needs.plan.outputs.target != 'staging' }}
+        if: ${{ steps.has.outputs.run == 'true' && needs.plan.outputs.target != 'staging' }}
         run: |
           set -euo pipefail
           new() { openssl rand -base64 32 | tr -d '\n'; }
@@ -159,15 +186,15 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build and seed the rehearsal stack
-        if: ${{ needs.plan.outputs.target != 'staging' }}
+        if: ${{ steps.has.outputs.run == 'true' && needs.plan.outputs.target != 'staging' }}
         run: |
           set -euo pipefail
           pnpm db:seed
-          SEED_TARGET=staging pnpm -F @repo/db seed:staging
+          SEED_TARGET=staging STAGING_DATABASE_HOST=localhost pnpm -F @repo/db seed:staging
           pnpm turbo run build --filter=@repo/backend --filter=@repo/web
 
       - name: Start the rehearsal stack
-        if: ${{ needs.plan.outputs.target != 'staging' }}
+        if: ${{ steps.has.outputs.run == 'true' && needs.plan.outputs.target != 'staging' }}
         run: |
           set -euo pipefail
           nohup pnpm -F @repo/backend start > "$RUNNER_TEMP/backend.log" 2>&1 &
@@ -185,18 +212,31 @@ jobs:
           exit 1
 
       - name: Install Playwright chromium
+        if: ${{ steps.has.outputs.run == 'true' }}
         run: |
           pnpm turbo run build --filter=@repo/e2e-web^...
           pnpm --filter @repo/e2e-web exec playwright install --with-deps chromium
 
       - name: Start the clock
+        if: ${{ steps.has.outputs.run == 'true' }}
         run: |
           echo "STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
           echo "E2E_AUTH_API_URL=${NEXT_PUBLIC_API_BASE_URL%/}/v1/auth/" >> "$GITHUB_ENV"
 
+      - name: The deployment is up, with the limits this run needs
+        if: ${{ steps.has.outputs.run == 'true' }}
+        id: ready
+        run: |
+          set -euo pipefail
+          curl -sf --max-time 20 -o /dev/null "$BASE_URL/login" || { echo "The web app does not answer."; exit 1; }
+          # A 401 is fine: the limiter runs before authentication.
+          headers=$(curl -s --max-time 20 -o /dev/null -D - "${NEXT_PUBLIC_API_BASE_URL%/}/v1/me/permissions")
+          grep -qi '^x-ratelimit-limit: 5000' <<< "$headers" ||
+            { echo "The API does not answer with THROTTLE_LIMIT=5000. See the header of this workflow."; exit 1; }
+
       - name: Every feature-map journey
         id: journeys
-        if: ${{ !cancelled() }}
+        if: ${{ steps.has.outputs.run == 'true' && !cancelled() && steps.ready.outcome == 'success' }}
         timeout-minutes: 45
         env:
           APP_PROVE_WEB_MODE: production
@@ -204,7 +244,7 @@ jobs:
 
       - name: The UI property test, longer and seeded by this run
         id: property
-        if: ${{ !cancelled() }}
+        if: ${{ steps.has.outputs.run == 'true' && !cancelled() && steps.ready.outcome == 'success' }}
         timeout-minutes: 25
         env:
           E2E_NO_WEBSERVER: "1"
@@ -214,10 +254,11 @@ jobs:
         run: >-
           pnpm -F @repo/e2e-web exec playwright test --project=chromium-authenticated
           -g "todos under random user actions" --reporter=list,json --trace=retain-on-failure
+          --retries=0
 
       - name: Web performance against the staging baseline
         id: perf
-        if: ${{ !cancelled() }}
+        if: ${{ steps.has.outputs.run == 'true' && !cancelled() && steps.ready.outcome == 'success' }}
         timeout-minutes: 10
         env:
           PERF_BASELINE: staging
@@ -225,7 +266,7 @@ jobs:
 
       - name: Encrypt the traces
         id: encrypt
-        if: ${{ !cancelled() }}
+        if: ${{ always() && steps.has.outputs.run == 'true' }}
         run: |
           set -euo pipefail
           mkdir -p .artifacts packages/e2e-web/test-results
@@ -234,16 +275,18 @@ jobs:
 
       - name: Upload the encrypted traces
         id: upload
-        if: ${{ !cancelled() && steps.encrypt.outcome == 'success' }}
+        if: ${{ steps.has.outputs.run == 'true' && always() && steps.encrypt.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: post-deploy-traces
           path: post-deploy-traces.tar.gz.enc
           retention-days: 30
 
+      # always(), so a run that hit its time limit still says so.
       - name: Summarise, and file an issue for each new failure
-        if: ${{ !cancelled() }}
+        if: ${{ always() && steps.has.outputs.run == 'true' }}
         env:
+          READY_OUTCOME: ${{ steps.ready.outcome }}
           JOURNEYS_OUTCOME: ${{ steps.journeys.outcome }}
           PROPERTY_OUTCOME: ${{ steps.property.outcome }}
           PERF_OUTCOME: ${{ steps.perf.outcome }}

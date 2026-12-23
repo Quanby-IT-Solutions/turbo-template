@@ -176,8 +176,15 @@ void it("a first run lists its numbers and says nothing was compared", () => {
 	assert.match(table, /\| login \| lcp \| 300 \|/)
 })
 
-void it("the staging baseline uses the same thresholds as the local one", () => {
+void it("the staging baseline allows more noise than the local one", () => {
 	const read = (name: string) =>
-		JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")) as { thresholds: unknown }
-	assert.deepEqual(read("baseline.staging.json").thresholds, read("baseline.json").thresholds)
+		(
+			JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8")) as {
+				thresholds: { fail: number; floors: Record<string, number> }
+			}
+		).thresholds
+	const local = read("baseline.json")
+	const staging = read("baseline.staging.json")
+	assert.ok(staging.fail > local.fail)
+	for (const metric of ["lcp", "tbt"]) assert.ok(staging.floors[metric]! > local.floors[metric]!)
 })

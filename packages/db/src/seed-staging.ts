@@ -15,8 +15,9 @@ import { assertSeedAllowed, SeedRefusedError } from "./seed-guard.js"
  *
  * Separate from `pnpm db:seed` and `db:seed:e2e`, which are for local
  * databases: this one is meant for a remote database, so it demands an explicit
- * target, long distinct passwords, and never runs as production. It creates no
- * sample data and no other account.
+ * target, the staging database's host named a second time, long distinct
+ * passwords, and never runs as production. It creates no sample data and no
+ * other account.
  */
 export const STAGING_ACCOUNT_EMAILS = {
 	admin: "staging-e2e-admin@turbo-template.local",
@@ -49,6 +50,14 @@ export function prepareStagingSeed(env: NodeJS.ProcessEnv): StagingSeedPlan {
 	if (!databaseUrl) throw new Error("DATABASE_URL environment variable is not set")
 	if (env.SEED_TARGET !== "staging") {
 		throw new SeedRefusedError("Refusing to seed staging: set SEED_TARGET=staging.")
+	}
+	// NODE_ENV is often unset on an operator's machine, so the host has to be
+	// named as well: a pasted production URL does not match what was typed.
+	const { hostname } = new URL(databaseUrl)
+	if (env.STAGING_DATABASE_HOST?.trim() !== hostname || /prod/i.test(hostname)) {
+		throw new SeedRefusedError(
+			"Refusing to seed staging: set STAGING_DATABASE_HOST to the host in DATABASE_URL. A host named like production is always refused."
+		)
 	}
 	// Remote is the point here; production is still refused.
 	assertSeedAllowed({ nodeEnv: env.NODE_ENV, databaseUrl, allowRemote: true })

@@ -6,6 +6,7 @@ import { prepareStagingSeed, STAGING_ACCOUNT_EMAILS } from "./seed-staging.js"
 const env = {
 	SEED_TARGET: "staging",
 	DATABASE_URL: "postgres://seed@db.staging.example.com:5432/app",
+	STAGING_DATABASE_HOST: "db.staging.example.com",
 	E2E_ADMIN_PASSWORD: "a".repeat(32),
 	E2E_TEST_PASSWORD: "b".repeat(32),
 	E2E_TEST_PASSWORD_B: "c".repeat(32),
@@ -48,6 +49,23 @@ describe("staging seed", () => {
 	it("refuses two accounts that share a password", () => {
 		expect(() =>
 			prepareStagingSeed({ ...env, E2E_TEST_PASSWORD_B: env.E2E_TEST_PASSWORD })
+		).toThrow(SeedRefusedError)
+	})
+
+	it("refuses a database other than the host named as staging", () => {
+		for (const STAGING_DATABASE_HOST of [undefined, "", "other.example.com"]) {
+			expect(() => prepareStagingSeed({ ...env, STAGING_DATABASE_HOST })).toThrow(SeedRefusedError)
+		}
+	})
+
+	it("refuses a host that is named like production, even when confirmed", () => {
+		const host = "app-prod.abc.rds.amazonaws.com"
+		expect(() =>
+			prepareStagingSeed({
+				...env,
+				DATABASE_URL: `postgres://seed@${host}/app`,
+				STAGING_DATABASE_HOST: host,
+			})
 		).toThrow(SeedRefusedError)
 	})
 

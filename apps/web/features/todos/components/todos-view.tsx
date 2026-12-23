@@ -145,7 +145,7 @@ export function TodosView({ access }: TodosViewProps) {
 					{replay.hasErrors ? (
 						<p
 							className="text-destructive pt-2 text-xs"
-
+							role="alert"
 							data-testid="todo-replay-error"
 						>
 							{replay.message}

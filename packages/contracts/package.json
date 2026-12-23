@@ -34,6 +34,7 @@
 		"@vitest/coverage-v8": "^4.1.12",
 		"@vitest/ui": "^4.1.12",
 		"eslint": "catalog:",
+		"fast-check": "catalog:",
 		"prettier": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "^4.1.12"

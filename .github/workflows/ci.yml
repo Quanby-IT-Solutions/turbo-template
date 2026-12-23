@@ -294,6 +294,8 @@ jobs:
       # Same numbers as packages/e2e-web/backend-throttle.ts and the README.
       THROTTLE_LIMIT: 5000
       THROTTLE_TTL: 60000
+      # The todo property test creates and deletes faster than 10 a minute.
+      THROTTLE_STRICT_LIMIT: 1000
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

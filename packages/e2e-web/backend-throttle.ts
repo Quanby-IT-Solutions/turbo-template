@@ -10,13 +10,15 @@ import { e2eWarn } from "./log"
  */
 export const E2E_THROTTLE_LIMIT = 5000
 export const E2E_THROTTLE_TTL_MS = 60_000
+/** Ceiling for the per-route limiter on mutations. The production default stays 10. */
+export const E2E_STRICT_THROTTLE_LIMIT = 1000
 
 let warnedAboutDefaultThrottle = false
 
 export class E2eBackendThrottleError extends Error {
 	constructor(detail: string) {
 		super(
-			`${detail} Start the backend with THROTTLE_LIMIT=${E2E_THROTTLE_LIMIT} THROTTLE_TTL=${E2E_THROTTLE_TTL_MS} and leave that process up. Do not change the code defaults.`
+			`${detail} Start the backend with THROTTLE_LIMIT=${E2E_THROTTLE_LIMIT} THROTTLE_TTL=${E2E_THROTTLE_TTL_MS} THROTTLE_STRICT_LIMIT=${E2E_STRICT_THROTTLE_LIMIT} and leave that process up. Do not change the code defaults.`
 		)
 		this.name = "E2eBackendThrottleError"
 	}

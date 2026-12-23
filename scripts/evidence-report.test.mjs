@@ -313,6 +313,13 @@ describe("the workflow", () => {
 		assert.match(read("scripts/evidence-report.mjs"), /github-actions\[bot\]/)
 	})
 
+	it("still runs every later step when a page is missing from the feature map", () => {
+		const [, later = ""] = workflow().split("id: map\n")
+		const steps = (later.split("\n  comment:")[0] ?? "").split(/\n {6}(?:#.*\n {6})*- /).slice(1)
+		assert.ok(steps.length > 5)
+		for (const step of steps) assert.match(step, /if: \$\{\{ !cancelled\(\)/, step.split("\n")[0])
+	})
+
 	it("pins every action to a commit", () => {
 		for (const [, ref] of workflow().matchAll(/uses: \S+@(\S+)/g)) {
 			assert.match(ref ?? "", /^[0-9a-f]{40}$/)

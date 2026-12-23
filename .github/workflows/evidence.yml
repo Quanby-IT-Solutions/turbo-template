@@ -108,6 +108,7 @@ jobs:
         run: pnpm -F @repo/e2e-web test:feature-map
 
       - name: Generate ephemeral auth secret and e2e passwords
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           auth_secret="$(openssl rand -base64 32 | tr -d '\n')"

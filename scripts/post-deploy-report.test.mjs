@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { describe, it } from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { createRecorder } from "../packages/e2e-web/proof/journey.ts"
 import {
 	collectRun,
 	fileIssues,
@@ -36,8 +37,8 @@ const summary = (/** @type {string} */ id, /** @type {string} */ status) => ({
 	status,
 	failedStep: status === "passed" ? null : "Press Save.",
 	steps: [
-		{ name: "Open it.", status: "passed" },
-		{ name: "Press Save.", status },
+		{ title: "Open it.", status: "passed" },
+		{ title: "Press Save.", status },
 	],
 	consoleErrors: status === "passed" ? [] : ["boom hunter2-secret-value"],
 })
@@ -215,6 +216,20 @@ describe("collecting a post-deploy run", () => {
 			assert.deepEqual(run.flaky, ["login"])
 			assert.match(renderRunSummary(run, { seconds: 1, sha: "a", issues: [] }), /retry: login/)
 		})
+	})
+
+	it("lists the steps of a summary as the proof recorder writes it", async () => {
+		const recorder = createRecorder(
+			{ id: "todos", steps: ["Open it.", "Press Save."] },
+			async () => {}
+		)
+		await recorder.step(async () => {})
+		await assert.rejects(recorder.step(() => Promise.reject(new Error("no"))))
+		withRun(
+			{ ".artifacts/proof/todos/run-a/summary.json": recorder.summary },
+			{ ...ok, journeys: "failure" },
+			run => assert.deepEqual(run.failures[0]?.steps, ["passed: Open it.", "failed: Press Save."])
+		)
 	})
 
 	it("is clean when everything passed", () => {
@@ -399,6 +414,13 @@ describe("the workflow", () => {
 		assert.equal(workflow().match(/steps\.ready\.outcome == 'success'/g)?.length, 3)
 		assert.match(workflow(), /READY_OUTCOME: \$\{\{ steps\.ready\.outcome \}\}/)
 		assert.doesNotMatch(workflow(), /E2E_ALLOW_DEFAULT_THROTTLE/)
+	})
+
+	it("names a real commit as the build, also on a pull request", () => {
+		assert.match(
+			workflow(),
+			/BUILD_SHA: \$\{\{ github\.event\.workflow_run\.head_sha \|\| github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/
+		)
 	})
 
 	it("skips a deployed commit that predates it, and runs against staging only from staging", () => {

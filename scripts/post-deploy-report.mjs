@@ -69,7 +69,7 @@ function journeys(dir) {
 			feature: summary.featureId,
 			step: summary.failedStep ?? "unknown step",
 			steps: (summary.steps ?? []).map(
-				(/** @type {{ name: string, status: string }} */ s) => `${s.status}: ${s.name}`
+				(/** @type {{ title: string, status: string }} */ s) => `${s.status}: ${s.title}`
 			),
 			detail: (summary.consoleErrors ?? []).slice(0, 5),
 		})

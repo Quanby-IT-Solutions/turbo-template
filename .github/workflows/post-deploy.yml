@@ -99,7 +99,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      BUILD_SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
       BASE_URL: ${{ needs.plan.outputs.target == 'staging' && vars.STAGING_WEB_URL || needs.plan.outputs.target != 'staging' && 'http://localhost:3001' || '' }}
       NEXT_PUBLIC_API_BASE_URL: ${{ needs.plan.outputs.target == 'staging' && vars.STAGING_API_URL || needs.plan.outputs.target != 'staging' && 'http://localhost:3000/api' || '' }}
       NEXT_PUBLIC_APP_URL: ${{ needs.plan.outputs.target == 'staging' && vars.STAGING_WEB_URL || needs.plan.outputs.target != 'staging' && 'http://localhost:3001' || '' }}

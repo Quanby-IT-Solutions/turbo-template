@@ -402,10 +402,10 @@ From the repo root, with Postgres up. The suite's database is set up with
 pushed database, and each database uses one method (to switch to migrations,
 start from an empty database). Start the backend with the e2e limiter
 and leave that process running across repeated suite runs. Production defaults
-stay 100 requests per 60000 ms.
+stay 100 requests per 60000 ms, and 10 on the strict limiter for mutations.
 
 ```bash
-THROTTLE_LIMIT=5000 THROTTLE_TTL=60000 pnpm --filter @repo/backend start
+THROTTLE_LIMIT=5000 THROTTLE_TTL=60000 THROTTLE_STRICT_LIMIT=1000 pnpm --filter @repo/backend start
 ```
 
 Then:
@@ -442,6 +442,11 @@ advertised limit and continues, and backend-throttler 429s are expected.
 Leave it unset for a normal run. A local run that starts within 61 seconds
 of the previous one waits out the rest of that gap so the auth limiter can
 idle. `E2E_SKIP_IDLE_GAP=1` skips that wait.
+
+The todo property test runs random sequences of user actions against `/todos`.
+It is seeded and short by default. `E2E_PROPERTY_RUNS` (default 4) sets how many
+sequences run and `E2E_PROPERTY_SEED` picks a different set. A failure prints
+the seed and the action sequence.
 
 `apps/web/.env` (from `apps/web/.env.example`) must set
 `NEXT_PUBLIC_API_BASE_URL` before the web build. Playwright starts that build

@@ -314,10 +314,9 @@ export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
 export function scrubSentryTelemetry<T>(telemetry: T): T {
 	const walk = (value: unknown, key: string, depth: number): unknown => {
 		if (typeof value === "string") {
-			if (key === "url.query" || key === "http.query") {
-				return value.startsWith("?") ? sanitizeLogUrl(value) : (scrubQueryString(value) as string)
-			}
-			return value.includes("?") ? sanitizeLogUrl(value) : value
+			if (bareQueryKeys.has(key) && !value.startsWith("?")) return scrubQueryString(value)
+			// Word by word: a query starts at the first "?" of a URL, not of the sentence.
+			return value.replace(/\S*\?\S*/g, word => sanitizeLogUrl(word) ?? "")
 		}
 		if (!value || typeof value !== "object" || depth >= MAX_TELEMETRY_DEPTH) return value
 		if (Array.isArray(value)) return value.map(item => walk(item, key, depth + 1))
@@ -327,6 +326,9 @@ export function scrubSentryTelemetry<T>(telemetry: T): T {
 	}
 	return walk(telemetry, "", 0) as T
 }
+
+/** Keys whose value can be a query with no leading "?". */
+const bareQueryKeys = new Set<string>(["url.query", ...BREADCRUMB_QUERY_KEYS])
 
 /** Traces nest deeper than error events: `contexts.trace.data` and `spans[].data`. */
 const MAX_TELEMETRY_DEPTH = 8

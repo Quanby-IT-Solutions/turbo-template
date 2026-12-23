@@ -283,13 +283,13 @@ npx playwright show-report
 
 CI checks three things against a production build. Limits and baselines are data files in `packages/e2e-web/perf`.
 
-| Check                                                                 | Command                              | Stored in       | Fails when                         |
-| --------------------------------------------------------------------- | ------------------------------------ | --------------- | ---------------------------------- |
-| Client JavaScript per route (gzipped)                                 | `pnpm -F @repo/e2e-web perf bundle`  | `budgets.json`  | A route is over budget or has none |
-| LCP, CLS and total blocking time for the critical feature-map entries | `pnpm -F @repo/e2e-web perf vitals`  | `baseline.json` | 25% worse (warns at 10%)           |
-| API p50 and p95 latency                                               | `pnpm -F @repo/e2e-web perf latency` | `baseline.json` | 25% worse (warns at 10%)           |
+| Check                                                                 | Command                              | Stored in       | Fails when                                   |
+| --------------------------------------------------------------------- | ------------------------------------ | --------------- | -------------------------------------------- |
+| Client JavaScript per route (gzipped)                                 | `pnpm -F @repo/e2e-web perf bundle`  | `budgets.json`  | A route is over budget or has none           |
+| LCP, CLS and total blocking time for the critical feature-map entries | `pnpm -F @repo/e2e-web perf vitals`  | `baseline.json` | 25% worse and above the floor (warns at 10%) |
+| API p50 and p95 latency                                               | `pnpm -F @repo/e2e-web perf latency` | `baseline.json` | 25% worse and above the floor (warns at 10%) |
 
-Changes smaller than a metric's floor in `baseline.json` are treated as noise. `vitals` and `latency` need the built apps running and the seeded e2e accounts.
+A warning fires past 10% however small the change. A failure also needs the change to exceed the metric's floor in `baseline.json`, because timings of a few milliseconds move more than 25% between runners on identical code. `vitals` and `latency` need the built apps running and the seeded e2e accounts.
 
 Numbers change only through a pull request that says why. Take them from a CI run, not a laptop: download its `performance-results` artifact and run `pnpm -F @repo/e2e-web perf adopt <path>/results.json`.
 

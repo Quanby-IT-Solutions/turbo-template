@@ -43,6 +43,16 @@ describe("scrubSentryTelemetry", () => {
 		expect(scrubbed.request.url).toContain("/reset-password?")
 	})
 
+	it("removes a token from a bare query and from a URL that follows a question mark", () => {
+		const scrubbed = scrubSentryTelemetry({
+			data: { query: "token=live-token", query_string: "?token=live-token" },
+			description: `Retry? GET ${url}`,
+		})
+
+		expect(JSON.stringify(scrubbed)).not.toContain("live-token")
+		expect(scrubbed.description).toContain("Retry? GET https://app.example/reset-password?")
+	})
+
 	it("leaves text without a query alone", () => {
 		const span = { description: "ui.paint", data: { value: 12, path: "/todos" } }
 		expect(scrubSentryTelemetry(span)).toEqual(span)

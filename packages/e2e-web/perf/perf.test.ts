@@ -28,10 +28,14 @@ void describe("compare", () => {
 		assert.equal(statusOf(1700, 2000), "improved")
 	})
 
-	void it("ignores a change smaller than the metric's floor", () => {
-		assert.equal(statusOf(300, 150), "ok")
-		assert.equal(statusOf(9, 5, "p50"), "ok")
+	void it("only warns, and does not fail, below the metric's floor", () => {
+		assert.equal(statusOf(300, 150), "warn")
+		assert.equal(statusOf(9, 5, "p50"), "warn")
 		assert.equal(statusOf(20, 5, "p50"), "fail")
+	})
+
+	void it("does not count a fall below the floor as an improvement", () => {
+		assert.equal(statusOf(50, 150), "ok")
 	})
 
 	void it("flags a measurement that has no baseline", () => {

@@ -5,7 +5,10 @@ export type Thresholds = {
 	/** Relative growth that warns, and relative growth that fails. */
 	warn: number
 	fail: number
-	/** Smallest absolute change that counts, per metric, to ride out runner noise. */
+	/**
+	 * Smallest absolute change, per metric, that can fail a run or count as an
+	 * improvement, to ride out runner noise. A warning needs no floor.
+	 */
 	floors: Record<string, number>
 }
 
@@ -21,10 +24,9 @@ export type Row = {
 
 function judge(current: number, baseline: number, floor: number, thresholds: Thresholds): Status {
 	const change = current - baseline
-	if (Math.abs(change) <= floor) return "ok"
-	if (change > baseline * thresholds.fail) return "fail"
+	if (change > floor && change > baseline * thresholds.fail) return "fail"
 	if (change > baseline * thresholds.warn) return "warn"
-	return -change > baseline * thresholds.warn ? "improved" : "ok"
+	return -change > floor && -change > baseline * thresholds.warn ? "improved" : "ok"
 }
 
 export function compare(

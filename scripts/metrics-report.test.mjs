@@ -5,6 +5,7 @@ import {
 	commentDensity,
 	countEscapes,
 	countGuardrails,
+	diffPerformance,
 	monthWindows,
 	renderReport,
 	revertCount,
@@ -196,6 +197,75 @@ describe("summarizeCi", () => {
 			summarizeCi(timed, [], 5, { truncatedAt: 1000 }).incomplete,
 			"over 1000 runs; only the first 1000 read"
 		)
+	})
+})
+
+describe("diffPerformance", () => {
+	const thresholds = { warn: 0.1, fail: 0.25, floors: { lcp: 200, p95: 15 } }
+	const before = {
+		thresholds,
+		bundle: { "/a": 1000, "/b": 1000, "/c": 1000 },
+		vitals: { login: { lcp: 2000 } },
+		latency: { "health.check": { p95: 20 } },
+	}
+
+	it("lists what got better and what got worse", () => {
+		const after = {
+			thresholds,
+			bundle: { "/a": 900, "/b": 1100, "/c": 1005 },
+			vitals: { login: { lcp: 1500 } },
+			latency: { "health.check": { p95: 60 } },
+		}
+		assert.deepEqual(diffPerformance(before, after), {
+			improvements: ["client JS /a: 1000 -> 900 (-10%)", "login lcp: 2000 -> 1500 (-25%)"],
+			regressions: ["client JS /b: 1000 -> 1100 (+10%)", "health.check p95: 20 -> 60 (+200%)"],
+		})
+	})
+
+	it("ignores noise below the metric's floor", () => {
+		const after = { ...before, latency: { "health.check": { p95: 30 } } }
+		assert.deepEqual(diffPerformance(before, after), { improvements: [], regressions: [] })
+	})
+
+	it("compares only what both runs measured", () => {
+		assert.deepEqual(diffPerformance(before, { thresholds, bundle: { "/new": 5 } }), {
+			improvements: [],
+			regressions: [],
+		})
+	})
+})
+
+describe("renderReport performance", () => {
+	const base = {
+		label: "2026-11",
+		prs: null,
+		reverts: null,
+		guardrails: null,
+		escapes: null,
+		comments: null,
+		ci: null,
+	}
+
+	it("shows both the improvements and the regressions", () => {
+		const performance = {
+			improvements: ["client JS /a: 1000 -> 900 (-10%)"],
+			regressions: ["login lcp: 2000 -> 2600 (+30%)"],
+		}
+		const text = renderReport([{ ...base, performance }], new Date())
+		assert.ok(text.includes("| Performance improvements / regressions | 1 / 1 |"))
+		assert.match(text, /\*\*Performance improvements\*\*.*\n\n- client JS \/a/)
+		assert.match(text, /\*\*Performance regressions\*\*.*\n\n- login lcp/)
+	})
+
+	it("says so when a side is empty", () => {
+		const performance = { improvements: [], regressions: [] }
+		const text = renderReport([{ ...base, performance }], new Date())
+		assert.match(text, /\*\*Performance regressions\*\*.*\n\nnone/)
+	})
+
+	it("says not yet measured without two runs to compare", () => {
+		const text = renderReport([{ ...base, performance: null }], new Date())
+		assert.ok(text.includes("| Performance improvements / regressions | not yet measured |"))
 	})
 })
 

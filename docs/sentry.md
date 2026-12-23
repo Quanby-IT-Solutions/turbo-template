@@ -129,7 +129,7 @@ dispatched from `instrumentation.ts`). All three share the gate and scrubbers in
 | `NEXT_PUBLIC_SENTRY_ENABLED` | Build env | unset (off) | Browser master switch. Accepts `true`/`false`/`1`/`0`; empty is normalised to unset so an unconfigured Docker build still validates. |
 | `NEXT_PUBLIC_SENTRY_DSN` | Build env | unset | Browser DSN. Public by nature — a write-only ingest key shipped to every visitor. |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Build env | falls back to `SENTRY_ENVIRONMENT`, then `NODE_ENV` | Browser environment tag. When only `SENTRY_ENVIRONMENT` is set, `next.config.ts` projects it onto this key at build time so client and server tag events identically. |
-| `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | Build env | `0` | The sampling knob for **all three** web runtimes — server and edge read this build-time value too, not the runtime `SENTRY_TRACES_SAMPLE_RATE`. Bounded 0–1 at validation: Sentry reads out-of-range values as "sample everything", which is a billing incident rather than an error. |
+| `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | Build env | unset: browser `0.1`, server and edge `0` | The sampled browser page loads carry real-user web vitals (LCP, CLS, INP) to Sentry, when browser reporting is on. `0` turns that off. The sampling knob for **all three** web runtimes — server and edge read this build-time value too, not the runtime `SENTRY_TRACES_SAMPLE_RATE`. Bounded 0–1 at validation: Sentry reads out-of-range values as "sample everything", which is a billing incident rather than an error. |
 
 **Server and edge runtimes** (read at container start):
 

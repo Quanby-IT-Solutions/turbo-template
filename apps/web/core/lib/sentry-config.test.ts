@@ -2,12 +2,23 @@ import { describe, expect, it } from "vitest"
 
 import { REDACTED_VALUE } from "@repo/observability"
 
-import { scrubSentryBreadcrumb } from "./sentry-config"
+import { browserTracesSampleRate, scrubSentryBreadcrumb } from "./sentry-config"
 
 // The OAuth callback breadcrumb records the query the SDK already
 // parsed off the URL. `state` and `code` are credentials *as query parameters*,
 // so the structured field deny-list never sees them — only the query-parameter
 // list does.
+
+describe("browserTracesSampleRate", () => {
+	it("samples a low non-zero share of page loads when unset, so web vitals are reported", () => {
+		expect(browserTracesSampleRate(undefined)).toBe(0.1)
+	})
+
+	it("keeps a configured rate, including zero", () => {
+		expect(browserTracesSampleRate(0)).toBe(0)
+		expect(browserTracesSampleRate(0.5)).toBe(0.5)
+	})
+})
 
 describe("scrubSentryBreadcrumb", () => {
 	it("redacts credential query parameters in a parsed `query` object", () => {

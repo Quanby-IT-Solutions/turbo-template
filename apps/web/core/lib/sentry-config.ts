@@ -28,6 +28,14 @@ import { logger } from "@/core/lib/logger"
 import { env } from "@/env"
 
 /**
+ * The browser traces a share of page loads even when no rate is set, which is
+ * what carries real-user web vitals. Server and edge stay at 0 by default.
+ */
+export function browserTracesSampleRate(configured: number | undefined): number {
+	return configured ?? 0.1
+}
+
+/**
  * Structural check on a DSN: `https://<publicKey>@<host>/<projectId>`.
  *
  * Not a Sentry-side validation — it only catches the mistakes that would

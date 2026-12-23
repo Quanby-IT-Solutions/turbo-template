@@ -1,0 +1,15 @@
+{
+	"thresholds": {
+		"warn": 0.1,
+		"fail": 0.25,
+		"floors": { "lcp": 200, "cls": 0.05, "tbt": 100, "p50": 5, "p95": 15 }
+	},
+	"vitals": {},
+	"latency": {
+		"me.permissions": {},
+		"example.todo.list": {},
+		"ticket.list": {},
+		"rbac.users.list": {},
+		"health.check": {}
+	}
+}

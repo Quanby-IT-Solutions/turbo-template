@@ -25,7 +25,7 @@ const SECRET_VARIABLES = [
 
 /**
  * @typedef {{ feature: string, step: string, steps: string[], detail: string[] }} Failure
- * @typedef {{ ran: string[], skipped: string[], flaky: string[], failures: Failure[] }} Run
+ * @typedef {{ ran: string[], skipped: string[], flaky: string[], failures: Failure[], cancelled?: boolean }} Run
  * @typedef {{ sha: string, runUrl: string, artifactUrl?: string }} Context
  * @typedef {(query: string, variables: Record<string, unknown>) => Promise<any>} Gql
  */
@@ -133,6 +133,10 @@ export function collectRun(root, outcomes) {
 
 	const failures = []
 	const skipped = readJson(join(proof, "skipped.json")) ?? []
+	// Someone stopped the run. What it did not get to is not a finding.
+	if (Object.values(outcomes).includes("cancelled")) {
+		return { ran: web.ran, skipped, flaky: web.flaky, failures: [], cancelled: true }
+	}
 	// Nothing else could run, so their silence says nothing of its own.
 	if (outcomes.ready !== "success") {
 		return {
@@ -265,13 +269,15 @@ export function renderRunSummary(run, { seconds, sha, issues }) {
 			? ["", `Skipped, they need a deliberately broken app: ${run.skipped.join(", ")}.`]
 			: []),
 		"",
-		run.failures.length === 0
-			? "No failures."
-			: [
-					"| Failed | At |",
-					"|---|---|",
-					...run.failures.map(f => `| ${f.feature} | ${f.step} |`),
-				].join("\n"),
+		run.cancelled
+			? "Cancelled before it finished. Nothing was filed."
+			: run.failures.length === 0
+				? "No failures."
+				: [
+						"| Failed | At |",
+						"|---|---|",
+						...run.failures.map(f => `| ${f.feature} | ${f.step} |`),
+					].join("\n"),
 		...(issues.length
 			? [
 					"",

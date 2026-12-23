@@ -142,6 +142,35 @@ describe("collecting a post-deploy run", () => {
 		})
 	})
 
+	it("files nothing for a run someone cancelled", () => {
+		withRun({}, { ...ok, journeys: "cancelled", property: "skipped" }, run =>
+			assert.deepEqual(run.failures, [])
+		)
+		withRun({}, { ...ok, ready: "cancelled" }, run => {
+			assert.equal(run.cancelled, true)
+			assert.deepEqual(run.failures, [])
+			assert.match(renderRunSummary(run, { seconds: 1, sha: "a", issues: [] }), /Cancelled/)
+		})
+	})
+
+	it("keeps separate issues at five failures, and at exactly half", () => {
+		const many = (/** @type {number} */ total, /** @type {number} */ broken) =>
+			Object.fromEntries(
+				Array.from({ length: total }, (_, i) => [
+					`.artifacts/proof/f${i}/run-a/summary.json`,
+					summary(`f${i}`, i < broken ? "failed" : "passed"),
+				])
+			)
+		for (const [total, broken] of [
+			[6, 5],
+			[12, 6],
+		]) {
+			withRun(many(total ?? 0, broken ?? 0), { ...ok, journeys: "failure" }, run =>
+				assert.equal(run.failures.length, broken)
+			)
+		}
+	})
+
 	it("names the broken invariant and keeps the seed and counterexample", () => {
 		const report = (/** @type {string} */ message) => ({
 			".artifacts/post-deploy/property.json": {

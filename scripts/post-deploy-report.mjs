@@ -207,9 +207,9 @@ export function issueFor(failure, context, secrets) {
  * Creates one Triage issue per failure that has no open issue yet.
  * @param {Failure[]} failures
  * @param {Context} context
- * @param {{ gql: Gql, team: string, secrets: string[] }} linear
+ * @param {{ gql: Gql, team: string, secrets: string[], render?: typeof issueFor }} linear
  */
-export async function fileIssues(failures, context, { gql, team, secrets }) {
+export async function fileIssues(failures, context, { gql, team, secrets, render = issueFor }) {
 	const found = await gql(
 		`query Team($key: String!) {
 		   teams(filter: { key: { eq: $key } }) { nodes { id states { nodes { id type } } } }
@@ -243,7 +243,7 @@ export async function fileIssues(failures, context, { gql, team, secrets }) {
 			`mutation Create($input: IssueCreateInput!) {
 			   issueCreate(input: $input) { success issue { identifier } }
 			 }`,
-			{ input: { teamId: node.id, stateId: state.id, ...issueFor(failure, context, secrets) } }
+			{ input: { teamId: node.id, stateId: state.id, ...render(failure, context, secrets) } }
 		)
 		if (!result.issueCreate.success) throw new Error(`Linear did not create ${failure.feature}`)
 		filed.push({
@@ -293,7 +293,7 @@ export function renderRunSummary(run, { seconds, sha, issues }) {
 }
 
 /** @returns {Gql} */
-function linearApi(/** @type {string} */ key) {
+export function linearApi(/** @type {string} */ key) {
 	return async (query, variables) => {
 		const response = await fetch(API, {
 			method: "POST",

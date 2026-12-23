@@ -33,7 +33,7 @@ export default defineConfig({
 	reporter: "list",
 	workers: 1,
 	// As the e2e suite does. A journey that needed it is marked in the evidence.
-	retries: process.env.CI ? 1 : 0,
+	retries: process.env.CI ? 2 : 0,
 	timeout: 180_000,
 	webServer: start
 		? [

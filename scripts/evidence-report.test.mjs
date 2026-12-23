@@ -241,8 +241,8 @@ describe("a journey that only passed on a retry", () => {
 		}
 	})
 
-	it("comes from one retry in CI and none locally", () => {
-		assert.match(read("packages/e2e-web/proof.config.ts"), /retries: process\.env\.CI \? 1 : 0/)
+	it("comes from two retries in CI, as the e2e suite has, and none locally", () => {
+		assert.match(read("packages/e2e-web/proof.config.ts"), /retries: process\.env\.CI \? 2 : 0/)
 		assert.match(read("packages/e2e-web/proof/proof.spec.ts"), /attempt = info\.retry/)
 	})
 })

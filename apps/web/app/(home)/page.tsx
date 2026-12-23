@@ -21,7 +21,7 @@ export default async function Home() {
 						</>
 					) : (
 						<>
-							Welcome <span className="font-semibold">Colleagues!</span>
+							Welcome <span className="font-semibold">Everyone!</span>
 						</>
 					)}
 				</p>

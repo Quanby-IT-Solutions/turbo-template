@@ -360,6 +360,10 @@ describe("the workflow", () => {
 		assert.ok(step >= 30 && job - step >= 15, `step ${step}, job ${job}`)
 	})
 
+	it("lets the outage app call the backend, so its proof shows no blocked request", () => {
+		assert.match(workflow(), /CORS_ORIGINS: http:\/\/localhost:3001,http:\/\/localhost:3002\n/)
+	})
+
 	it("pins every action to a commit", () => {
 		for (const [, ref] of workflow().matchAll(/uses: \S+@(\S+)/g)) {
 			assert.match(ref ?? "", /^[0-9a-f]{40}$/)

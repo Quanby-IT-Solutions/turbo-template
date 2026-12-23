@@ -25,6 +25,17 @@ describe("arbitrariesFor", () => {
 		expect(id.invalid).toContain(0)
 	})
 
+	it("treats a non-object and a missing required key as invalid", () => {
+		const pair = arbitrariesFor(z.object({ name: z.string(), note: z.string().optional() }))
+		expect(pair.invalid).toEqual(expect.arrayContaining([null, "not-an-object"]))
+		expect(pair.invalid).toContainEqual({ note: "" })
+		expect(pair.invalid).not.toContainEqual({ name: "" })
+	})
+
+	it("fails loudly on array bounds rather than skipping them", () => {
+		expect(() => arbitrariesFor(z.array(z.string()).max(3))).toThrow(/No arbitrary/)
+	})
+
 	it("fails loudly on a type it cannot derive", () => {
 		expect(() => arbitrariesFor(z.bigint())).toThrow(/No arbitrary/)
 	})

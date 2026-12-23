@@ -266,8 +266,8 @@ test.describe("todos under random user actions", () => {
 			}),
 			{
 				examples: [[everyTodoAction]],
-				numRuns: Number(process.env.E2E_PROPERTY_RUNS ?? 4),
-				seed: Number(process.env.E2E_PROPERTY_SEED ?? 20260),
+				numRuns: Number(process.env.E2E_PROPERTY_RUNS) || 4,
+				seed: Number(process.env.E2E_PROPERTY_SEED) || 20260,
 				// Shrinking replays the browser many times; CI reports the first failure.
 				endOnFailure: !!process.env.CI,
 			}

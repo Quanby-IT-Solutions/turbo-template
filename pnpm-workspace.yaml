@@ -4,25 +4,26 @@ packages:
   - tooling/*
 
 catalog:
-  '@eslint/js': ^9.39.2
-  '@nestjs/common': ^11.2.7
-  '@nestjs/core': ^11.2.7
-  '@orpc/contract': ^1.15.7
-  '@orpc/nest': ^1.15.7
-  '@sentry/nestjs': ^10.70.0
-  '@sentry/nextjs': 10.75.2
-  '@t3-oss/env-core': ^0.13.10
-  '@t3-oss/env-nextjs': ^0.13.10
-  '@tailwindcss/postcss': ^4.3.3
-  '@tanstack/eslint-plugin-query': ^5.91.2
-  '@tanstack/react-form': ^1.27.7
-  '@tanstack/react-query': ^5.90.16
-  '@turbo/gen': ^2.11.9
-  '@types/node': ^22.19.3
-  '@types/pg': ^8.16.0
-  '@types/react': 19.2.7
-  '@types/react-dom': 19.2.3
+  # The Better Auth CLI (`pnpm auth:generate`). Keep it on the same version as better-auth.
   auth: 1.7.15
+  "@eslint/js": ^9.39.2
+  "@nestjs/common": ^11.2.7
+  "@nestjs/core": ^11.2.7
+  "@orpc/contract": ^1.15.7
+  "@orpc/nest": ^1.15.7
+  "@sentry/nestjs": ^10.70.0
+  "@sentry/nextjs": 10.75.2
+  "@tailwindcss/postcss": ^4.3.3
+  "@tanstack/eslint-plugin-query": ^5.91.2
+  "@tanstack/react-form": ^1.27.7
+  "@tanstack/react-query": ^5.90.16
+  "@t3-oss/env-core": ^0.13.10
+  "@t3-oss/env-nextjs": ^0.13.10
+  "@turbo/gen": ^2.11.9
+  "@types/node": ^22.19.3
+  "@types/pg": ^8.16.0
+  "@types/react": 19.2.7
+  "@types/react-dom": 19.2.3
   better-auth: 1.7.15
   dotenv: ^16.6.1
   drizzle-orm: 1.0.0-beta.20
@@ -43,17 +44,17 @@ catalog:
 
 catalogs:
   react19:
-    '@types/react': ^19.2.7
-    '@types/react-dom': ^19.2.3
+    "@types/react": ^19.2.7
+    "@types/react-dom": ^19.2.3
     react: 19.2.3
     react-dom: 19.2.3
 
 linkWorkspacePackages: true
 
 onlyBuiltDependencies:
-  - '@nestjs/core'
-  - '@scarf/scarf'
-  - '@swc/core'
+  - "@nestjs/core"
+  - "@scarf/scarf"
+  - "@swc/core"
   - argon2
   - better-sqlite3
   - core-js-pure
@@ -63,37 +64,55 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
-  '@graphql-tools/utils@<12.0.1': '>=12.0.1 <13'
-  '@next/eslint-plugin-next>fast-glob': npm:tinyglobby@^0.2.15
-  '@types/minimatch': 5.1.2
-  '@types/mssql': '-'
-  '@types/react': 19.2.7
-  '@types/react-dom': 19.2.3
-  ajv@>=8 <8.18.0: '>=8.18.0 <9'
-  argparse@>=1 <2>sprintf-js: '-'
-  body-parser@<2.4.0: '>=2.4.0 <3'
-  cross-spawn@>=7 <7.1.1: '>=7.1.1 <8'
-  dompurify@<3.5.0: '>=3.5.0 <4'
-  gel: '-'
-  glob@>=13 <13.0.7: '>=13.0.7 <14'
-  handlebars@<4.7.10: '>=4.7.10 <5'
-  http-cache-semantics@<4.3.0: '>=4.3.0 <5'
-  js-yaml@>=5 <5.4.1: '>=5.4.1 <5.5.0'
-  lodash@>=4 <4.18.0: '>=4.18.0 <5'
-  mssql: '-'
-  multer@<2.5.0: '>=2.5.0 <3'
-  picomatch@>=4 <4.0.4: '>=4.0.4 <5'
-  proxy-addr@<2.0.8: '>=2.0.8 <3'
-  terser@>=5 <5.51.3: '>=5.51.3 <6'
-  ws@>=7 <7.5.14: '>=7.5.14 <8'
-  ws@>=8 <8.23.0: '>=8.23.0 <9'
-  zod@>=4.0.0 <4.6.6: 4.6.6
+  "@types/minimatch": 5.1.2
+  "@types/mssql": "-"
+  "@types/react": 19.2.7
+  "@types/react-dom": 19.2.3
+  "argparse@>=1 <2>sprintf-js": "-"
+  "gel": "-"
+  "@graphql-tools/utils@<12.0.1": ">=12.0.1 <13"
+  "handlebars@<4.7.10": ">=4.7.10 <5"
+  "mssql": "-"
+  "proxy-addr@<2.0.8": ">=2.0.8 <3"
+  "picomatch@>=4 <4.0.4": ">=4.0.4 <5"
+  "ajv@>=8 <8.18.0": ">=8.18.0 <9"
+  "lodash@>=4 <4.18.0": ">=4.18.0 <5"
+  "js-yaml@>=5 <5.4.1": ">=5.4.1 <5.5.0"
+  "http-cache-semantics@<4.3.0": ">=4.3.0 <5"
+  "terser@>=5 <5.51.3": ">=5.51.3 <6"
+  "dompurify@<3.5.0": ">=3.5.0 <4"
+  "ws@>=7 <7.5.14": ">=7.5.14 <8"
+  "ws@>=8 <8.23.0": ">=8.23.0 <9"
+  "cross-spawn@>=7 <7.1.1": ">=7.1.1 <8"
+  # 13.0.7 ships the AbortSignal fix (GHSA-3g3m-2fjr-6pw4); the local patch
+  # below adds only the braceExpandMax fix that 13.x has no release for.
+  "glob@>=13 <13.0.7": ">=13.0.7 <14"
+  # No @nestjs/platform-express release depends on multer >=2.5.0 (11.2.8 and
+  # 12.2.0 both pin 2.4.0). Express 5.3.0 still accepts body-parser ^2.3.0, so
+  # a parent bump does not force both floors.
+  "body-parser@<2.4.0": ">=2.4.0 <3"
+  "multer@<2.5.0": ">=2.5.0 <3"
+  # @serwist/build and @serwist/turbopack 9.5.13 (latest) depend on zod 4.6.5.
+  # @better-auth/core and eslint-plugin-react-hooks accept zod 4.x below 4.6.6,
+  # and no current parent release raises that floor. Replaces drizzle-orm>zod 4.3.5.
+  "zod@>=4.0.0 <4.6.6": "4.6.6"
+  # The override below replaces @next/eslint-plugin-next's fast-glob with
+  # tinyglobby. While it is in place, settings.next.rootDir must be a wildcard
+  # pattern (e.g. "apps/*/"): a literal path makes the replacement scan the
+  # whole tree. Remove this override once @next/eslint-plugin-next stops
+  # pinning fast-glob 3.3.1, or when upstream ships a fix, and re-run lint
+  # after removing it.
+  "@next/eslint-plugin-next>fast-glob": "npm:tinyglobby@^0.2.15"
 
+# Local fixes for advisories with no usable upstream release. Each patch file
+# says what it changes; drop the entry once the dependency ships the fix.
+# glob@13.0.7 passes braceExpandMax to ignore patterns (the fix from glob
+# 14.0.6): 13.x gets no backport and every parent pins ^13.
 patchedDependencies:
   deepmerge@4.3.1: patches/deepmerge@4.3.1.patch
   glob@10.5.0: patches/glob@10.5.0.patch
   glob@13.0.7: patches/glob@13.0.7.patch
 
 publicHoistPattern:
-  - '@ianvs/prettier-plugin-sort-imports'
+  - "@ianvs/prettier-plugin-sort-imports"
   - prettier-plugin-tailwindcss

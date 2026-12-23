@@ -25,7 +25,10 @@ export function arbitrariesFor(schema: z.core.$ZodType): Arbitraries {
 	if (schema instanceof z.ZodNullable) {
 		return alsoAccepting(arbitrariesFor(schema.unwrap()), null)
 	}
-	if (schema instanceof z.ZodArray) return forArray(arbitrariesFor(schema.element))
+	if (schema instanceof z.ZodArray) {
+		if (schema.def.checks?.length) throw new Error("No arbitrary for array bounds")
+		return forArray(arbitrariesFor(schema.element))
+	}
 	throw new Error(`No arbitrary for Zod type "${schema._zod.def.type}"`)
 }
 
@@ -58,10 +61,14 @@ function forObject(shape: z.core.$ZodShape): Arbitraries {
 	const vary = (pick: (field: Arbitraries) => unknown[]) =>
 		fields.flatMap(([key, field]) => pick(field).map(value => ({ ...base, [key]: value })))
 
+	const missing = Object.entries(shape)
+		.filter(([, field]) => !z.safeParse(field, undefined).success)
+		.map(([key]) => Object.fromEntries(Object.entries(base).filter(([other]) => other !== key)))
+
 	return {
 		valid: fc.record(Object.fromEntries(fields.map(([key, field]) => [key, field.valid]))),
 		edges: [base, ...vary(field => field.edges)],
-		invalid: vary(field => field.invalid),
+		invalid: [null, "not-an-object", ...missing, ...vary(field => field.invalid)],
 	}
 }
 

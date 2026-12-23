@@ -1,5 +1,5 @@
 {
-	"extends": "@repo/tsconfig/tool",
+	"extends": "@quanby-it-solutions/tsconfig/tool",
 	"compilerOptions": {
 		"noEmit": true,
 		"lib": ["ES2024", "DOM", "DOM.Iterable"],

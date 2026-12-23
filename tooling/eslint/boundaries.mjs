@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import * as path from "node:path"
 
+import { PROJECT_ROOT } from "./project-root.mjs"
+
 /**
  * Workspace boundaries and dependency direction, in one table. Both lint rules
  * below and their messages read from it, so the map and the check cannot
@@ -17,7 +19,7 @@ import * as path from "node:path"
  */
 export const DEPENDENCY_TABLE = {
 	"apps/web": {
-		allow: ["@repo/contracts", "@repo/observability", "@repo/eslint-config"],
+		allow: ["@repo/contracts", "@repo/observability", "@quanby-it-solutions/eslint-config"],
 		reason:
 			"The web app ships to the browser; server-only code (database, auth, the backend) stays in apps/backend. Call the backend's API instead.",
 	},
@@ -27,13 +29,13 @@ export const DEPENDENCY_TABLE = {
 			"@repo/db",
 			"@repo/auth",
 			"@repo/observability",
-			"@repo/eslint-config",
+			"@quanby-it-solutions/eslint-config",
 		],
 		reason: "The backend uses the shared packages, never another app.",
 	},
 }
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..")
+const REPO_ROOT = PROJECT_ROOT
 const WORKSPACE = /^((?:apps|packages|tooling)\/[^/]+)(?:\/|$)/
 
 /** @param {string} file */
@@ -200,7 +202,18 @@ const workspaceImports = {
 	meta: {
 		type: "problem",
 		docs: { description: "Workspaces import each other only through @repo/* public exports" },
-		schema: [],
+		schema: [
+			{
+				type: "object",
+				properties: {
+					allow: {
+						type: "object",
+						additionalProperties: { type: "array", items: { type: "string" } },
+					},
+				},
+				additionalProperties: false,
+			},
+		],
 		messages: {
 			relativeOutOfWorkspace:
 				"Relative path '{{source}}' leaves {{workspace}}. Import from {{alias}} instead.",
@@ -215,7 +228,13 @@ const workspaceImports = {
 		const file = context.filename
 		const workspace = workspaceOf(file)
 		if (!workspace) return {}
-		const rule = DEPENDENCY_TABLE[workspace]
+		const base = DEPENDENCY_TABLE[workspace]
+		// Options extend the table; they never remove what it already allows.
+		/** @type {unknown} */
+		const raw = context.options[0]
+		const options = /** @type {{ allow?: Record<string, string[]> } | undefined} */ (raw)
+		const extra = options?.allow?.[workspace] ?? []
+		const rule = base && { ...base, allow: [...base.allow, ...extra] }
 		const isApp = (/** @type {string | undefined} */ dir) => Boolean(dir?.startsWith("apps/"))
 		const allowedByRule = (/** @type {string} */ source) =>
 			!rule || rule.allow.some(entry => source === entry || source.startsWith(`${entry}/`))

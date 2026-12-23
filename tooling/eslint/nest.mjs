@@ -12,6 +12,7 @@ import { rawRouteBan, routeReExportBan } from "./contract-first.mjs"
 import { namingRule } from "./conventions.mjs"
 import { eslintCommentRules } from "./disable-comments.mjs"
 import { backendEnvAccess, withProcessEnvImportBan } from "./env-access.mjs"
+import { PROJECT_ROOT } from "./project-root.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -20,7 +21,7 @@ import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
  */
 export const apiConfig = defineConfig(
 	// Ignore files not tracked by VCS and any config files
-	includeIgnoreFile(path.join(import.meta.dirname, "../../.gitignore")),
+	includeIgnoreFile(path.join(PROJECT_ROOT, ".gitignore")),
 	{ ignores: ["**/*.config.*"] },
 	{
 		files: ["**/*.js", "**/*.ts", "**/*.tsx", "**/*.mjs"],

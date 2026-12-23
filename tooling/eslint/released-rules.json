@@ -1,0 +1,201 @@
+{
+	"version": "1.0.0",
+	"presets": {
+		"next": {
+			"@eslint-community/eslint-comments/disable-enable-pair": ["[]"],
+			"@eslint-community/eslint-comments/no-unlimited-disable": ["[]"],
+			"@eslint-community/eslint-comments/no-unused-disable": ["[]"],
+			"@eslint-community/eslint-comments/no-use": [
+				"[{\"allow\":[\"eslint-disable\",\"eslint-disable-line\",\"eslint-disable-next-line\",\"eslint-enable\"]}]"
+			],
+			"@eslint-community/eslint-comments/require-description": ["[]"],
+			"@next/next/inline-script-id": ["[]"],
+			"@next/next/no-assign-module-variable": ["[]"],
+			"@next/next/no-document-import-in-page": ["[]"],
+			"@next/next/no-duplicate-head": ["[]"],
+			"@next/next/no-head-import-in-document": ["[]"],
+			"@next/next/no-script-component-in-head": ["[]"],
+			"@tanstack/query/exhaustive-deps": ["[]"],
+			"@tanstack/query/infinite-query-property-order": ["[]"],
+			"@tanstack/query/mutation-property-order": ["[]"],
+			"@tanstack/query/no-unstable-deps": ["[]"],
+			"@tanstack/query/no-void-query-fn": ["[]"],
+			"@tanstack/query/stable-query-client": ["[]"],
+			"@typescript-eslint/consistent-type-imports": [
+				"[{\"prefer\":\"type-imports\",\"fixStyle\":\"inline-type-imports\"}]"
+			],
+			"@typescript-eslint/no-explicit-any": ["[]"],
+			"@typescript-eslint/no-floating-promises": ["[]"],
+			"@typescript-eslint/no-misused-promises": ["[{\"checksVoidReturn\":{\"attributes\":false}}]"],
+			"@typescript-eslint/no-unsafe-argument": ["[]"],
+			"@typescript-eslint/no-unsafe-assignment": ["[]"],
+			"@typescript-eslint/no-unsafe-call": ["[]"],
+			"@typescript-eslint/no-unsafe-member-access": ["[]"],
+			"@typescript-eslint/no-unsafe-return": ["[]"],
+			"app-structure/no-barrel": ["[]"],
+			"app-structure/no-type-only-file": ["[]"],
+			"app-structure/thin-routes": ["[]"],
+			"boundaries/server-only": ["[]"],
+			"boundaries/workspace-imports": ["[]"],
+			"contract-first/no-raw-fetch": ["[]"],
+			"conventions/kebab-case-path": ["[]"],
+			"conventions/size-shorthand": ["[]"],
+			"effects/no-effect-outside-core": ["[]"],
+			"eqeqeq": ["[\"always\"]"],
+			"no-duplicate-imports": ["[{\"includeExports\":false,\"allowSeparateTypeImports\":false}]"],
+			"no-eval": ["[{\"allowIndirect\":false}]"],
+			"no-implied-eval": ["[]"],
+			"no-new-func": ["[]"],
+			"no-restricted-imports": [
+				"[{\"name\":\"process\",\"importNames\":[\"env\"],\"message\":\"Use `import { env } from '~/env'` instead to ensure validated types.\"}]"
+			],
+			"no-restricted-properties": [
+				"[{\"object\":\"process\",\"property\":\"env\",\"message\":\"Use `import { env } from '~/env'` instead to ensure validated types.\"}]"
+			],
+			"no-restricted-syntax": [
+				"[{\"selector\":\"TSAnyKeyword\",\"message\":\"Do not use `any`. Parse the value with the matching Zod schema from `@repo/contracts`, or type it `unknown` and narrow it. See tooling/eslint/type-safety.mjs.\"}]"
+			],
+			"no-return-await": ["[]"],
+			"no-script-url": ["[]"],
+			"no-unused-expressions": [
+				"[{\"allowShortCircuit\":false,\"allowTernary\":false,\"allowTaggedTemplates\":false,\"enforceForJSX\":false,\"ignoreDirectives\":false}]"
+			],
+			"no-var": ["[]"],
+			"no-warning-comments": [
+				"[{\"location\":\"start\",\"terms\":[\"todo\",\"fixme\",\"hack\",\"xxx\"],\"decoration\":[\"*\"]}]"
+			],
+			"object-shorthand": ["[]"],
+			"prefer-const": ["[{\"destructuring\":\"any\",\"ignoreReadBeforeAssign\":false}]"],
+			"prefer-template": ["[]"],
+			"react-hooks/component-hook-factories": ["[]"],
+			"react-hooks/config": ["[]"],
+			"react-hooks/error-boundaries": ["[]"],
+			"react-hooks/gating": ["[]"],
+			"react-hooks/globals": ["[]"],
+			"react-hooks/immutability": ["[]"],
+			"react-hooks/preserve-manual-memoization": ["[]"],
+			"react-hooks/purity": ["[]"],
+			"react-hooks/refs": ["[]"],
+			"react-hooks/rules-of-hooks": ["[]"],
+			"react-hooks/set-state-in-effect": ["[]"],
+			"react-hooks/set-state-in-render": ["[]"],
+			"react-hooks/static-components": ["[]"],
+			"react-hooks/use-memo": ["[]"],
+			"react/display-name": ["[]"],
+			"react/jsx-key": ["[]"],
+			"react/jsx-no-comment-textnodes": ["[]"],
+			"react/jsx-no-duplicate-props": ["[]"],
+			"react/jsx-no-target-blank": ["[]"],
+			"react/jsx-no-undef": ["[]"],
+			"react/jsx-uses-react": ["[]"],
+			"react/jsx-uses-vars": ["[]"],
+			"react/no-danger-with-children": ["[]"],
+			"react/no-deprecated": ["[]"],
+			"react/no-direct-mutation-state": ["[]"],
+			"react/no-find-dom-node": ["[]"],
+			"react/no-is-mounted": ["[]"],
+			"react/no-render-return-value": ["[]"],
+			"react/no-string-refs": ["[]"],
+			"react/no-unescaped-entities": ["[]"],
+			"react/no-unknown-property": ["[]"],
+			"react/prop-types": ["[]"],
+			"react/require-render-return": ["[]"],
+			"timers/no-raw-timer": ["[]"],
+			"timers/no-zero-delay": ["[]"]
+		},
+		"nest": {
+			"@eslint-community/eslint-comments/disable-enable-pair": ["[]"],
+			"@eslint-community/eslint-comments/no-unlimited-disable": ["[]"],
+			"@eslint-community/eslint-comments/no-unused-disable": ["[]"],
+			"@eslint-community/eslint-comments/no-use": [
+				"[{\"allow\":[\"eslint-disable\",\"eslint-disable-line\",\"eslint-disable-next-line\",\"eslint-enable\"]}]"
+			],
+			"@eslint-community/eslint-comments/require-description": ["[]"],
+			"@typescript-eslint/consistent-type-imports": [
+				"[{\"prefer\":\"type-imports\",\"fixStyle\":\"inline-type-imports\"}]"
+			],
+			"@typescript-eslint/no-explicit-any": ["[]"],
+			"@typescript-eslint/no-floating-promises": ["[]"],
+			"@typescript-eslint/no-misused-promises": ["[{\"checksVoidReturn\":{\"attributes\":false}}]"],
+			"@typescript-eslint/no-unsafe-argument": ["[]"],
+			"@typescript-eslint/no-unsafe-assignment": ["[]"],
+			"@typescript-eslint/no-unsafe-call": ["[]"],
+			"@typescript-eslint/no-unsafe-member-access": ["[]"],
+			"@typescript-eslint/no-unsafe-return": ["[]"],
+			"access-marker/require-access-marker": ["[]"],
+			"app-structure/no-barrel": ["[]"],
+			"app-structure/no-type-only-file": ["[]"],
+			"boundaries/workspace-imports": ["[]"],
+			"contract-first/no-raw-routes": ["[]", "[{\"reExportsOnly\":true}]"],
+			"conventions/kebab-case-path": ["[]"],
+			"eqeqeq": ["[\"always\"]"],
+			"no-duplicate-imports": ["[{\"includeExports\":false,\"allowSeparateTypeImports\":false}]"],
+			"no-eval": ["[{\"allowIndirect\":false}]"],
+			"no-implied-eval": ["[]"],
+			"no-new-func": ["[]"],
+			"no-restricted-imports": [
+				"[{\"paths\":[{\"name\":\"@thallesp/nestjs-better-auth\",\"importNames\":[\"Roles\",\"OrgRoles\",\"UserHasPermission\",\"MemberHasPermission\"],\"message\":\"This app has one permission system. Use @RequirePermissions(\\\"resource:action\\\") from @/shared/decorators/require-permissions.decorator.\"},{\"name\":\"@thallesp/nestjs-better-auth\",\"importNames\":[\"Public\"],\"message\":\"Public is a deprecated alias. Use @AllowAnonymous() for anonymous routes, or @RequirePermissions(\\\"resource:action\\\") for protected ones.\"},{\"name\":\"@thallesp/nestjs-better-auth\",\"importNames\":[\"Optional\"],\"message\":\"Optional is an alias. Use @OptionalAuth() for routes open to anonymous callers, or @RequirePermissions(\\\"resource:action\\\") for protected ones.\"},{\"name\":\"node:process\",\"importNames\":[\"env\"],\"message\":\"Read env through the validated config: `import { env } from \\\"@/config/env.config\\\"`. Code that runs before config loads (Sentry, OpenTelemetry) uses `readBootEnv()` from `@/config/boot-env`.\"},{\"name\":\"process\",\"importNames\":[\"env\"],\"message\":\"Read env through the validated config: `import { env } from \\\"@/config/env.config\\\"`. Code that runs before config loads (Sentry, OpenTelemetry) uses `readBootEnv()` from `@/config/boot-env`.\"}]}]"
+			],
+			"no-restricted-properties": [
+				"[{\"object\":\"process\",\"property\":\"env\",\"message\":\"Read env through the validated config: `import { env } from \\\"@/config/env.config\\\"`. Code that runs before config loads (Sentry, OpenTelemetry) uses `readBootEnv()` from `@/config/boot-env`.\"},{\"object\":\"globalThis\",\"property\":\"process\",\"message\":\"Read env through the validated config: `import { env } from \\\"@/config/env.config\\\"`. Code that runs before config loads (Sentry, OpenTelemetry) uses `readBootEnv()` from `@/config/boot-env`.\"}]"
+			],
+			"no-restricted-syntax": [
+				"[{\"selector\":\"TSAnyKeyword\",\"message\":\"Do not use `any`. Parse the value with the matching Zod schema from `@repo/contracts`, or type it `unknown` and narrow it. See tooling/eslint/type-safety.mjs.\"}]"
+			],
+			"no-return-await": ["[]"],
+			"no-script-url": ["[]"],
+			"no-unused-expressions": [
+				"[{\"allowShortCircuit\":false,\"allowTernary\":false,\"allowTaggedTemplates\":false,\"enforceForJSX\":false,\"ignoreDirectives\":false}]"
+			],
+			"no-var": ["[]"],
+			"no-warning-comments": [
+				"[{\"location\":\"start\",\"terms\":[\"todo\",\"fixme\",\"hack\",\"xxx\"],\"decoration\":[\"*\"]}]"
+			],
+			"object-shorthand": ["[]"],
+			"prefer-const": ["[{\"destructuring\":\"any\",\"ignoreReadBeforeAssign\":false}]"],
+			"prefer-template": ["[]"]
+		},
+		"pkg": {
+			"@eslint-community/eslint-comments/disable-enable-pair": ["[]"],
+			"@eslint-community/eslint-comments/no-unlimited-disable": ["[]"],
+			"@eslint-community/eslint-comments/no-unused-disable": ["[]"],
+			"@eslint-community/eslint-comments/no-use": [
+				"[{\"allow\":[\"eslint-disable\",\"eslint-disable-line\",\"eslint-disable-next-line\",\"eslint-enable\"]}]"
+			],
+			"@eslint-community/eslint-comments/require-description": ["[]"],
+			"@typescript-eslint/consistent-type-imports": [
+				"[{\"prefer\":\"type-imports\",\"fixStyle\":\"inline-type-imports\"}]"
+			],
+			"@typescript-eslint/no-explicit-any": ["[]"],
+			"@typescript-eslint/no-floating-promises": ["[]"],
+			"@typescript-eslint/no-misused-promises": ["[{\"checksVoidReturn\":{\"attributes\":false}}]"],
+			"@typescript-eslint/no-unsafe-argument": ["[]"],
+			"@typescript-eslint/no-unsafe-assignment": ["[]"],
+			"@typescript-eslint/no-unsafe-call": ["[]"],
+			"@typescript-eslint/no-unsafe-member-access": ["[]"],
+			"@typescript-eslint/no-unsafe-return": ["[]"],
+			"boundaries/workspace-imports": ["[]"],
+			"conventions/kebab-case-path": ["[]"],
+			"eqeqeq": ["[\"always\"]"],
+			"no-duplicate-imports": ["[{\"includeExports\":false,\"allowSeparateTypeImports\":false}]"],
+			"no-eval": ["[{\"allowIndirect\":false}]"],
+			"no-implied-eval": ["[]"],
+			"no-new-func": ["[]"],
+			"no-restricted-syntax": [
+				"[{\"selector\":\"TSAnyKeyword\",\"message\":\"Do not use `any`. Parse the value with the matching Zod schema from `@repo/contracts`, or type it `unknown` and narrow it. See tooling/eslint/type-safety.mjs.\"}]"
+			],
+			"no-return-await": ["[]"],
+			"no-script-url": ["[]"],
+			"no-unused-expressions": [
+				"[{\"allowShortCircuit\":false,\"allowTernary\":false,\"allowTaggedTemplates\":false,\"enforceForJSX\":false,\"ignoreDirectives\":false}]"
+			],
+			"no-var": ["[]"],
+			"no-warning-comments": [
+				"[{\"location\":\"start\",\"terms\":[\"todo\",\"fixme\",\"hack\",\"xxx\"],\"decoration\":[\"*\"]}]"
+			],
+			"object-shorthand": ["[]"],
+			"prefer-const": ["[{\"destructuring\":\"any\",\"ignoreReadBeforeAssign\":false}]"],
+			"prefer-template": ["[]"]
+		}
+	}
+}

@@ -96,6 +96,13 @@ Agent instructions are managed with [Ruler](https://github.com/intellectronica/r
 - After you change a rule or add, edit, or remove a skill, run `pnpm dlx @intellectronica/ruler apply`. It regenerates `AGENTS.md`, `CLAUDE.md`, `.clinerules`, and each agent's skills directory.
 - The generated files are gitignored. Edit the sources in `.ruler/`, not the generated files.
 
+## Shared presets
+
+The ESLint, Prettier and TypeScript presets in `tooling/` are published as
+versioned packages, so a project built from this template gets new guardrails by
+bumping a version. Installing, upgrading, the versioning policy and how to
+propose a guardrail are in [tooling/eslint/README.md](tooling/eslint/README.md#using-the-presets-in-your-project).
+
 ## Contributing
 
 Develop from [Quick Start](#quick-start). Open pull requests against `dev`. Keep commit messages and pull request text factual. This is a public template. Flutter is required only for mobile tests; `pnpm test` runs without it.

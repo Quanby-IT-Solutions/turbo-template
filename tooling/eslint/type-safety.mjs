@@ -1,5 +1,7 @@
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import * as path from "node:path"
+
+import { PROJECT_ROOT } from "./project-root.mjs"
 
 /**
  * Type-safety rules shared by every preset (nest, next, pkg).
@@ -57,130 +59,33 @@ const UNSAFE_RULES = new Set(
 	)
 )
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..")
+const REPO_ROOT = PROJECT_ROOT
 
-// Reasons, so each entry says why the test cannot type the value itself.
-const MOCK = "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
-const MATCHER = "asymmetric matchers (`expect.any`, `expect.objectContaining`) return `any`"
-const BODY = "supertest `res.body` and `JSON.parse` results are `any`"
-const REQUIRE = "`require()` after `jest.resetModules()` returns `any`"
-const EVENT = "captured Sentry events are read as loose records to assert on nested fields"
+/** The project's data file, at its root. A preset release never carries one. */
+export const ALLOWLIST_FILE = "type-safety-allowlist.json"
 
 /**
  * Test files allowed to break the `no-unsafe-*` / `no-explicit-any` rules,
- * keyed by workspace (path from the repo root). Product code is never listed:
+ * keyed by workspace (path from the project root). Product code is never listed:
  * `typeSafetyTestAllowlist` throws on a non-test file, a missing file, a rule
  * outside the unsafe set, or an empty reason, so a bad entry fails lint.
  *
  * Remove an entry once its file is typed. New test code should type its mocks
- * (`jest.fn<Fn>()`, `vi.fn<Fn>()`) instead of joining this list.
+ * (`jest.fn<Fn>()`, `vi.fn<Fn>()`) instead of joining the list.
+ *
+ * @param {string} projectRoot
+ * @returns {Record<string, Array<{ file: string, rules: string[], reason: string }>>}
  */
-export const TYPE_SAFETY_TEST_ALLOWLIST = {
-	"apps/backend": [
-		{
-			file: "src/common/auth-body-limit.spec.ts",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access"],
-			reason: `${MATCHER}; ${BODY}`,
-		},
-		{
-			file: "src/common/filters/client-request-error.spec.ts",
-			rules: ["no-unsafe-member-access"],
-			reason: MOCK,
-		},
-		{
-			file: "src/common/filters/http-exception.filter.spec.ts",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: `${MOCK}; ${MATCHER}`,
-		},
-		{
-			file: "src/common/filters/sentry-exception.filter.spec.ts",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: `${MOCK}; ${MATCHER}`,
-		},
-		{
-			file: "src/common/redis/redis.module.spec.ts",
-			rules: ["no-unsafe-assignment", "no-unsafe-return"],
-			reason: `${MOCK}; ${MATCHER}`,
-		},
-		{ file: "src/config/request-id.spec.ts", rules: ["no-unsafe-member-access"], reason: BODY },
-		{
-			file: "src/config/sentry-request-id.spec.ts",
-			rules: ["no-explicit-any", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: `${EVENT}; ${BODY}`,
-		},
-		{
-			file: "src/instrument.spec.ts",
-			rules: ["no-explicit-any", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: `${MOCK}; ${EVENT}`,
-		},
-		{
-			file: "src/modules/v1/tickets/tickets.controller.spec.ts",
-			rules: ["no-unsafe-return"],
-			reason: MOCK,
-		},
-		{
-			file: "src/shared/guards/rbac.guard.spec.ts",
-			rules: ["no-unsafe-member-access"],
-			reason: REQUIRE,
-		},
-		{
-			file: "src/shared/guards/session-auth.guard.spec.ts",
-			rules: ["no-unsafe-return"],
-			reason: MOCK,
-		},
-		{
-			file: "src/shared/guards/throttler-proxy.guard.spec.ts",
-			rules: ["no-unsafe-member-access", "no-unsafe-return"],
-			reason: `${MOCK}; ${BODY}`,
-		},
-	],
-	"apps/web": [
-		{
-			file: "core/components/feature-preview-badge.test.tsx",
-			rules: ["no-unsafe-return"],
-			reason: MOCK,
-		},
-		{ file: "features/auth/api/session.hooks.test.tsx", rules: ["no-unsafe-return"], reason: MOCK },
-		{
-			file: "features/auth/forgot-password/api/forgot-password.hooks.test.tsx",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: MOCK,
-		},
-		{
-			file: "features/auth/login/api/login.hooks.test.tsx",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: MOCK,
-		},
-		{
-			file: "features/auth/register/api/register.hooks.test.tsx",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: MOCK,
-		},
-		{
-			file: "features/auth/reset-password/api/reset-password.hooks.test.tsx",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: MOCK,
-		},
-		{
-			file: "features/auth/verify-email/api/verify-email.hooks.test.tsx",
-			rules: ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
-			reason: MOCK,
-		},
-		{
-			file: "services/analytics/analytics-identity-stamp.test.tsx",
-			rules: ["no-unsafe-return"],
-			reason: MOCK,
-		},
-		{
-			file: "services/better-auth/auth-server.test.ts",
-			rules: ["no-unsafe-assignment"],
-			reason: MATCHER,
-		},
-	],
-	"packages/auth": [
-		{ file: "src/mailer/transport-factory.spec.ts", rules: ["no-unsafe-assignment"], reason: MOCK },
-	],
+export function loadTestAllowlist(projectRoot) {
+	const file = path.join(projectRoot, ALLOWLIST_FILE)
+	if (!existsSync(file)) return {}
+	const data = /** @type {unknown} */ (JSON.parse(readFileSync(file, "utf8")))
+	return /** @type {Record<string, Array<{ file: string, rules: string[], reason: string }>>} */ (
+		data
+	)
 }
+
+export const TYPE_SAFETY_TEST_ALLOWLIST = loadTestAllowlist(PROJECT_ROOT)
 
 /**
  * Config blocks that switch off the listed rules for one workspace's

@@ -432,6 +432,22 @@ describe("a repeated review correction becomes a guardrail", () => {
 		expect(form.match(/required:\s*true/g)?.length ?? 0).toBeGreaterThanOrEqual(4)
 	})
 
+	it("the guardrail form takes a proposal from a project built from the template", () => {
+		const form = read(".github/ISSUE_TEMPLATE/guardrail.yml")
+		expect(form).toContain("id: source-project")
+		expect(form).toMatch(/ships here first/i)
+		expect(read("tooling/eslint/README.md")).toContain("/issues/new?template=guardrail.yml")
+	})
+
+	it("the publish workflow releases only from dev, after the presets are checked", () => {
+		const workflow = read(".github/workflows/publish-presets.yml")
+		expect(workflow).toContain("workflow_dispatch")
+		expect(workflow).toContain("github.ref == 'refs/heads/dev'")
+		expect(workflow).toMatch(/packages:\s*write/)
+		expect(workflow.indexOf("preset-consumer.mjs")).toBeGreaterThan(-1)
+		expect(workflow.indexOf("preset-consumer.mjs")).toBeLessThan(workflow.indexOf("pnpm -r"))
+	})
+
 	it("tooling/eslint/README.md carries the guardrail checklist and fix precedence", () => {
 		const readme = read("tooling/eslint/README.md")
 		for (const item of [

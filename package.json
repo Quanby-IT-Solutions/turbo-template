@@ -40,7 +40,7 @@
 		"prepare": "husky"
 	},
 	"devDependencies": {
-		"@repo/prettier-config": "workspace:*",
+		"@quanby-it-solutions/prettier-config": "workspace:*",
 		"@turbo/gen": "catalog:",
 		"husky": "^9.1.7",
 		"prettier": "catalog:",
@@ -48,5 +48,5 @@
 		"turbo": "catalog:",
 		"typescript": "catalog:"
 	},
-	"prettier": "@repo/prettier-config"
+	"prettier": "@quanby-it-solutions/prettier-config"
 }

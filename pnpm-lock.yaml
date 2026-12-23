@@ -151,7 +151,7 @@ importers:
 
   .:
     devDependencies:
-      '@repo/prettier-config':
+      '@quanby-it-solutions/prettier-config':
         specifier: workspace:*
         version: link:tooling/prettier
       '@turbo/gen':
@@ -359,13 +359,13 @@ importers:
       '@nestjs/testing':
         specifier: ^11.2.7
         version: 11.2.7(@nestjs/common@11.2.7(class-transformer@0.5.1)(class-validator@0.14.3)(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@11.2.7)(@nestjs/microservices@11.2.7)(@nestjs/platform-express@11.2.7)
-      '@repo/eslint-config':
+      '@quanby-it-solutions/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint
-      '@repo/prettier-config':
+      '@quanby-it-solutions/prettier-config':
         specifier: workspace:*
         version: link:../../tooling/prettier
-      '@repo/tsconfig':
+      '@quanby-it-solutions/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
       '@swc/cli':
@@ -557,13 +557,13 @@ importers:
         specifier: 'catalog:'
         version: 4.6.6
     devDependencies:
-      '@repo/eslint-config':
+      '@quanby-it-solutions/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint
-      '@repo/prettier-config':
+      '@quanby-it-solutions/prettier-config':
         specifier: workspace:*
         version: link:../../tooling/prettier
-      '@repo/tsconfig':
+      '@quanby-it-solutions/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
       '@tailwindcss/postcss':
@@ -657,13 +657,13 @@ importers:
         specifier: 'catalog:'
         version: 4.6.6
     devDependencies:
-      '@repo/eslint-config':
+      '@quanby-it-solutions/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint
-      '@repo/prettier-config':
+      '@quanby-it-solutions/prettier-config':
         specifier: workspace:*
         version: link:../../tooling/prettier
-      '@repo/tsconfig':
+      '@quanby-it-solutions/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
       '@types/node':
@@ -706,13 +706,13 @@ importers:
         specifier: 'catalog:'
         version: 4.6.6
     devDependencies:
-      '@repo/eslint-config':
+      '@quanby-it-solutions/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint
-      '@repo/prettier-config':
+      '@quanby-it-solutions/prettier-config':
         specifier: workspace:*
         version: link:../../tooling/prettier
-      '@repo/tsconfig':
+      '@quanby-it-solutions/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
       '@types/node':
@@ -752,13 +752,13 @@ importers:
         specifier: 'catalog:'
         version: 8.16.3
     devDependencies:
-      '@repo/eslint-config':
+      '@quanby-it-solutions/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint
-      '@repo/prettier-config':
+      '@quanby-it-solutions/prettier-config':
         specifier: workspace:*
         version: link:../../tooling/prettier
-      '@repo/tsconfig':
+      '@quanby-it-solutions/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
       '@types/node':
@@ -797,15 +797,15 @@ importers:
       '@playwright/test':
         specifier: ^1.64.1
         version: 1.64.1
+      '@quanby-it-solutions/eslint-config':
+        specifier: workspace:*
+        version: link:../../tooling/eslint
+      '@quanby-it-solutions/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
       '@repo/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@repo/eslint-config':
-        specifier: workspace:*
-        version: link:../../tooling/eslint
-      '@repo/tsconfig':
-        specifier: workspace:*
-        version: link:../../tooling/typescript
       '@types/node':
         specifier: 'catalog:'
         version: 22.19.3
@@ -821,13 +821,13 @@ importers:
 
   packages/observability:
     devDependencies:
-      '@repo/eslint-config':
+      '@quanby-it-solutions/eslint-config':
         specifier: workspace:*
         version: link:../../tooling/eslint
-      '@repo/prettier-config':
+      '@quanby-it-solutions/prettier-config':
         specifier: workspace:*
         version: link:../../tooling/prettier
-      '@repo/tsconfig':
+      '@quanby-it-solutions/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/typescript
       '@types/node':
@@ -882,10 +882,10 @@ importers:
         specifier: 'catalog:'
         version: 8.52.0(eslint@9.39.2(jiti@2.7.0))(typescript@5.9.3)
     devDependencies:
-      '@repo/prettier-config':
+      '@quanby-it-solutions/prettier-config':
         specifier: workspace:*
         version: link:../prettier
-      '@repo/tsconfig':
+      '@quanby-it-solutions/tsconfig':
         specifier: workspace:*
         version: link:../typescript
       '@types/node':
@@ -916,7 +916,7 @@ importers:
         specifier: ^0.6.14
         version: 0.6.14(@ianvs/prettier-plugin-sort-imports@4.7.0(prettier@3.7.4))(prettier@3.7.4)
     devDependencies:
-      '@repo/tsconfig':
+      '@quanby-it-solutions/tsconfig':
         specifier: workspace:*
         version: link:../typescript
       '@types/node':
@@ -926,7 +926,11 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  tooling/typescript: {}
+  tooling/typescript:
+    dependencies:
+      typescript:
+        specifier: '>=5.9.0'
+        version: 5.9.3
 
 packages:
 

@@ -1,4 +1,4 @@
-# @repo/eslint-config
+# @quanby-it-solutions/eslint-config
 
 The ESLint presets every workspace uses, and the home of the repo's guardrails:
 checks that turn a mistake we keep correcting into one the tools catch.
@@ -81,3 +81,95 @@ completed in the period. Both commands need the GitHub CLI (`gh`), signed in.
 
 `no-warning-comments` fails lint when a comment starts with `TODO`, `FIXME`, `HACK`,
 or `XXX`, including JSDoc. Resolve the work in the change or track it in an issue.
+
+## Using the presets in your project
+
+The three presets are published to GitHub Packages:
+`@quanby-it-solutions/eslint-config`, `@quanby-it-solutions/prettier-config` and
+`@quanby-it-solutions/tsconfig`. They expect the template's layout: a pnpm
+workspace with `apps/web`, `apps/backend` and `packages/*`.
+
+GitHub Packages asks for a token even for public packages. Add this `.npmrc` to
+the project root and set `NODE_AUTH_TOKEN` to a token with `read:packages`:
+
+```ini
+@quanby-it-solutions:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+In GitHub Actions, give the job `packages: read` and pass
+`NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` to the install step. If the
+Docker build installs dependencies, pass the token as a build secret, never as
+a build argument.
+
+```ts
+import { appConfig, restrictEnvAccess } from "@quanby-it-solutions/eslint-config/next"
+```
+
+### First move from the copied `tooling/` folders
+
+A project created from the template has its own copies. To switch:
+
+1. Delete `tooling/eslint`, `tooling/prettier` and `tooling/typescript`.
+2. Replace each `"@repo/eslint-config": "workspace:*"` (and the other two) with
+   `"@quanby-it-solutions/eslint-config": "^1.0.0"`, and rename the imports,
+   `extends` and `"prettier"` fields to match.
+3. Copy `type-safety-allowlist.json` from the template and keep only the files
+   your project still has.
+4. If you added packages, allow them in the app that imports them:
+
+```js
+{ rules: { "boundaries/workspace-imports": ["error", { allow: { "apps/web": ["@repo/billing"] } }] } }
+```
+
+5. Run `pnpm lint` and follow the upgrade note below.
+
+`pnpm guardrails:sample`, `guardrails:report` and the metrics report use scripts
+that stay in the template repository.
+
+## Upgrading
+
+1. Read the changelog entries between your version and the new one.
+2. Bump the version and run `pnpm lint`.
+3. For each new error, fix it. The message names the alternative.
+4. What you cannot fix now, allowlist. In the workspace that fails:
+
+```bash
+pnpm exec eslint --suppress-all .
+```
+
+This records today's violations in `eslint-suppressions.json`; commit it.
+New violations still fail. As you fix old ones, run
+`pnpm exec eslint --prune-suppressions .` so the file only shrinks.
+A test file that cannot type a value goes in `type-safety-allowlist.json`
+with a reason instead.
+
+## Versioning
+
+The three packages follow semantic versioning.
+
+| Change                                                                     | Release |
+| -------------------------------------------------------------------------- | ------- |
+| Something becomes an error: a new rule, a new restriction, a stricter flag | Major   |
+| A new export, option or rule that does not add an error                    | Minor   |
+| A fix that reports the same or less                                        | Patch   |
+
+`released-rules.json` records each preset's error rules. `release-rules.test.mjs`
+fails when they change, and `node tooling/eslint/release-rules.mjs --write`
+refuses a new error without a major version. It cannot see a custom rule that
+starts catching more, or a stricter TypeScript flag: a reviewer marks those.
+
+To release: bump `version` in the packages that changed, add a changelog entry,
+run `--write`, merge to `dev`, then run the **Publish presets** workflow.
+
+## Proposing a guardrail from your project
+
+[File a Guardrail issue](https://github.com/Quanby-IT-Solutions/turbo-template/issues/new?template=guardrail.yml)
+and name your project. It is built here first, then reaches you in a release.
+
+## Changelog
+
+### 1.0.0
+
+First published release: the `next`, `nest` and `pkg` presets and their custom
+rules.

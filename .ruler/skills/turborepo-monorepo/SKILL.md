@@ -34,9 +34,9 @@ turbo-template/
 │   ├── observability/    # @repo/observability — shared log-redaction + Sentry scrubbing policy
 │   └── e2e-web/          # @repo/e2e-web — Playwright end-to-end suite for web
 ├── tooling/
-│   ├── eslint/           # @repo/eslint-config — ESLint configs
-│   ├── prettier/         # @repo/prettier-config — Prettier config
-│   └── typescript/       # @repo/tsconfig — TSConfig bases
+│   ├── eslint/           # @quanby-it-solutions/eslint-config — ESLint configs
+│   ├── prettier/         # @quanby-it-solutions/prettier-config — Prettier config
+│   └── typescript/       # @quanby-it-solutions/tsconfig — TSConfig bases
 ├── turbo.json            # Task pipeline configuration
 ├── pnpm-workspace.yaml   # Workspace definition + catalogs
 └── package.json          # Root scripts
@@ -213,9 +213,9 @@ transpilePackages: ["@repo/auth", "@repo/backend", "@repo/contracts", "@repo/db"
      "exports": { ".": "./src/index.ts" },
      "scripts": { "build": "tsc", "dev": "tsc --watch" } }
    ```
-3. TypeScript config (note the package is `@repo/tsconfig`, exports `./pkg`, `./nest.json`, `./next.json`, `./tool`):
+3. TypeScript config (note the package is `@quanby-it-solutions/tsconfig`, exports `./pkg`, `./nest.json`, `./next.json`, `./tool`):
    ```json
-   { "extends": "@repo/tsconfig/pkg", "include": ["src"], "exclude": ["node_modules"] }
+   { "extends": "@quanby-it-solutions/tsconfig/pkg", "include": ["src"], "exclude": ["node_modules"] }
    ```
 4. Add to consumers with `"@repo/[name]": "workspace:*"`, then `pnpm install`.
 
@@ -223,16 +223,16 @@ transpilePackages: ["@repo/auth", "@repo/backend", "@repo/contracts", "@repo/db"
 
 ```javascript
 // eslint.config.mjs
-import nestConfig from "@repo/eslint-config/nest.mjs"
+import nestConfig from "@quanby-it-solutions/eslint-config/nest.mjs"
 export default [...nestConfig]
 ```
 ```json
 // tsconfig.json  (apps/web -> next.json, apps/backend -> nest.json, packages -> pkg)
-{ "extends": "@repo/tsconfig/next.json" }
+{ "extends": "@quanby-it-solutions/tsconfig/next.json" }
 ```
 ```json
 // package.json
-{ "prettier": "@repo/prettier-config" }
+{ "prettier": "@quanby-it-solutions/prettier-config" }
 ```
 
 ## Key Rules

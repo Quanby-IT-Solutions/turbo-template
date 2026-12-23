@@ -28,7 +28,7 @@ import { isAgentPr } from "../tooling/eslint/guardrail-loop.mjs"
  * @typedef {{ created_at: string, expired: boolean, workflow_run: { id: number, head_branch: string, repository_id: number, head_repository_id: number } }} PerformanceArtifact
  * @typedef {{ improvements: string[], regressions: string[] }} PerformanceDiff
  * @typedef {PerformanceDiff & { at: Date }} SinceLastReport
- * @typedef {{ thresholds?: { warn: number, floors: Record<string, number>, reportFloors?: Record<string, number> }, calibrationMs?: number, bundle?: Record<string, number>, vitals?: Record<string, Record<string, number>>, latency?: Record<string, Record<string, number>> }} PerformanceResults
+ * @typedef {{ thresholds?: { warn: number, floors: Record<string, number> }, bundle?: Record<string, number>, vitals?: Record<string, Record<string, number>>, latency?: Record<string, Record<string, number>> }} PerformanceResults
  * @typedef {{ label: string, performance?: PerformanceDiff | null, prs: PrSummary | null, reverts: number | null, guardrails: Guardrails | null, escapes: number | null, comments: CommentRow[] | null, ci: CiSummary | null }} MonthReport
  */
 
@@ -215,19 +215,11 @@ export function diffPerformance(previous, current) {
 	for (const [route, then] of Object.entries(previous.bundle ?? {})) {
 		judge(`client JS ${route}`, then, current.bundle?.[route], BUNDLE_NOISE, 0)
 	}
-	// Slower or faster machines, not slower or faster code.
-	const speed =
-		previous.calibrationMs && current.calibrationMs
-			? Math.min(2, Math.max(0.5, current.calibrationMs / previous.calibrationMs))
-			: 1
-	const floors = current.thresholds?.reportFloors ?? current.thresholds?.floors
 	for (const kind of /** @type {const} */ (["vitals", "latency"])) {
 		for (const [name, metrics] of Object.entries(previous[kind] ?? {})) {
 			for (const [metric, then] of Object.entries(metrics)) {
-				const now = current[kind]?.[name]?.[metric]
-				const scaled = ["tbt", "p50", "p95"].includes(metric) ? speed : 1
-				const comparable = now === undefined ? now : Math.round((now / scaled) * 10) / 10
-				judge(`${name} ${metric}`, then, comparable, warn, floors?.[metric] ?? 0)
+				const floor = current.thresholds?.floors[metric] ?? 0
+				judge(`${name} ${metric}`, then, current[kind]?.[name]?.[metric], warn, floor)
 			}
 		}
 	}

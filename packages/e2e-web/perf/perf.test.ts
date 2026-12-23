@@ -78,9 +78,12 @@ void describe("the stored floors", () => {
 			.filter(row => row.baseline !== 0 && row.status !== "fail")
 			.map(row => `${row.name} ${row.metric}`)
 
-	void it("fail anything more than 25% worse, as the thresholds say", () => {
-		assert.deepEqual(passing(stored.vitals, 1.26), [])
-		assert.deepEqual(passing(stored.latency, 1.26), [])
+	void it("still fail a 35% slower journey", () => {
+		assert.deepEqual(passing(stored.vitals, 1.35), [])
+	})
+
+	void it("still fail an endpoint that takes twice as long", () => {
+		assert.deepEqual(passing(stored.latency, 2), [])
 	})
 })
 

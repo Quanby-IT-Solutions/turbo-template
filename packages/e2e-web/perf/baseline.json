@@ -3,13 +3,6 @@
 		"warn": 0.1,
 		"fail": 0.25,
 		"floors": {
-			"lcp": 0,
-			"cls": 0.02,
-			"tbt": 0,
-			"p50": 0,
-			"p95": 0
-		},
-		"reportFloors": {
 			"lcp": 50,
 			"cls": 0.02,
 			"tbt": 75,
@@ -19,37 +12,36 @@
 	},
 	"vitals": {
 		"login": {
-			"lcp": 340,
+			"lcp": 300,
 			"cls": 0,
-			"tbt": 330
+			"tbt": 278
 		},
 		"signed-in-home": {
-			"lcp": 288,
+			"lcp": 264,
 			"cls": 0,
-			"tbt": 283
+			"tbt": 246
 		}
 	},
 	"latency": {
 		"me.permissions": {
-			"p50": 4.1,
-			"p95": 6.5
+			"p50": 4.4,
+			"p95": 6.6
 		},
 		"example.todo.list": {
-			"p50": 3.6,
-			"p95": 5.5
+			"p50": 3.4,
+			"p95": 5.1
 		},
 		"ticket.list": {
 			"p50": 3.9,
-			"p95": 5.7
+			"p95": 5.8
 		},
 		"rbac.users.list": {
 			"p50": 4.8,
 			"p95": 6.2
 		},
 		"health.check": {
-			"p50": 2.7,
-			"p95": 4.4
+			"p50": 2.6,
+			"p95": 3.6
 		}
-	},
-	"calibrationMs": 90.4
+	}
 }

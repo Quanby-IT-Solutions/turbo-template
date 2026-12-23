@@ -303,13 +303,6 @@ describe("since the last report", () => {
 		assert.match(text, /\*\*Improvements\*\*\n\n- login lcp/)
 		assert.match(text, /\*\*Regressions\*\*\n\nnone/)
 	})
-
-	it("scales timings by how fast each run's machine was", () => {
-		const thresholds = { warn: 0.1, floors: {} }
-		const before = { thresholds, calibrationMs: 100, latency: { a: { p50: 10 } } }
-		const slower = { thresholds, calibrationMs: 200, latency: { a: { p50: 20 } } }
-		assert.deepEqual(diffPerformance(before, slower), { improvements: [], regressions: [] })
-	})
 })
 
 describe("renderReport performance", () => {

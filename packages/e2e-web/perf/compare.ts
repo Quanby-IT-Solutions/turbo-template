@@ -10,8 +10,6 @@ export type Thresholds = {
 	 * improvement, to ride out runner noise. A warning needs no floor.
 	 */
 	floors: Record<string, number>
-	/** Smallest change the monthly report lists, per metric. */
-	reportFloors?: Record<string, number>
 }
 
 export type Status = "ok" | "improved" | "warn" | "fail" | "missing"

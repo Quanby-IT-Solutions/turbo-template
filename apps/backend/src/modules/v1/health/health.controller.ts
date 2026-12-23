@@ -15,7 +15,6 @@ export class HealthController {
 	@Implement(v1.health.check)
 	async check() {
 		return implement(v1.health.check).handler(async () => {
-			await new Promise(resolve => setTimeout(resolve, 60))
 			return this.service.check()
 		})
 	}

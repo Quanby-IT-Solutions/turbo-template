@@ -16,3 +16,21 @@
 | `npx <tool>` | `pnpm dlx <tool>` for a one-off binary or `pnpm exec <tool>` for an installed binary |
 
 **Not enforceable** — Follow the repo's `.ruler/*.md` guidance whenever a vendored skill conflicts with it. Keep the vendored files identified by `SOURCE.md` unchanged. Resolving conflicts and maintaining upstream provenance need review.
+
+## Frontend design skills
+
+**Not enforceable** — These rules replace the vendored defaults. `frontend-design-quality` decides which skill to load.
+
+- **`impeccable`**
+  - Run the launcher from the repository root and name the app: `.claude/skills/impeccable/scripts/impeccable context --target apps/web/app/<route>/page.tsx`. From another folder it misses `.impeccable/config.json`, which turns off telemetry, update checks and hooks.
+  - The first run downloads its engine. If that is not allowed, use the skill's own fallback: read the context files directly, and say that the engine checks did not run.
+  - Project context lives in `docs/PRODUCT.md` and `docs/DESIGN.md`. Create them only in a project built from this template, from confirmed facts. Don't write them to the root; the Markdown check rejects it.
+  - Set `IMPECCABLE_OFFLINE=1` to keep new-work's concept roll off the network.
+  - Don't run `install`, `update`, `link`, `hooks on`, `live`, `generate` or `overdrive`, or sign in, unless the user asks for that command.
+- **`ui-ux-pro-max`**
+  - Needs Python 3. Run `python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<query>" --domain <domain>` from the root. If Python is missing, say so; don't install it.
+  - Results are suggestions. Don't use `--persist` or `--force`, or adopt a generated palette, without approval. Its step "REQUIRED for new pages" does not apply here.
+  - Skip its GSAP presets and any advice to add a package.
+- **`playwright-cli`**: replace `playwright-cli` with `pnpm -s -F @repo/e2e-web exec playwright-cli`. Don't install it globally, attach to a personal browser, or save a signed-in state outside `.artifacts/`.
+- **`vercel-composition-patterns`**: keep direct imports and existing component boundaries. React Compiler is on.
+- **`frontend-design`**: use it for a new concept, never to restyle an existing brand.

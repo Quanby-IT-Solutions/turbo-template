@@ -66,7 +66,7 @@ pnpm -F @repo/backend test:e2e
 pnpm build
 
 # Generate AI agent rules from .ruler/ (see "AI agent rules" below)
-pnpm dlx @intellectronica/ruler apply
+pnpm ruler:apply
 
 # Start development (web :3001, backend :3000 — separate ports)
 pnpm dev
@@ -93,7 +93,8 @@ Agent instructions are managed with [Ruler](https://github.com/intellectronica/r
 - Rules and skills live in `.ruler/`. The primary file is `.ruler/AGENTS.md`. The other `.ruler/*.md` files hold detailed rules per area.
 - Skills live in `.ruler/skills/`, one folder per skill with a `SKILL.md`. Stack skills cover this repo's patterns (Drizzle, oRPC, NestJS, Next.js, and so on). Workflow skills cover how to work: `grilling`, `spec-driven-development`, `planning-and-task-breakdown`, `test-driven-development`, `systematic-debugging`, `code-review-and-quality`, and `verification-before-completion`. The workflow skills are unmodified MIT-licensed copies from [obra/superpowers](https://github.com/obra/superpowers), [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills), and [mattpocock/skills](https://github.com/mattpocock/skills). Each folder's `SOURCE.md` records the upstream commit.
 - `.ruler/ruler.toml` lists the target agents (Copilot, Claude Code, Codex, Cursor, Windsurf, Cline, Aider, Gemini CLI, Qwen Code).
-- After you change a rule or add, edit, or remove a skill, run `pnpm dlx @intellectronica/ruler apply`. It regenerates `AGENTS.md`, `CLAUDE.md`, `.clinerules`, and each agent's skills directory.
+- Frontend skills cover web UI. `frontend-design-quality` and `frontend-browser-review` are ours: they choose the design skill, set the quality bar and ask for browser evidence. `impeccable`, `frontend-design`, `ui-ux-pro-max`, `vercel-composition-patterns` and `playwright-cli` are pinned upstream copies; don't edit them. Setup, versions and updates are in [docs/agent-skill-sources.md](docs/agent-skill-sources.md).
+- After you change a rule or add, edit, or remove a skill, run `pnpm ruler:apply`, which pins the Ruler version. It regenerates `AGENTS.md`, `CLAUDE.md`, `.clinerules`, and each agent's skills directory.
 - The generated files are gitignored. Edit the sources in `.ruler/`, not the generated files.
 
 ## Shared presets

@@ -2,7 +2,7 @@
 # Docs: https://github.com/intellectronica/ruler
 #
 # Sources:  .ruler/AGENTS.md (primary, concatenated first) + every other .ruler/*.md
-# Generate: pnpm dlx @intellectronica/ruler apply
+# Generate: pnpm ruler:apply (pinned in the root package.json)
 # Generated outputs (AGENTS.md, CLAUDE.md, .clinerules, */skills/, ...) are gitignored.
 
 # Agents applied when --agents is not passed.

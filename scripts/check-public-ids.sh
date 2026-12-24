@@ -9,7 +9,7 @@ root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
 pattern='\b(RF[0-9]+|[A-Z]{1,4}-[0-9]+)\b'
-allow='\b(UTF-8|BID-4|NOTE-1|OFS-4|BYZ-38)\b'
+allow='\b(UTF-8|SHA-256|ISO-8601|BID-4|NOTE-1|OFS-4|BYZ-38)\b'
 # CVE-2026-112366 and friends match [A-Z]{1,4}-[0-9]+ on their prefix, so
 # exclude the id shapes instead of listing each advisory as it comes up.
 # ITMS-91053 and the other App Store Connect rejection codes are the same

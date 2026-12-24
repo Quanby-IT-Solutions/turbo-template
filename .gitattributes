@@ -1,0 +1,7 @@
+# Vendored byte for byte: scripts/vendored-skills.test.mjs checks their hashes,
+# and a shell launcher with CRLF line endings does not run.
+.ruler/skills/frontend-design/** -text
+.ruler/skills/impeccable/** -text
+.ruler/skills/playwright-cli/** -text
+.ruler/skills/ui-ux-pro-max/** -text
+.ruler/skills/vercel-composition-patterns/** -text

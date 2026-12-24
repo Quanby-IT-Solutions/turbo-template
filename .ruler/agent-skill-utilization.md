@@ -8,7 +8,7 @@ alwaysApply: true
 
 ## Rule: Always Use Matching Agents and Skills
 
-**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. Load the NestJS or oRPC skill for backend TypeScript fixes, Drizzle for schema changes, and both Next.js and Tailwind for frontend features. Other choices depend on scope.
+**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. Load the NestJS or oRPC skill for backend TypeScript fixes, Drizzle for schema changes, and both Next.js and Tailwind for frontend features. For web UI, start with `frontend-design-quality`; it names the other design skills to load, so don't load them all. Other choices depend on scope.
 
 ### Skills (`.claude/skills/`)
 
@@ -35,6 +35,13 @@ alwaysApply: true
 | `ticket-to-pr-flow` | Tickets, Linear/GitHub Issues, auto-draft PRs |
 | `vercel-react-best-practices` | React/Next.js performance patterns |
 | `web-design-guidelines` | UI review, accessibility, UX audit |
+| `frontend-design-quality` | Start here for any web UI work: design direction, which design skill to load, definition of done |
+| `frontend-browser-review` | Browser evidence before finishing a visible web change |
+| `impeccable` | Refining, critiquing, auditing and polishing UI |
+| `frontend-design` | A new visual concept, mostly marketing pages |
+| `ui-ux-pro-max` | On-demand design research: palettes, fonts, charts, UX rules |
+| `vercel-composition-patterns` | React component APIs, compound components, boolean props |
+| `playwright-cli` | Interactive browser inspection |
 
 ### Agents (`.claude/agents/`)
 

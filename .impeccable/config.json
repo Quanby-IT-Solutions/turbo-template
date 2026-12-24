@@ -1,0 +1,6 @@
+{
+	"telemetry": false,
+	"updateCheck": false,
+	"stalenessCheck": false,
+	"hook": { "enabled": false }
+}

@@ -8,7 +8,7 @@ alwaysApply: true
 
 ## Rule: Always Use Matching Agents and Skills
 
-**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. Load the NestJS or oRPC skill for backend TypeScript fixes, Drizzle for schema changes, and both Next.js and Tailwind for frontend features. For web UI, start with `frontend-design-quality`; it names the other design skills to load, so don't load them all. For web motion beyond a simple transition, load `creative-motion`; it names the GSAP and motion-craft skills to load. Don't load motion skills for backend, contract or infrastructure work. Other choices depend on scope.
+**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. Load the NestJS or oRPC skill for backend TypeScript fixes, Drizzle for schema changes, and both Next.js and Tailwind for frontend features. For web UI, start with `frontend-design-quality`; it names the other design skills to load, so don't load them all. For web motion beyond a simple transition, load `creative-motion`; it names the GSAP and motion-craft skills to load. For Flutter UI, start with `mobile-design-quality`; it names the mobile skills to load, and web design and motion skills don't apply. A logic-only Dart fix needs `flutter-ui-architecture` at most. Don't load design or motion skills for backend, contract or infrastructure work. Other choices depend on scope.
 
 ### Skills (`.claude/skills/`)
 
@@ -46,6 +46,13 @@ alwaysApply: true
 | `motion-browser-review` | Browser evidence that motion works, reverses, cleans up and respects reduced motion |
 | `gsap-core`, `gsap-timeline`, `gsap-scrolltrigger`, `gsap-react`, `gsap-performance`, `gsap-plugins`, `gsap-utils` | GSAP reference, chosen by `creative-motion` |
 | `animate`, `choreograph`, `animation-performance`, `find-animation-opportunities`, `remove-animations`, `improve-animations`, `animation-vocabulary`, `gestures` | Motion craft for the web, chosen by `creative-motion` |
+| `mobile-design-quality` | Start here for any Flutter UI work: brief, direction, which mobile skill to load, definition of done |
+| `flutter-ui-architecture` | Flutter features, widgets, Riverpod 3, GoRouter, Freezed, theming |
+| `flutter-adaptive-accessibility` | Tablets, foldables, insets, large text, semantics, TalkBack and VoiceOver |
+| `flutter-motion` | Native Flutter animation, scroll effects, gestures, reduced motion |
+| `flutter-performance` | Flutter jank, slow lists, startup, memory, profile mode |
+| `flutter-device-review` | Flutter widget, golden and integration tests, emulator and device evidence |
+| `flutter-fix-layout-issues` | Flutter layout exceptions: overflow, unbounded constraints |
 | `review-animations` | Only when a person types `/review-animations` |
 
 ### Agents (`.claude/agents/`)
@@ -55,6 +62,6 @@ alwaysApply: true
 | `backend-developer` | NestJS backend work, oRPC endpoints, Drizzle schema |
 | `web-frontend-developer` | Next.js frontend, React components, TanStack Query, web motion |
 | `fullstack-developer` | Cross-layer tasks spanning backend + frontend |
-| `flutter-expert` | Flutter mobile app development |
+| `flutter-expert` | Flutter app development, mobile UI and native motion |
 | `code-reviewer` | Code reviews and quality checks |
 | `devops-infra` | Infrastructure, deployment, CI/CD |

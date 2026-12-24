@@ -346,5 +346,13 @@
 			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
 			"SKILL.md": "7fc38441b4ee9b1cb23c19f57ea879c26c043a247d289979ac91368b1787a6ea"
 		}
+	},
+	"flutter-fix-layout-issues": {
+		"repository": "flutter/agent-plugins",
+		"revision": "4525385100af3536abbe04230bcf2fea265ae56d",
+		"files": {
+			"LICENSE": "5b95696b504e162bcf775060ec416005df9969a95cda6f7d4ddb57327dd74d35",
+			"SKILL.md": "e82c82b4245ef502bd93bc543d4f5968f4ee8043fa7556ffebcb34f30651fc9b"
+		}
 	}
 }

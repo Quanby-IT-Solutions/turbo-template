@@ -53,3 +53,18 @@
   - Some examples use Motion, Radix, Vaul or a Tailwind config. Translate them to CSS, Base UI and the tokens in `globals.css`. Don't install those packages.
   - `pick-ui-library`, `animate-expo` and other skills they mention are not installed. Where one says to stop and read `pick-ui-library`, use the existing shadcn primitives.
   - Duration limits apply to interface feedback, not to scroll-linked scenes.
+
+## Mobile skills
+
+**Not enforceable** — `mobile-design-quality` decides which skill to load for `apps/mobile`. These rules apply when a shared skill is used on Flutter.
+
+- **`impeccable`**
+  - Name a Dart file: `.claude/skills/impeccable/scripts/impeccable context --target apps/mobile/lib/<path>.dart`. It recognizes Flutter and loads its iOS and Android references.
+  - Use its design principles, `ios.md`, `android.md`, `adapt.native.md` and `audit.native.md`. Their SwiftUI, Compose and SF Symbols advice describes intent; translate it to Flutter widgets.
+  - Its detector, `shot`, `live` and browser tools read web pages. Don't run them on Flutter, and say that those checks did not run.
+  - If it asks for `docs/PRODUCT.md`, the rule above holds: create it only from facts a person confirmed. Otherwise continue from the code.
+- **`ui-ux-pro-max`**: add `--stack flutter` for Flutter guidance. Ignore rows that suggest Provider or BLoC; Riverpod is the choice here. Its `ux` results mix web and mobile, so translate or drop web advice.
+- **`flutter-fix-layout-issues`**
+  - It mentions MCP tools. They are not installed; read the exception from `flutter test` or `flutter run`.
+  - Its `SizedBox` fix for unbounded height must not fix the height of text. Check the result at 2x text size.
+- **Other Flutter guides** that import `package:material_ui`, or add `provider`, `http` or `flutter_driver`, don't fit this app. Translate them, and don't add the package.

@@ -1,6 +1,6 @@
 # Agent skill sources
 
-Frontend and motion skills copied from other projects, reviewed on 2026-12-24. `scripts/vendored-skills.json` holds the SHA-256 of every file and `scripts/vendored-skills.test.mjs` checks them in CI. Skills that were vendored earlier record their source in their own `SOURCE.md`.
+Frontend, motion and Flutter skills copied from other projects, reviewed on 2026-12-24. `scripts/vendored-skills.json` holds the SHA-256 of every file and `scripts/vendored-skills.test.mjs` checks them in CI. Skills that were vendored earlier record their source in their own `SOURCE.md`.
 
 | Skill | Upstream | Version | Revision | License | Runs |
 | --- | --- | --- | --- | --- | --- |
@@ -35,6 +35,33 @@ The MIT license covers the text of the GSAP skills. The `gsap` and `@gsap/react`
 
 This is a reading, not legal advice. The steps for adding it are in [motion-standards.md](motion-standards.md#adding-the-runtime).
 
+### Flutter skills
+
+Reviewed on 2026-12-25.
+
+| Skill | Upstream | Revision | License | Runs |
+| --- | --- | --- | --- | --- |
+| `flutter-fix-layout-issues` | [flutter/agent-plugins](https://github.com/flutter/agent-plugins), formerly `flutter/skills` | `4525385100af3536abbe04230bcf2fea265ae56d` | BSD-3-Clause | Text only |
+
+`mobile-design-quality`, `flutter-ui-architecture`, `flutter-adaptive-accessibility`, `flutter-motion`, `flutter-performance` and `flutter-device-review` are written for this repository. They reuse `impeccable` and `ui-ux-pro-max` from above.
+
+The Flutter team's repository is official, and listed on [docs.flutter.dev](https://docs.flutter.dev/ai/tools). We took one skill and left the rest:
+
+| Candidate | Decision | Why |
+| --- | --- | --- |
+| `flutter-fix-layout-issues` | Taken | Short, generic, and nothing of ours covers it |
+| `flutter-build-responsive-layout`, `flutter-add-widget-test` | Left out | Samples import `material_ui`, which this app doesn't use. Ours cover the topic with this app's theme and providers |
+| `flutter-apply-architecture-best-practices` | Left out | Prescribes `ChangeNotifier` view models and suggests `provider`; this app uses Riverpod, and a test bans `provider` |
+| `flutter-setup-declarative-routing` | Left out | GoRouter is already set up; adds `material_ui` |
+| `flutter-use-http-package`, `flutter-implement-json-serialization` | Left out | This app uses Dio and Freezed; a test bans `http` |
+| `flutter-add-integration-test` | Left out | Adds a package and enables Flutter Driver in the app |
+| `flutter-setup-localization`, `flutter-add-widget-preview` | Left out | Useful later: each adds something to the app. Look again when a project wants it |
+| [dart-lang/skills](https://github.com/dart-lang/skills) | Left out | Mostly packages and command-line tools. Its mock and checks skills add packages |
+| The official plugin and its MCP server | Left out | Installs everything above, a hot reload rule and a server. The server, `dart mcp-server`, ships with the SDK and is worth a separate review |
+| [zakariaf/Flutter-Skills](https://github.com/zakariaf/Flutter-Skills) | Left out | MIT and good quality, but one author, 40 skills with their own architecture, and names that clash with ours |
+| [kevmoo/dash_skills](https://github.com/kevmoo/dash_skills) | Left out | For Dart package upkeep, not app design |
+| Flutter SDK contributor skills | Left out | For working on Flutter itself |
+
 ## Setup
 
 ```bash
@@ -55,6 +82,7 @@ Then open a new agent session, so it finds the generated skills. You also need:
 - **`playwright-cli`** can run code in a page and attach to a real browser. We removed the line that approved its commands in advance. It brings its own Playwright, a 1.67 alpha, next to the 1.64 that runs the tests. The two do not share a version.
 - **The GSAP skills** have no scripts. They tell agents to run `npm install`, to recommend GSAP for any animation, and in one sample to stop every ScrollTrigger on the page. The overrides replace all three.
 - **The Emil Kowalski skills** have no scripts. `improve-animations` writes plan files where our Markdown check forbids them, and its `execute` step opens the restricted skill's standards, so the overrides rule out both. Some pages point to skills we did not copy.
+- **`flutter-fix-layout-issues`** has no scripts and no network use. Its description mentions MCP tools, but the steps work without them.
 - **`review-animations`** is restricted by `disable-model-invocation: true`, which Claude Code enforces. Another agent may ignore that line; there the rule in `.ruler/OVERRIDES.md` is only an instruction.
 - Repository rules for all of them are in `.ruler/OVERRIDES.md`.
 
@@ -67,6 +95,10 @@ Then open a new agent session, so it finds the generated skills. You also need:
 5. Run `node --test scripts/vendored-skills.test.mjs`, `pnpm ruler:apply` and a small task that uses the skill.
 
 The two motion repositories move as sets: update every folder from one repository to the same commit, and read again whatever the overrides rule out.
+
+## Remove the mobile skills
+
+Delete the seven folders named under Flutter skills from `.ruler/skills/`, the entry in `scripts/vendored-skills.json`, `docs/mobile-design-standards.md`, and their mentions in `.ruler/`, `README.md` and `docs/`. In `scripts/vendored-skills.test.mjs`, lower the count of text-only skills. Remove `skills:` and the skill names from `.claude/agents/flutter-expert.md`. Then run `pnpm ruler:apply`.
 
 ## Remove the motion skills
 

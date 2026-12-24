@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test"
+import * as fc from "fast-check"
 
 import { ADMIN_AUTH_FILE } from "../constants"
 import { installSessionReadRecovery, signInAs, signOutToLogin } from "../fixtures"
 import { gotoAndSettle, settleServiceWorker } from "../service-worker"
+import { everyTodoAction, runTodoActions, todoActions } from "../todos-property"
 
 // All tests in this file run with stored auth session (chromium-authenticated project).
 
@@ -245,6 +247,33 @@ test.describe("authenticated todos", () => {
 		await expect(page.getByRole("heading", { name: /todos \/ posts/i })).toBeVisible()
 
 		await expect.poll(async () => todoRows(page).count(), { timeout: 15_000 }).toBe(before)
+	})
+})
+
+// Seeded and bounded so PR runs are short and repeatable. Raise the run count,
+// or change the seed, to explore further.
+test.describe("todos under random user actions", () => {
+	test.use({ storageState: ADMIN_AUTH_FILE })
+
+	test("keeps its list, its alerts and a clean console", async ({ page }) => {
+		// Longer runs, as after a deploy, get proportionally longer.
+		const numRuns = Number(process.env.E2E_PROPERTY_RUNS) || 4
+		test.setTimeout(Math.max(240_000, numRuns * 30_000))
+		await fc.assert(
+			fc.asyncProperty(todoActions, async actions => {
+				await gotoAndSettle(page, "/todos")
+				await settleServiceWorker(page)
+				await expect(page.getByRole("textbox", { name: "New todo title" })).toBeEnabled()
+				await runTodoActions(page, actions)
+			}),
+			{
+				examples: [[everyTodoAction]],
+				numRuns,
+				seed: Number(process.env.E2E_PROPERTY_SEED) || 20260,
+				// Shrinking replays the browser many times; CI reports the first failure.
+				endOnFailure: !!process.env.CI,
+			}
+		)
 	})
 })
 

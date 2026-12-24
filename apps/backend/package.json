@@ -85,9 +85,9 @@
 		"@nestjs/cli": "^11.0.24",
 		"@nestjs/schematics": "^11.0.9",
 		"@nestjs/testing": "^11.2.7",
-		"@repo/eslint-config": "workspace:*",
-		"@repo/prettier-config": "workspace:*",
-		"@repo/tsconfig": "workspace:*",
+		"@quanby-it-solutions/eslint-config": "workspace:*",
+		"@quanby-it-solutions/prettier-config": "workspace:*",
+		"@quanby-it-solutions/tsconfig": "workspace:*",
 		"@swc/cli": "^0.8.1",
 		"@swc/core": "^1.11.0",
 		"@types/express": "^5.0.6",
@@ -110,7 +110,7 @@
 		"tsx": "catalog:",
 		"typescript": "catalog:"
 	},
-	"prettier": "@repo/prettier-config",
+	"prettier": "@quanby-it-solutions/prettier-config",
 	"jest": {
 		"moduleFileExtensions": [
 			"js",

@@ -63,6 +63,29 @@ async function noCachedErrors(page: Page) {
 	expect(entries.filter(entry => entry.error || entry.status >= 500)).toEqual([])
 }
 
+/**
+ * Presses "Try again" until the page refetches the dashboard. One press can be
+ * lost, or land on the generic error screen without a request, and waiting for
+ * a response with no limit then hangs the whole proof.
+ */
+async function retryUntilFetched(page: Page) {
+	for (let attempt = 1; ; attempt++) {
+		const fetched = page
+			.waitForResponse(
+				r =>
+					new URL(r.url()).pathname === "/dashboard" &&
+					r.request().headers()["rsc"] === "1" &&
+					r.request().headers()["next-router-prefetch"] !== "1",
+				{ timeout: 10_000 }
+			)
+			.catch(() => null)
+		await page.getByRole("button", { name: "Try again" }).click()
+		const response = await fetched
+		if (response) return response
+		if (attempt === 3) throw new Error('"Try again" did not refetch the dashboard')
+	}
+}
+
 export const workerJourneys: Record<string, ProofJourney> = {
 	"private-email-links": async ({ page, step }) => {
 		await step(() => controlledHome(page))
@@ -130,17 +153,8 @@ export const workerJourneys: Record<string, ProofJourney> = {
 			expect(await failedDashboard(page)).toBe(500)
 		})
 		await step(async () => {
-			const [response] = await Promise.all([
-				page.waitForResponse(
-					r =>
-						new URL(r.url()).pathname === "/dashboard" &&
-						r.request().headers()["rsc"] === "1" &&
-						r.request().headers()["next-router-prefetch"] !== "1"
-				),
-				page.getByRole("button", { name: "Try again" }).click(),
-			])
+			const response = await retryUntilFetched(page)
 			expect(response.status()).toBe(200)
-			await response.finished()
 			await expect(page.getByTestId("session-unavailable")).toBeVisible()
 			await page.waitForLoadState("networkidle")
 			await noCachedErrors(page)

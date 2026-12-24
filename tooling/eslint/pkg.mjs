@@ -7,6 +7,7 @@ import tseslint from "typescript-eslint"
 import { boundariesPlugin } from "./boundaries.mjs"
 import { namingRule } from "./conventions.mjs"
 import { eslintCommentRules, loggerModules, relaxedForTestsAndCli } from "./disable-comments.mjs"
+import { PROJECT_ROOT } from "./project-root.mjs"
 import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
 
 /**
@@ -15,7 +16,7 @@ import { anyGuidance, typeSafetyRules } from "./type-safety.mjs"
  */
 export const packageConfig = defineConfig(
 	// Ignore files not tracked by VCS and any config files
-	includeIgnoreFile(path.join(import.meta.dirname, "../../.gitignore")),
+	includeIgnoreFile(path.join(PROJECT_ROOT, ".gitignore")),
 	{ ignores: ["**/*.config.*"] },
 	{
 		files: ["**/*.js", "**/*.mjs", "**/*.ts", "**/*.tsx"],
@@ -73,6 +74,7 @@ export const packageConfig = defineConfig(
 		// import (src/seed-guard.ts) stay strict.
 		"src/seed.ts",
 		"src/seed-e2e-users.ts",
+		"src/seed-staging.ts",
 	]),
 	loggerModules(["src/logger.ts"]),
 	// `any` in product code: an error that names the fix

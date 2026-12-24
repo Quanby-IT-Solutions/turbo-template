@@ -8,6 +8,15 @@ body:
       value: |
         Fill this in when a review corrects a mistake that has been corrected before.
         How a guardrail ships: `tooling/eslint/README.md`.
+        Projects built from the template file here too: a guardrail ships here first
+        and reaches them in the next preset release.
+  - type: input
+    id: source-project
+    attributes:
+      label: Source project
+      description: The project built from the template that needs this. Leave empty for this repository. Describe it without private code if this repository is public.
+    validations:
+      required: false
   - type: textarea
     id: bad-pattern
     attributes:

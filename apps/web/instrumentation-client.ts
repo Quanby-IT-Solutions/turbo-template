@@ -21,10 +21,12 @@ import * as Sentry from "@sentry/nextjs"
 
 import { loadPosthog } from "@/core/lib/posthog-client"
 import {
+	browserTracesSampleRate,
 	clientSentryDsn,
 	clientSentryEnvironment,
 	scrubSentryBreadcrumb,
 	scrubSentryEvent,
+	scrubSentryTelemetry,
 } from "@/core/lib/sentry-config"
 import { env } from "@/env"
 
@@ -43,11 +45,15 @@ if (clientSentryDsn) {
 		// it is scrubbed; `sendDefaultPii` would bypass that entirely.
 		sendDefaultPii: false,
 
-		// Tracing is opt-in and off by default. Sentry treats this as a
-		// probability, so 0 means "errors only" — the cheapest useful config.
-		tracesSampleRate: env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE ?? 0,
+		// A probability. The SDK's browser tracing reports web vitals on the
+		// sampled page loads. 0 means "errors only".
+		tracesSampleRate: browserTracesSampleRate(env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE),
 
 		beforeSend: scrubSentryEvent,
+		// Traces and web vital spans skip `beforeSend` and carry the page address,
+		// which on reset and verification pages holds a token.
+		beforeSendTransaction: event => scrubSentryTelemetry(event),
+		beforeSendSpan: span => scrubSentryTelemetry(span),
 		beforeBreadcrumb: scrubSentryBreadcrumb,
 	})
 }

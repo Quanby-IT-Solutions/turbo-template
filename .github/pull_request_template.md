@@ -6,6 +6,14 @@
 
 <!-- Commands run and their results, test names, CI run ids, screenshots. -->
 
+## Evidence
+
+<!-- Filled by the Evidence workflow with proof run in CI. Leave the two markers in place. -->
+
+<!-- evidence:start -->
+Not yet run.
+<!-- evidence:end -->
+
 ## Agent PR?
 
 <!--

@@ -34,6 +34,16 @@ const optionalBooleanFromEnv = z.preprocess(
 )
 
 /**
+ * A 0-1 probability that is legitimately absent. An unset Docker build argument
+ * arrives as an empty string, which `z.coerce.number()` would read as 0 and so
+ * override the default at the call site.
+ */
+const optionalRateFromEnv = z.preprocess(
+	value => (typeof value === "string" && value.trim() === "" ? undefined : value),
+	z.coerce.number().min(0).max(1).optional()
+)
+
+/**
  * Type-safe environment variable validation for Web App
  *
  * All environment variables are validated at build time to ensure the app
@@ -109,8 +119,8 @@ export const env = createEnv({
 		// Shared by the browser, server and edge inits. Bounded to 0–1 because
 		// Sentry reads it as a probability and silently treats anything else as
 		// "sample everything", which is a billing incident rather than an error.
-		// Defaults to 0 at the call sites: tracing is opt-in, reporting is not.
-		NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).optional(),
+		// Unset, the browser samples 0.1 and server and edge sample 0.
+		NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: optionalRateFromEnv,
 
 		// PostHog: product analytics and feature flags in the browser. Same
 		// two-part gate as Sentry: the flag alone does nothing without a token

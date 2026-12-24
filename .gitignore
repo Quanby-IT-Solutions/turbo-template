@@ -329,3 +329,6 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /AGENTS.md
 /CLAUDE.md
 # END Ruler Generated Files
+
+# Proof runs and performance results
+.artifacts/

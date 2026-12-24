@@ -1,0 +1,15 @@
+{
+	"thresholds": {
+		"warn": 0.25,
+		"fail": 0.5,
+		"floors": {
+			"lcp": 500,
+			"cls": 0.05,
+			"tbt": 300,
+			"p50": 20,
+			"p95": 50
+		}
+	},
+	"vitals": {},
+	"latency": {}
+}

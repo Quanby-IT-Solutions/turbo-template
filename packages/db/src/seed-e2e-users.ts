@@ -123,7 +123,7 @@ async function hashPassword(password: string): Promise<string> {
 	return `${saltHex}:${key.toString("hex")}`
 }
 
-async function upsertE2eUser(
+export async function upsertE2eUser(
 	tx: Pick<ReturnType<typeof drizzle<typeof schema>>, "select" | "insert" | "update" | "delete">,
 	user: E2eSeedUserPlan,
 	now: Date

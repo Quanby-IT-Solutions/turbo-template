@@ -1,0 +1,19 @@
+{
+	"/": 344819,
+	"/_not-found": 319494,
+	"/account": 433732,
+	"/dashboard": 439633,
+	"/examples/todos": 327423,
+	"/forgot-password": 365145,
+	"/login": 377828,
+	"/privacy": 325756,
+	"/register": 378029,
+	"/reset-password": 366648,
+	"/sentry-diagnostics": 326637,
+	"/session": 345549,
+	"/submit-ticket": 451445,
+	"/todos": 443283,
+	"/user-management": 468149,
+	"/verify-email": 367156,
+	"/~offline": 326044
+}

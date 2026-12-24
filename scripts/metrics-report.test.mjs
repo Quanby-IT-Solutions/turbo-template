@@ -5,9 +5,14 @@ import {
 	commentDensity,
 	countEscapes,
 	countGuardrails,
+	diffPerformance,
+	LAST_REPORT_QUERY,
 	monthWindows,
+	performanceRuns,
 	renderReport,
 	revertCount,
+	runsSince,
+	runsToCompare,
 	summarizeCi,
 	summarizePrs,
 } from "./metrics-report.mjs"
@@ -196,6 +201,152 @@ describe("summarizeCi", () => {
 			summarizeCi(timed, [], 5, { truncatedAt: 1000 }).incomplete,
 			"over 1000 runs; only the first 1000 read"
 		)
+	})
+})
+
+describe("diffPerformance", () => {
+	const thresholds = { warn: 0.1, fail: 0.25, floors: { lcp: 200, p95: 15 } }
+	const before = {
+		thresholds,
+		bundle: { "/a": 1000, "/b": 1000, "/c": 1000 },
+		vitals: { login: { lcp: 2000 } },
+		latency: { "health.check": { p95: 20 } },
+	}
+
+	it("lists what got better and what got worse", () => {
+		const after = {
+			thresholds,
+			bundle: { "/a": 900, "/b": 1100, "/c": 1005 },
+			vitals: { login: { lcp: 1500 } },
+			latency: { "health.check": { p95: 60 } },
+		}
+		assert.deepEqual(diffPerformance(before, after), {
+			improvements: ["client JS /a: 1000 -> 900 (-10%)", "login lcp: 2000 -> 1500 (-25%)"],
+			regressions: ["client JS /b: 1000 -> 1100 (+10%)", "health.check p95: 20 -> 60 (+200%)"],
+		})
+	})
+
+	it("ignores noise below the metric's floor", () => {
+		const after = { ...before, latency: { "health.check": { p95: 30 } } }
+		assert.deepEqual(diffPerformance(before, after), { improvements: [], regressions: [] })
+	})
+
+	it("compares only what both runs measured", () => {
+		assert.deepEqual(diffPerformance(before, { thresholds, bundle: { "/new": 5 } }), {
+			improvements: [],
+			regressions: [],
+		})
+	})
+})
+
+describe("performance runs", () => {
+	/** @param {string} at @param {number} id @param {string} [branch] @param {number} [head] */
+	const artifact = (at, id, branch = "dev", head = 1) => ({
+		created_at: at,
+		expired: false,
+		workflow_run: { id, head_branch: branch, repository_id: 1, head_repository_id: head },
+	})
+
+	it("takes only this repository's runs on dev, oldest first", () => {
+		const runs = performanceRuns([
+			artifact("2026-11-20T00:00:00Z", 3),
+			artifact("2026-11-05T00:00:00Z", 2),
+			artifact("2026-11-30T00:00:00Z", 4, "dev", 99),
+			artifact("2026-11-30T00:00:00Z", 5, "feature"),
+			{ ...artifact("2026-11-30T00:00:00Z", 6), expired: true },
+		])
+		assert.deepEqual(
+			runs.map(run => run.id),
+			[2, 3]
+		)
+	})
+
+	const runs = performanceRuns([
+		artifact("2026-09-10T00:00:00Z", 1),
+		artifact("2026-11-05T00:00:00Z", 2),
+		artifact("2026-11-20T00:00:00Z", 3),
+	])
+	const [october, november] = monthWindows(new Date("2026-12-01T00:00:00Z"), 2)
+
+	it("compares a month's last run with the last one before the month, however old", () => {
+		assert.deepEqual(runsToCompare(runs, november ?? assert.fail()), [1, 3])
+	})
+
+	it("has nothing to compare in a month without a run", () => {
+		assert.equal(runsToCompare(runs, october ?? assert.fail()), null)
+	})
+})
+
+describe("since the last report", () => {
+	const runs = [
+		{ at: new Date("2026-11-01T00:00:00Z"), id: 1 },
+		{ at: new Date("2026-11-20T00:00:00Z"), id: 2 },
+		{ at: new Date("2026-12-05T00:00:00Z"), id: 3 },
+	]
+
+	it("compares the newest run with the one the last report could see", () => {
+		assert.deepEqual(runsSince(runs, new Date("2026-11-25T00:00:00Z")), [2, 3])
+	})
+
+	it("has nothing to compare without a run on both sides", () => {
+		assert.equal(runsSince(runs, new Date("2026-10-01T00:00:00Z")), null)
+		assert.equal(runsSince(runs, new Date("2026-12-25T00:00:00Z")), null)
+	})
+
+	it("counts only successful reports from dev, not a test run from another branch", () => {
+		assert.match(LAST_REPORT_QUERY, /status=success/)
+		assert.match(LAST_REPORT_QUERY, /branch=dev/)
+	})
+
+	it("keeps the heading when there is nothing to compare", () => {
+		const text = renderReport([], new Date(), null)
+		assert.match(text, /## Performance since the last report\n\nnot yet measured/)
+	})
+
+	it("shows both sides, even when one is empty", () => {
+		const since = {
+			at: new Date("2026-11-25T00:00:00Z"),
+			improvements: ["login lcp: 300 -> 200 (-33%)"],
+			regressions: [],
+		}
+		const text = renderReport([], new Date(), since)
+		assert.match(text, /## Performance since the last report \(2026-11-25\)/)
+		assert.match(text, /\*\*Improvements\*\*\n\n- login lcp/)
+		assert.match(text, /\*\*Regressions\*\*\n\nnone/)
+	})
+})
+
+describe("renderReport performance", () => {
+	const base = {
+		label: "2026-11",
+		prs: null,
+		reverts: null,
+		guardrails: null,
+		escapes: null,
+		comments: null,
+		ci: null,
+	}
+
+	it("shows both the improvements and the regressions", () => {
+		const performance = {
+			improvements: ["client JS /a: 1000 -> 900 (-10%)"],
+			regressions: ["login lcp: 2000 -> 2600 (+30%)"],
+		}
+		const text = renderReport([{ ...base, performance }], new Date())
+		assert.ok(text.includes("| Performance improvements / regressions | 1 / 1 |"))
+		assert.match(text, /\*\*Performance improvements\*\*.*\n\n- client JS \/a/)
+		assert.match(text, /\*\*Performance regressions\*\*.*\n\n- login lcp/)
+	})
+
+	it("says so when a side is empty", () => {
+		const performance = { improvements: [], regressions: [] }
+		const text = renderReport([{ ...base, performance }], new Date())
+		assert.match(text, /\*\*Performance regressions\*\*.*\n\nnone/)
+	})
+
+	it("says not yet measured without two runs to compare", () => {
+		const text = renderReport([{ ...base, performance: null }], new Date())
+		assert.ok(text.includes("| Performance improvements / regressions | not yet measured |"))
 	})
 })
 

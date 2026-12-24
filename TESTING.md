@@ -10,11 +10,12 @@ A complete reference for the three-tier testing strategy in this monorepo: **uni
 2. [Running Tests](#running-tests)
 3. [Unit & Component Tests (Vitest)](#unit--component-tests-vitest)
 4. [E2E Tests (Playwright)](#e2e-tests-playwright)
-5. [Coverage](#coverage)
-6. [Writing Tests](#writing-tests)
-7. [Pre-Push Hook](#pre-push-hook)
-8. [CI Pipeline](#ci-pipeline)
-9. [Coverage Thresholds](#coverage-thresholds)
+5. [Performance budgets](#performance-budgets)
+6. [Coverage](#coverage)
+7. [Writing Tests](#writing-tests)
+8. [Pre-Push Hook](#pre-push-hook)
+9. [CI Pipeline](#ci-pipeline)
+10. [Coverage Thresholds](#coverage-thresholds)
 
 ---
 
@@ -277,6 +278,20 @@ npx playwright show-report
 ```
 
 ---
+
+## Performance budgets
+
+CI checks three things against a production build. Limits and baselines are data files in `packages/e2e-web/perf`.
+
+| Check                                                                 | Command                              | Stored in       | Fails when                                   |
+| --------------------------------------------------------------------- | ------------------------------------ | --------------- | -------------------------------------------- |
+| Client JavaScript per route (gzipped)                                 | `pnpm -F @repo/e2e-web perf bundle`  | `budgets.json`  | A route is over budget or has none           |
+| LCP, CLS and total blocking time for the critical feature-map entries | `pnpm -F @repo/e2e-web perf vitals`  | `baseline.json` | 25% worse and above the floor (warns at 10%) |
+| API p50 and p95 latency                                               | `pnpm -F @repo/e2e-web perf latency` | `baseline.json` | 25% worse and above the floor (warns at 10%) |
+
+A warning fires past 10% however small the change. A failure also needs the change to exceed the metric's floor in `baseline.json`, because timings of a few milliseconds move more than 25% between runners on identical code. `vitals` and `latency` need the built apps running and the seeded e2e accounts.
+
+Numbers change only through a pull request that says why. Take them from a CI run, not a laptop: download its `performance-results` artifact and run `pnpm -F @repo/e2e-web perf adopt <path>/results.json`.
 
 ## Coverage
 

@@ -9,6 +9,7 @@ export function parseProofArgs(args: string[]) {
 		args,
 		allowPositionals: true,
 		options: {
+			all: { type: "boolean", default: false },
 			changed: { type: "boolean", default: false },
 			start: { type: "boolean", default: false },
 			video: { type: "boolean", default: false },
@@ -18,10 +19,13 @@ export function parseProofArgs(args: string[]) {
 	const [featureId] = positionals
 	if (
 		!values.help &&
-		(positionals.length !== (values.changed ? 0 : 1) ||
+		((values.all && values.changed) ||
+			positionals.length !== (values.changed || values.all ? 0 : 1) ||
 			(featureId && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(featureId)))
 	) {
-		throw new Error("Choose one feature ID or --changed. Run pnpm app:prove --help for usage.")
+		throw new Error(
+			"Choose one feature ID, --changed or --all. Run pnpm app:prove --help for usage."
+		)
 	}
 	return { featureId, ...values }
 }
@@ -104,4 +108,23 @@ export function changedEntries(
 	files: readonly string[]
 ): FeatureMapEntry[] {
 	return entries.filter(entry => files.some(file => touchesEntry(entry, file)))
+}
+
+/**
+ * Journeys that also need a second web app whose session service is
+ * unreachable. A deployed environment has none, so there they are skipped.
+ */
+export const NEEDS_BROKEN_APP: readonly string[] = [
+	"cache-session-page",
+	"dashboard-guard",
+	"dashboard-server-error",
+	"offline-dashboard-return",
+	"retry-dashboard",
+	"todos-example-guard",
+]
+
+export function splitRunnable(entries: readonly FeatureMapEntry[], env: NodeJS.ProcessEnv) {
+	const blocked = (entry: FeatureMapEntry) =>
+		!env.APP_PROVE_UNAVAILABLE_URL && NEEDS_BROKEN_APP.includes(entry.id)
+	return { entries: entries.filter(e => !blocked(e)), skipped: entries.filter(blocked) }
 }

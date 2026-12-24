@@ -1,0 +1,47 @@
+{
+	"thresholds": {
+		"warn": 0.1,
+		"fail": 0.25,
+		"floors": {
+			"lcp": 50,
+			"cls": 0.02,
+			"tbt": 75,
+			"p50": 2,
+			"p95": 3
+		}
+	},
+	"vitals": {
+		"login": {
+			"lcp": 300,
+			"cls": 0,
+			"tbt": 278
+		},
+		"signed-in-home": {
+			"lcp": 264,
+			"cls": 0,
+			"tbt": 246
+		}
+	},
+	"latency": {
+		"me.permissions": {
+			"p50": 4.4,
+			"p95": 6.6
+		},
+		"example.todo.list": {
+			"p50": 3.4,
+			"p95": 5.1
+		},
+		"ticket.list": {
+			"p50": 3.9,
+			"p95": 5.8
+		},
+		"rbac.users.list": {
+			"p50": 4.8,
+			"p95": 6.2
+		},
+		"health.check": {
+			"p50": 2.6,
+			"p95": 3.6
+		}
+	}
+}

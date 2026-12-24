@@ -51,6 +51,7 @@
 		"migrate": "pnpm build && drizzle-kit migrate",
 		"seed": "pnpm --filter @repo/contracts build && pnpm push && tsx src/seed.ts",
 		"seed:e2e": "tsx src/seed-e2e-users.ts",
+		"seed:staging": "tsx src/seed-staging.ts",
 		"test": "vitest run",
 		"test:watch": "vitest"
 	},
@@ -60,9 +61,9 @@
 		"pg": "catalog:"
 	},
 	"devDependencies": {
-		"@repo/eslint-config": "workspace:*",
-		"@repo/prettier-config": "workspace:*",
-		"@repo/tsconfig": "workspace:*",
+		"@quanby-it-solutions/eslint-config": "workspace:*",
+		"@quanby-it-solutions/prettier-config": "workspace:*",
+		"@quanby-it-solutions/tsconfig": "workspace:*",
 		"@types/node": "catalog:",
 		"@types/pg": "catalog:",
 		"@vitest/coverage-v8": "^4.1.12",
@@ -74,5 +75,5 @@
 		"typescript": "catalog:",
 		"vitest": "^4.1.12"
 	},
-	"prettier": "@repo/prettier-config"
+	"prettier": "@quanby-it-solutions/prettier-config"
 }

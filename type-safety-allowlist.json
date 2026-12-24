@@ -1,0 +1,118 @@
+{
+	"apps/backend": [
+		{
+			"file": "src/common/auth-body-limit.spec.ts",
+			"rules": ["no-unsafe-assignment", "no-unsafe-member-access"],
+			"reason": "asymmetric matchers (`expect.any`, `expect.objectContaining`) return `any`; supertest `res.body` and `JSON.parse` results are `any`"
+		},
+		{
+			"file": "src/common/filters/client-request-error.spec.ts",
+			"rules": ["no-unsafe-member-access"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "src/common/filters/http-exception.filter.spec.ts",
+			"rules": ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`; asymmetric matchers (`expect.any`, `expect.objectContaining`) return `any`"
+		},
+		{
+			"file": "src/common/filters/sentry-exception.filter.spec.ts",
+			"rules": ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`; asymmetric matchers (`expect.any`, `expect.objectContaining`) return `any`"
+		},
+		{
+			"file": "src/common/redis/redis.module.spec.ts",
+			"rules": ["no-unsafe-assignment", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`; asymmetric matchers (`expect.any`, `expect.objectContaining`) return `any`"
+		},
+		{
+			"file": "src/config/request-id.spec.ts",
+			"rules": ["no-unsafe-member-access"],
+			"reason": "supertest `res.body` and `JSON.parse` results are `any`"
+		},
+		{
+			"file": "src/config/sentry-request-id.spec.ts",
+			"rules": ["no-explicit-any", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "captured Sentry events are read as loose records to assert on nested fields; supertest `res.body` and `JSON.parse` results are `any`"
+		},
+		{
+			"file": "src/instrument.spec.ts",
+			"rules": ["no-explicit-any", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`; captured Sentry events are read as loose records to assert on nested fields"
+		},
+		{
+			"file": "src/modules/v1/tickets/tickets.controller.spec.ts",
+			"rules": ["no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "src/shared/guards/rbac.guard.spec.ts",
+			"rules": ["no-unsafe-member-access"],
+			"reason": "`require()` after `jest.resetModules()` returns `any`"
+		},
+		{
+			"file": "src/shared/guards/session-auth.guard.spec.ts",
+			"rules": ["no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "src/shared/guards/throttler-proxy.guard.spec.ts",
+			"rules": ["no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`; supertest `res.body` and `JSON.parse` results are `any`"
+		}
+	],
+	"apps/web": [
+		{
+			"file": "core/components/feature-preview-badge.test.tsx",
+			"rules": ["no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "features/auth/api/session.hooks.test.tsx",
+			"rules": ["no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "features/auth/forgot-password/api/forgot-password.hooks.test.tsx",
+			"rules": ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "features/auth/login/api/login.hooks.test.tsx",
+			"rules": ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "features/auth/register/api/register.hooks.test.tsx",
+			"rules": ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "features/auth/reset-password/api/reset-password.hooks.test.tsx",
+			"rules": ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "features/auth/verify-email/api/verify-email.hooks.test.tsx",
+			"rules": ["no-unsafe-assignment", "no-unsafe-member-access", "no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "services/analytics/analytics-identity-stamp.test.tsx",
+			"rules": ["no-unsafe-return"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		},
+		{
+			"file": "services/better-auth/auth-server.test.ts",
+			"rules": ["no-unsafe-assignment"],
+			"reason": "asymmetric matchers (`expect.any`, `expect.objectContaining`) return `any`"
+		}
+	],
+	"packages/auth": [
+		{
+			"file": "src/mailer/transport-factory.spec.ts",
+			"rules": ["no-unsafe-assignment"],
+			"reason": "jest/vitest mock factories and `mock.calls`/`mock.results` are typed `any`"
+		}
+	]
+}

@@ -1,5 +1,7 @@
 import * as path from "node:path"
 
+import { PROJECT_ROOT } from "./project-root.mjs"
+
 /**
  * Naming and class conventions, checked instead of described.
  *
@@ -128,7 +130,7 @@ const kebabCasePath = {
 	},
 }
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..")
+const REPO_ROOT = PROJECT_ROOT
 const CLASS_FUNCTIONS = new Set(["cn", "clsx", "cva", "twMerge"])
 
 /**

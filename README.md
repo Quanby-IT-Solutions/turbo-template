@@ -96,6 +96,13 @@ Agent instructions are managed with [Ruler](https://github.com/intellectronica/r
 - After you change a rule or add, edit, or remove a skill, run `pnpm dlx @intellectronica/ruler apply`. It regenerates `AGENTS.md`, `CLAUDE.md`, `.clinerules`, and each agent's skills directory.
 - The generated files are gitignored. Edit the sources in `.ruler/`, not the generated files.
 
+## Shared presets
+
+The ESLint, Prettier and TypeScript presets in `tooling/` are published as
+versioned packages, so a project built from this template gets new guardrails by
+bumping a version. Installing, upgrading, the versioning policy and how to
+propose a guardrail are in [tooling/eslint/README.md](tooling/eslint/README.md#using-the-presets-in-your-project).
+
 ## Contributing
 
 Develop from [Quick Start](#quick-start). Open pull requests against `dev`. Keep commit messages and pull request text factual. This is a public template. Flutter is required only for mobile tests; `pnpm test` runs without it.
@@ -402,10 +409,10 @@ From the repo root, with Postgres up. The suite's database is set up with
 pushed database, and each database uses one method (to switch to migrations,
 start from an empty database). Start the backend with the e2e limiter
 and leave that process running across repeated suite runs. Production defaults
-stay 100 requests per 60000 ms.
+stay 100 requests per 60000 ms, and 10 on the strict limiter for mutations.
 
 ```bash
-THROTTLE_LIMIT=5000 THROTTLE_TTL=60000 pnpm --filter @repo/backend start
+THROTTLE_LIMIT=5000 THROTTLE_TTL=60000 THROTTLE_STRICT_LIMIT=1000 pnpm --filter @repo/backend start
 ```
 
 Then:
@@ -442,6 +449,11 @@ advertised limit and continues, and backend-throttler 429s are expected.
 Leave it unset for a normal run. A local run that starts within 61 seconds
 of the previous one waits out the rest of that gap so the auth limiter can
 idle. `E2E_SKIP_IDLE_GAP=1` skips that wait.
+
+The todo property test runs random sequences of user actions against `/todos`.
+It is seeded and short by default. `E2E_PROPERTY_RUNS` (default 4) sets how many
+sequences run and `E2E_PROPERTY_SEED` picks a different set. A failure prints
+the seed and the action sequence.
 
 `apps/web/.env` (from `apps/web/.env.example`) must set
 `NEXT_PUBLIC_API_BASE_URL` before the web build. Playwright starts that build

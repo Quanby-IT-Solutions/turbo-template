@@ -27,16 +27,17 @@
 		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@repo/eslint-config": "workspace:*",
-		"@repo/prettier-config": "workspace:*",
-		"@repo/tsconfig": "workspace:*",
+		"@quanby-it-solutions/eslint-config": "workspace:*",
+		"@quanby-it-solutions/prettier-config": "workspace:*",
+		"@quanby-it-solutions/tsconfig": "workspace:*",
 		"@types/node": "catalog:",
 		"@vitest/coverage-v8": "^4.1.12",
 		"@vitest/ui": "^4.1.12",
 		"eslint": "catalog:",
+		"fast-check": "catalog:",
 		"prettier": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "^4.1.12"
 	},
-	"prettier": "@repo/prettier-config"
+	"prettier": "@quanby-it-solutions/prettier-config"
 }

@@ -1,5 +1,5 @@
 {
-	"extends": "@repo/tsconfig/pkg",
+	"extends": "@quanby-it-solutions/tsconfig/pkg",
 	"compilerOptions": {
 		"baseUrl": "./",
 		"rootDir": "./src",

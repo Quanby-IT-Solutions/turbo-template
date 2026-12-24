@@ -153,7 +153,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.agents/skills/docker-deployment
 /.agents/skills/drizzle-postgres
 /.agents/skills/error-handling-logging
+/.agents/skills/frontend-browser-review
+/.agents/skills/frontend-design
+/.agents/skills/frontend-design-quality
 /.agents/skills/grilling
+/.agents/skills/impeccable
 /.agents/skills/mobile-store-release
 /.agents/skills/nestjs-framework
 /.agents/skills/nextjs-app-router
@@ -161,6 +165,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.agents/skills/observability-sentry
 /.agents/skills/orpc-contracts
 /.agents/skills/planning-and-task-breakdown
+/.agents/skills/playwright-cli
 /.agents/skills/redis-caching
 /.agents/skills/security-hardening
 /.agents/skills/spec-driven-development
@@ -171,10 +176,13 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.agents/skills/testing-strategies
 /.agents/skills/ticket-to-pr-flow
 /.agents/skills/turborepo-monorepo
+/.agents/skills/ui-ux-pro-max
+/.agents/skills/vercel-composition-patterns
 /.agents/skills/vercel-react-best-practices
 /.agents/skills/verification-before-completion
 /.agents/skills/web-design-guidelines
 /.aider.conf.yml
+/.aider.conf.yml.ruler-generated
 /.claude/skills/.ruler-managed.json
 /.claude/skills/README.md
 /.claude/skills/aws-infrastructure
@@ -184,7 +192,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.claude/skills/docker-deployment
 /.claude/skills/drizzle-postgres
 /.claude/skills/error-handling-logging
+/.claude/skills/frontend-browser-review
+/.claude/skills/frontend-design
+/.claude/skills/frontend-design-quality
 /.claude/skills/grilling
+/.claude/skills/impeccable
 /.claude/skills/mobile-store-release
 /.claude/skills/nestjs-framework
 /.claude/skills/nextjs-app-router
@@ -192,6 +204,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.claude/skills/observability-sentry
 /.claude/skills/orpc-contracts
 /.claude/skills/planning-and-task-breakdown
+/.claude/skills/playwright-cli
 /.claude/skills/redis-caching
 /.claude/skills/security-hardening
 /.claude/skills/spec-driven-development
@@ -202,6 +215,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.claude/skills/testing-strategies
 /.claude/skills/ticket-to-pr-flow
 /.claude/skills/turborepo-monorepo
+/.claude/skills/ui-ux-pro-max
+/.claude/skills/vercel-composition-patterns
 /.claude/skills/vercel-react-best-practices
 /.claude/skills/verification-before-completion
 /.claude/skills/web-design-guidelines
@@ -215,7 +230,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.cursor/skills/docker-deployment
 /.cursor/skills/drizzle-postgres
 /.cursor/skills/error-handling-logging
+/.cursor/skills/frontend-browser-review
+/.cursor/skills/frontend-design
+/.cursor/skills/frontend-design-quality
 /.cursor/skills/grilling
+/.cursor/skills/impeccable
 /.cursor/skills/mobile-store-release
 /.cursor/skills/nestjs-framework
 /.cursor/skills/nextjs-app-router
@@ -223,6 +242,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.cursor/skills/observability-sentry
 /.cursor/skills/orpc-contracts
 /.cursor/skills/planning-and-task-breakdown
+/.cursor/skills/playwright-cli
 /.cursor/skills/redis-caching
 /.cursor/skills/security-hardening
 /.cursor/skills/spec-driven-development
@@ -233,6 +253,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.cursor/skills/testing-strategies
 /.cursor/skills/ticket-to-pr-flow
 /.cursor/skills/turborepo-monorepo
+/.cursor/skills/ui-ux-pro-max
+/.cursor/skills/vercel-composition-patterns
 /.cursor/skills/vercel-react-best-practices
 /.cursor/skills/verification-before-completion
 /.cursor/skills/web-design-guidelines
@@ -245,7 +267,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.gemini/skills/docker-deployment
 /.gemini/skills/drizzle-postgres
 /.gemini/skills/error-handling-logging
+/.gemini/skills/frontend-browser-review
+/.gemini/skills/frontend-design
+/.gemini/skills/frontend-design-quality
 /.gemini/skills/grilling
+/.gemini/skills/impeccable
 /.gemini/skills/mobile-store-release
 /.gemini/skills/nestjs-framework
 /.gemini/skills/nextjs-app-router
@@ -253,6 +279,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.gemini/skills/observability-sentry
 /.gemini/skills/orpc-contracts
 /.gemini/skills/planning-and-task-breakdown
+/.gemini/skills/playwright-cli
 /.gemini/skills/redis-caching
 /.gemini/skills/security-hardening
 /.gemini/skills/spec-driven-development
@@ -263,6 +290,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.gemini/skills/testing-strategies
 /.gemini/skills/ticket-to-pr-flow
 /.gemini/skills/turborepo-monorepo
+/.gemini/skills/ui-ux-pro-max
+/.gemini/skills/vercel-composition-patterns
 /.gemini/skills/vercel-react-best-practices
 /.gemini/skills/verification-before-completion
 /.gemini/skills/web-design-guidelines
@@ -275,7 +304,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.github/skills/docker-deployment
 /.github/skills/drizzle-postgres
 /.github/skills/error-handling-logging
+/.github/skills/frontend-browser-review
+/.github/skills/frontend-design
+/.github/skills/frontend-design-quality
 /.github/skills/grilling
+/.github/skills/impeccable
 /.github/skills/mobile-store-release
 /.github/skills/nestjs-framework
 /.github/skills/nextjs-app-router
@@ -283,6 +316,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.github/skills/observability-sentry
 /.github/skills/orpc-contracts
 /.github/skills/planning-and-task-breakdown
+/.github/skills/playwright-cli
 /.github/skills/redis-caching
 /.github/skills/security-hardening
 /.github/skills/spec-driven-development
@@ -293,6 +327,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.github/skills/testing-strategies
 /.github/skills/ticket-to-pr-flow
 /.github/skills/turborepo-monorepo
+/.github/skills/ui-ux-pro-max
+/.github/skills/vercel-composition-patterns
 /.github/skills/vercel-react-best-practices
 /.github/skills/verification-before-completion
 /.github/skills/web-design-guidelines
@@ -305,7 +341,11 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.windsurf/skills/docker-deployment
 /.windsurf/skills/drizzle-postgres
 /.windsurf/skills/error-handling-logging
+/.windsurf/skills/frontend-browser-review
+/.windsurf/skills/frontend-design
+/.windsurf/skills/frontend-design-quality
 /.windsurf/skills/grilling
+/.windsurf/skills/impeccable
 /.windsurf/skills/mobile-store-release
 /.windsurf/skills/nestjs-framework
 /.windsurf/skills/nextjs-app-router
@@ -313,6 +353,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.windsurf/skills/observability-sentry
 /.windsurf/skills/orpc-contracts
 /.windsurf/skills/planning-and-task-breakdown
+/.windsurf/skills/playwright-cli
 /.windsurf/skills/redis-caching
 /.windsurf/skills/security-hardening
 /.windsurf/skills/spec-driven-development
@@ -323,6 +364,8 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.windsurf/skills/testing-strategies
 /.windsurf/skills/ticket-to-pr-flow
 /.windsurf/skills/turborepo-monorepo
+/.windsurf/skills/ui-ux-pro-max
+/.windsurf/skills/vercel-composition-patterns
 /.windsurf/skills/vercel-react-best-practices
 /.windsurf/skills/verification-before-completion
 /.windsurf/skills/web-design-guidelines

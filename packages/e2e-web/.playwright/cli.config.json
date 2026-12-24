@@ -1,0 +1,8 @@
+{
+	"browser": {
+		"browserName": "chromium",
+		"isolated": true,
+		"launchOptions": { "channel": "chrome" }
+	},
+	"outputDir": "../../../.artifacts/playwright-cli"
+}

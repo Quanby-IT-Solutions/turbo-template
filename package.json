@@ -35,6 +35,7 @@
 		"show-report:e2e:web": "pnpm --filter @repo/e2e-web run show-report",
 		"typecheck": "turbo run typecheck",
 		"check:push": "sh -e .husky/pre-push",
+		"ruler:apply": "pnpm dlx @intellectronica/ruler@0.3.46 apply",
 		"guardrails:sample": "node tooling/eslint/guardrail-loop.mjs sample",
 		"guardrails:report": "node tooling/eslint/guardrail-loop.mjs report",
 		"prepare": "husky"

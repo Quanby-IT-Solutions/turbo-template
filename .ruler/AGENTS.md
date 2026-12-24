@@ -11,7 +11,7 @@ Workspaces: Next.js web (`apps/web`, port 3001), NestJS API (`apps/backend`, por
 - **Enforced** — Track deferred work in issues: `no-warning-comments` in `tooling/eslint/disable-comments.mjs`.
 - **Enforced** — Markdown locations are checked by `apps/web/features/tickets/repo-hygiene.test.ts`. Don't create Markdown files unless the task asks for one. Put explanations in the PR description instead.
 - **Enforced** — GitHub secret scanning push protection blocks supported credentials. Keep all real credentials out of commits.
-- **Not enforceable** — Edit sources under `.ruler/` and run `pnpm dlx @intellectronica/ruler apply`. Generated files are ignored and source ownership needs context.
+- **Not enforceable** — Edit sources under `.ruler/` and run `pnpm ruler:apply`. Generated files are ignored and source ownership needs context.
 - **Not enforceable** — Use pnpm and target scripts with `pnpm -F @repo/<name> <script>`. Translating upstream examples needs context. See [vendored skill overrides](.ruler/OVERRIDES.md).
 - **Not enforceable** — Use `workspace:*` for internal dependencies and run `pnpm lint:ws` after dependency edits. Choosing a dependency and running a local check before handoff are workflow decisions.
 - **Not enforceable** — Start new modules with `pnpm gen:module <name>` and make endpoint changes in `packages/contracts/` first. Checks validate the resulting code, not how it was created or edited.
@@ -31,4 +31,6 @@ Workspaces: Next.js web (`apps/web`, port 3001), NestJS API (`apps/backend`, por
 ## Agents and skills
 
 - **Not enforceable** — Load the matching repo skill and delegate substantial work to the matching agent. Selection depends on task scope. See `agent-skill-utilization.md`.
+- **Not enforceable** — For web UI, load `frontend-design-quality` before designing or changing it, and `frontend-browser-review` before calling a visible change finished. Whether a change is visible needs judgment.
+- **Enforced** — Vendored frontend skills match their pinned upstream files: `scripts/vendored-skills.test.mjs`.
 - **Not enforceable** — Match workflow skills to the task: `grilling`, `spec-driven-development`, `planning-and-task-breakdown`, `test-driven-development`, `systematic-debugging`, `code-review-and-quality`, and `verification-before-completion`. Use the nearest installed equivalent for missing sibling skills and ask before creating a plan or spec at a default path. These choices depend on scope and user intent.

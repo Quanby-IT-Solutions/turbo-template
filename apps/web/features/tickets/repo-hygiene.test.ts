@@ -11,12 +11,89 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import ts from "typescript"
 import { describe, expect, it } from "vitest"
 
 /** Checked-in artefacts that mislead. */
 
 const root = join(__dirname, "../../../..")
-const read = (p: string) => readFileSync(join(root, p), "utf8")
+/** The whole file, comments too: for asserting that something appears nowhere. */
+const textOf = (p: string) => readFileSync(join(root, p), "utf8")
+
+/** Prose and JSON only. A comment in code could satisfy an assertion about it. */
+function read(p: string): string {
+	if (!/\.(md|json)$/.test(p) || p.startsWith(".github/")) {
+		throw new Error(
+			`${p}: use codeOf() to assert what a file does, or textOf() for what it mentions`
+		)
+	}
+	return textOf(p)
+}
+
+/** The file without its comments. */
+const codeOf = (p: string) => withoutComments(textOf(p), p)
+
+function withoutComments(source: string, path: string): string {
+	if (/\.[cm]?[jt]sx?$/.test(path)) return withoutScriptComments(source, path)
+	if (path.endsWith(".md")) return source.replace(/<!--[\s\S]*?(-->|$)/g, "")
+	return source.split("\n").map(withoutHashComment).join("\n")
+}
+
+function withoutScriptComments(source: string, path: string): string {
+	const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true)
+	const ranges: ts.CommentRange[] = []
+	const jsxText: ts.Node[] = []
+	const visit = (node: ts.Node) => {
+		if (node.kind === ts.SyntaxKind.JsxText) jsxText.push(node)
+		ranges.push(...(ts.getLeadingCommentRanges(source, node.pos) ?? []))
+		ranges.push(...(ts.getTrailingCommentRanges(source, node.end) ?? []))
+		node.getChildren(file).forEach(visit)
+	}
+	visit(file)
+	const characters = source.split("")
+	for (const { pos, end } of ranges) {
+		// JSX text that starts with `//` is text, not a comment.
+		if (jsxText.some(text => pos >= text.pos && pos < text.end)) continue
+		characters.fill("", pos, end)
+	}
+	return characters.join("")
+}
+
+/** `#` starts a comment in YAML, shell and env files unless it is quoted or part of a word. */
+function withoutHashComment(line: string): string {
+	let quote = ""
+	for (let i = 0; i < line.length; i++) {
+		const character = line.charAt(i)
+		const before = line.charAt(i - 1)
+		if (quote) {
+			if (character === "\\" && quote === '"') i++
+			else if (character === quote) quote = ""
+		} else if ((character === '"' || character === "'") && /^$|[\s=:([{,]/.test(before)) {
+			quote = character
+		} else if (character === "#" && /^$|\s/.test(before)) {
+			return line.slice(0, i).trimEnd()
+		}
+	}
+	return line
+}
+
+describe("codeOf leaves out comments", () => {
+	it.each([
+		["a.yml", "run: echo # gh api\n# gh api\n", "run: echo\n\n"],
+		["a.sh", 'x="a # b" # gone\necho ${#x} don\'t # gone', 'x="a # b"\necho ${#x} don\'t'],
+		["a.ts", 'const u = "http://x" // gone\n/* gone */\n', 'const u = "http://x" \n\n'],
+		["a.tsx", "const a = <p>// kept {/* gone */}</p>", "const a = <p>// kept {}</p>"],
+		["a.md", "kept <!-- gone\n -->end", "kept end"],
+	])("%s", (path, source, code) => {
+		expect(withoutComments(source, path)).toBe(code)
+	})
+
+	it("read() refuses a file where a comment could stand in for the code", () => {
+		for (const path of [".husky/pre-push", ".github/workflows/ci.yml", "apps/web/env.ts"]) {
+			expect(() => read(path)).toThrow(/codeOf/)
+		}
+	})
+})
 
 function checkMarkdownLocations(directory: string, env = process.env): void {
 	const tracked = execFileSync(
@@ -121,9 +198,9 @@ describe("tracked Markdown locations", () => {
 
 describe("no working credentials in example files", () => {
 	it("packages/db/.env.example ships a placeholder, not a real pair", () => {
-		const env = read("packages/db/.env.example")
-		expect(env).not.toContain("postgres://postgres:password@")
-		expect(env).toContain("<password>")
+		const path = "packages/db/.env.example"
+		expect(textOf(path)).not.toContain("postgres://postgres:password@")
+		expect(codeOf(path)).toContain("<password>")
 	})
 
 	it("README uses angle brackets, not scanner-tripping key prefixes", () => {
@@ -146,13 +223,14 @@ describe("dead weight is gone", () => {
 })
 
 describe("submit form is real", () => {
-	const page = read("apps/web/app/(site)/(protected)/submit-ticket/page.tsx")
+	const path = "apps/web/app/(site)/(protected)/submit-ticket/page.tsx"
+	const page = codeOf(path)
 
 	it("calls the ticket endpoint instead of faking success", () => {
 		expect(page).toContain("useSubmitTicketMutation")
 		// The trap being removed: a timeout, then an unconditional success message.
 		expect(page).not.toContain("setTimeout(resolve, 800)")
-		expect(page).not.toContain("Replace the placeholder handler")
+		expect(textOf(path)).not.toContain("Replace the placeholder handler")
 	})
 
 	it("reports failure to assistive tech as an alert, not a status", () => {
@@ -169,7 +247,7 @@ describe("drizzle 1.0 upgrade is tracked", () => {
 		expect(read("docs/UPGRADES.md")).toContain("drizzle-orm / drizzle-kit 1.0")
 		// A range on a pre-release is the specific risk the entry warns about.
 		expect(read("packages/db/package.json")).toContain('"drizzle-kit": "1.0.0-beta')
-		expect(read("pnpm-workspace.yaml")).toContain("drizzle-orm: 1.0.0-beta")
+		expect(codeOf("pnpm-workspace.yaml")).toContain("drizzle-orm: 1.0.0-beta")
 	})
 })
 
@@ -179,7 +257,7 @@ describe("lint is a hard gate", () => {
 	// the problem away in the runner instead of failing the change that added it.
 	// Read the workspace globs (`- apps/*`) so a new workspace folder is not skipped.
 	const workspaceDirs = [
-		...read("pnpm-workspace.yaml").matchAll(/^\s+-\s+["']?([\w-]+)\/\*["']?\s*$/gm),
+		...codeOf("pnpm-workspace.yaml").matchAll(/^\s+-\s+["']?([\w-]+)\/\*["']?\s*$/gm),
 	].map(match => match[1] ?? "")
 	const workspaces = workspaceDirs.flatMap(dir =>
 		readdirSync(join(root, dir), { withFileTypes: true })
@@ -267,8 +345,8 @@ describe("lint is a hard gate", () => {
 describe("pre-push runs lint and typecheck first", () => {
 	// Lint and typecheck failures should stop a push on the machine that made
 	// them, not surface minutes later in CI.
-	const hook = read(".husky/pre-push")
-	const lines = hook.split("\n").filter(line => line.trim() && !line.trim().startsWith("#"))
+	const hook = codeOf(".husky/pre-push")
+	const lines = hook.split("\n").filter(line => line.trim())
 	const rootScripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> })
 		.scripts
 
@@ -400,7 +478,7 @@ describe("a repeated review correction becomes a guardrail", () => {
 	const CHECKBOX = "This review corrected a mistake I've corrected before → filed a guardrail issue"
 
 	it("the PR template has the reviewer checkbox and a place to link the issue", () => {
-		const template = read(".github/pull_request_template.md")
+		const template = codeOf(".github/pull_request_template.md")
 		expect(template).toContain(`- [ ] ${CHECKBOX}`)
 		expect(template).toMatch(/Guardrail issue:\s*#?/i)
 	})
@@ -408,7 +486,7 @@ describe("a repeated review correction becomes a guardrail", () => {
 	it.each([".github/workflows/auto-draft-pr.yml", ".github/workflows/auto-draft-pr-linear.yml"])(
 		"%s keeps the template sections in the PR body it writes",
 		path => {
-			const workflow = read(path)
+			const workflow = codeOf(path)
 			// The real fetch, not just a mention: the template is read from the repo...
 			expect(workflow).toMatch(
 				/TEMPLATE_PATH="repos\/[^"\n]*contents\/\.github\/pull_request_template\.md"/
@@ -423,7 +501,7 @@ describe("a repeated review correction becomes a guardrail", () => {
 	)
 
 	it("the guardrail issue form captures pattern, alternative, examples and check type", () => {
-		const form = read(".github/ISSUE_TEMPLATE/guardrail.yml")
+		const form = codeOf(".github/ISSUE_TEMPLATE/guardrail.yml")
 		expect(form).toMatch(/^labels:\s*\[\s*"?guardrail"?\s*\]/m)
 		for (const id of ["bad-pattern", "correct-alternative", "example-files", "check-type"]) {
 			expect(form).toMatch(new RegExp(`id:\\s*${id}\\b`))
@@ -436,14 +514,14 @@ describe("a repeated review correction becomes a guardrail", () => {
 	})
 
 	it("the guardrail form takes a proposal from a project built from the template", () => {
-		const form = read(".github/ISSUE_TEMPLATE/guardrail.yml")
+		const form = codeOf(".github/ISSUE_TEMPLATE/guardrail.yml")
 		expect(form).toContain("id: source-project")
 		expect(form).toMatch(/ships here first/i)
 		expect(read("tooling/eslint/README.md")).toContain("/issues/new?template=guardrail.yml")
 	})
 
 	it("the publish workflow releases only from dev, after the presets are checked", () => {
-		const workflow = read(".github/workflows/publish-presets.yml")
+		const workflow = codeOf(".github/workflows/publish-presets.yml")
 		expect(workflow).toContain("workflow_dispatch")
 		expect(workflow).toContain("github.ref == 'refs/heads/dev'")
 		// A copy of the template must not publish under this organization's names.
@@ -480,7 +558,7 @@ describe("a repeated review correction becomes a guardrail", () => {
 	})
 
 	it("a scheduled workflow runs the weekly sample and the monthly count", () => {
-		const workflow = read(".github/workflows/guardrail-loop.yml")
+		const workflow = codeOf(".github/workflows/guardrail-loop.yml")
 		expect(workflow).toContain('cron: "0 1 * * 1"')
 		expect(workflow).toContain('cron: "0 2 1 * *"')
 		expect(workflow).toContain("workflow_dispatch")
@@ -502,7 +580,7 @@ describe("a repeated review correction becomes a guardrail", () => {
 })
 
 describe("a monthly metrics report runs on data, not memory", () => {
-	const workflow = read(".github/workflows/metrics-report.yml")
+	const workflow = codeOf(".github/workflows/metrics-report.yml")
 
 	it("runs monthly and on demand", () => {
 		expect(workflow).toMatch(/schedule:\s*\n\s*- cron: "[^"]+ 1 \* \*"/)
@@ -527,12 +605,13 @@ describe("a monthly metrics report runs on data, not memory", () => {
 	})
 
 	it("the PR template says how an agent PR is marked", () => {
-		const template = read(".github/pull_request_template.md")
+		// The guidance to authors is itself a comment in the template.
+		const template = textOf(".github/pull_request_template.md")
 		expect(template).toContain("noreply@anthropic.com")
 		expect(template).toContain("`agent` label")
 	})
 
 	it("CI runs the script tests", () => {
-		expect(read(".github/workflows/ci.yml")).toMatch(/node --test "scripts\/\*\.test\.mjs"/)
+		expect(codeOf(".github/workflows/ci.yml")).toMatch(/node --test "scripts\/\*\.test\.mjs"/)
 	})
 })

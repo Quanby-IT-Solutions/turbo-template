@@ -34,3 +34,22 @@
 - **`playwright-cli`**: replace `playwright-cli` with `pnpm -s -F @repo/e2e-web exec playwright-cli`. Don't install it globally, attach to a personal browser, or save a signed-in state outside `.artifacts/`.
 - **`vercel-composition-patterns`**: keep direct imports and existing component boundaries. React Compiler is on.
 - **`frontend-design`**: use it for a new concept, never to restyle an existing brand.
+
+## Motion skills
+
+**Not enforceable** — `creative-motion` decides which of these to load. These rules replace the vendored defaults.
+
+- **GSAP skills (`gsap-*`)**
+  - They recommend GSAP for any animation. Here CSS comes first; `creative-motion` says when GSAP is worth it.
+  - The skills are not the library. Don't run their `npm install`: `gsap` and `@gsap/react` need approval and the steps in `docs/motion-standards.md`.
+  - Import GSAP only in `apps/web/core/motion/`. Their samples that use `useEffect` or import it in a component don't apply to `features/` or `app/`.
+  - Ignore the sample that kills every ScrollTrigger. Stop only what the scene created.
+  - ScrollSmoother, `scrollerProxy` and `normalizeScroll` stay off: scrolling is native. Remove `markers` and GSDevTools before finishing.
+  - Links to `gsap-frameworks` do not apply. This is React only.
+- **Emil Kowalski's skills**
+  - `review-animations` is started by a person typing `/review-animations`. Don't start it, and don't read its files to imitate it. Use `motion-browser-review`.
+  - `improve-animations` reports in the conversation. Don't create `plans/` or `animation-plans/`: the Markdown check rejects them. Don't use its `execute` variant, which opens the restricted skill's standards.
+  - `find-animation-opportunities` only proposes. `remove-animations` edits code, so list what it would remove first, unless the user asked for the removal.
+  - Some examples use Motion, Radix, Vaul or a Tailwind config. Translate them to CSS, Base UI and the tokens in `globals.css`. Don't install those packages.
+  - `pick-ui-library`, `animate-expo` and other skills they mention are not installed. Where one says to stop and read `pick-ui-library`, use the existing shadcn primitives.
+  - Duration limits apply to interface feedback, not to scroll-linked scenes.

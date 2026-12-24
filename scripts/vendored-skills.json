@@ -213,5 +213,138 @@
 			"references/tracing.md": "4e397e16e6bd92d8696cb815c4ee6dc4ce0be1da9e760e261a9c30b44c7857c7",
 			"references/video-recording.md": "3d20658567df37fdb35139a8a855e3d5595247aa5888daadd8635a1f56fcf5cd"
 		}
+	},
+	"gsap-core": {
+		"repository": "greensock/gsap-skills",
+		"revision": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+		"files": {
+			"LICENSE": "51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90",
+			"SKILL.md": "3887b47e050ab5afbe2a9a820f23d39fa02ab785e06a343be44c6f91d84d12b3"
+		}
+	},
+	"gsap-timeline": {
+		"repository": "greensock/gsap-skills",
+		"revision": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+		"files": {
+			"LICENSE": "51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90",
+			"SKILL.md": "1a8b0f39cc4be3ed3d834b89672e4ae2f151b901dc3450bebf10bbc45379fe02"
+		}
+	},
+	"gsap-scrolltrigger": {
+		"repository": "greensock/gsap-skills",
+		"revision": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+		"files": {
+			"LICENSE": "51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90",
+			"SKILL.md": "9351b6666a4749c0740406ea363aaccb99a087ff45cc5e8b99a0f367facf3ef4"
+		}
+	},
+	"gsap-react": {
+		"repository": "greensock/gsap-skills",
+		"revision": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+		"files": {
+			"LICENSE": "51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90",
+			"SKILL.md": "88e2a5312b45e8cc7b3c496637ff5bc9af2ae9c925b555c8b235b34cbc989d74"
+		}
+	},
+	"gsap-performance": {
+		"repository": "greensock/gsap-skills",
+		"revision": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+		"files": {
+			"LICENSE": "51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90",
+			"SKILL.md": "cb5408d6fba707aabcbfe3320317a14c1f8fca6070074e5261047930f50d441e"
+		}
+	},
+	"gsap-plugins": {
+		"repository": "greensock/gsap-skills",
+		"revision": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+		"files": {
+			"LICENSE": "51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90",
+			"SKILL.md": "5838b856c74c07fbc9fa99b6dfd1eee34ea554c3e530c30e0d58014b707d70a4"
+		}
+	},
+	"gsap-utils": {
+		"repository": "greensock/gsap-skills",
+		"revision": "aed9cfd3277740755f6bfc1155c7aa645403b760",
+		"files": {
+			"LICENSE": "51b04b06556662dd817e8f4aa6d06bc7139dc73739e1319a7233cfde3e147b90",
+			"SKILL.md": "1927bcc4ea95b38203404ad5ea1d060b15c4a886c65ae53e885ff1793aabe0ba"
+		}
+	},
+	"animate": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"RECIPES.md": "129cddcba35dedacd307ef2de7f2c71e6d23efd9c1756dde44168241207581f9",
+			"SKILL.md": "939215f29270167564e16538112ab4c4a344427665afe4c8d30cbf5b1d7c5e79"
+		}
+	},
+	"choreograph": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"RECIPES.md": "c256ff760f42d905b19f97becd2c0caaf40a95b41b49770c973281374c9600cf",
+			"SKILL.md": "3e59090b754b2782e4a12d1f592f972b631d2c7718934e9b5ae27bb3a0276072"
+		}
+	},
+	"review-animations": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"SKILL.md": "1b883627bc5b1fc7ed0b37dd5277ca37195b678e0474429af91129a179235d2f",
+			"STANDARDS.md": "2d2c28e9fe98dd55a879bafa1684827c812eb31f6b63fe578141d3978ddc664e"
+		}
+	},
+	"animation-performance": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"SKILL.md": "dbe7b3e2291ca5aeab851f846d5de8a10792e8f191f77c64e9b2c957c529fea0"
+		}
+	},
+	"find-animation-opportunities": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"SKILL.md": "ad03701cf21e0400f6f207ba30e4deed5258a77fb5f649e41bded6efdcdad3d4"
+		}
+	},
+	"remove-animations": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"SKILL.md": "92604ae1de1f390253b9ddf8287e761df2408d66b458cae3d7a1ecf7a6816792"
+		}
+	},
+	"improve-animations": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"AUDIT.md": "90312d201cd8ce7dc8add4147570cd47cdb6c901e9980951d9f7b4851b738524",
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"PLAN-TEMPLATE.md": "971f98370af32932e93fac489e0b7a504dc7a95b82280c70c8327d7108485fbf",
+			"SKILL.md": "d85710d9046371d32fe11f7694ddea7f28d3af92bccf50dd0bb13f11626befb4"
+		}
+	},
+	"animation-vocabulary": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"SKILL.md": "223da1a4a53b65ee3ef4d070ee733c807a00040c35708f3e0252fdf2f5cfad64"
+		}
+	},
+	"gestures": {
+		"repository": "emilkowalski/skills",
+		"revision": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+		"files": {
+			"LICENSE": "4ff5bdb7887ec1435c9cab0e8d1a7caee704d894d65c2a008ccc68b1cc2f260b",
+			"SKILL.md": "7fc38441b4ee9b1cb23c19f57ea879c26c043a247d289979ac91368b1787a6ea"
+		}
 	}
 }

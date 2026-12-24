@@ -1,6 +1,6 @@
 # Agent skill sources
 
-Frontend skills copied from other projects, reviewed on 2026-12-24. `scripts/vendored-skills.json` holds the SHA-256 of every file and `scripts/vendored-skills.test.mjs` checks them in CI. Skills that were vendored earlier record their source in their own `SOURCE.md`.
+Frontend and motion skills copied from other projects, reviewed on 2026-12-24. `scripts/vendored-skills.json` holds the SHA-256 of every file and `scripts/vendored-skills.test.mjs` checks them in CI. Skills that were vendored earlier record their source in their own `SOURCE.md`.
 
 | Skill | Upstream | Version | Revision | License | Runs |
 | --- | --- | --- | --- | --- | --- |
@@ -11,6 +11,29 @@ Frontend skills copied from other projects, reviewed on 2026-12-24. `scripts/ven
 | `playwright-cli` | [microsoft/playwright-cli](https://github.com/microsoft/playwright-cli) | 0.1.27 | `d699ce8a1bab86b75e25caf3c465b821b1ca24a1` | Apache-2.0 | `@playwright/cli` in `packages/e2e-web` |
 
 `frontend-design-quality` and `frontend-browser-review` are written for this repository.
+
+### Motion skills
+
+All of them are text only: Markdown and a license, copied unmodified.
+
+| Skills | Upstream | Revision | License |
+| --- | --- | --- | --- |
+| `gsap-core`, `gsap-timeline`, `gsap-scrolltrigger`, `gsap-react`, `gsap-performance`, `gsap-plugins`, `gsap-utils` | [greensock/gsap-skills](https://github.com/greensock/gsap-skills) | `aed9cfd3277740755f6bfc1155c7aa645403b760` | MIT |
+| `animate`, `choreograph`, `review-animations`, `animation-performance`, `find-animation-opportunities`, `remove-animations`, `improve-animations`, `animation-vocabulary`, `gestures` | [emilkowalski/skills](https://github.com/emilkowalski/skills) | `82d613b20ae1ef6e8c1951232d8f8edabf784f95` | MIT |
+
+Neither repository tags releases, so the pins are commits. `gsap-frameworks` (Vue, Svelte, Nuxt) and the other skills in both repositories were left out: nothing here uses them.
+
+`creative-motion` and `motion-browser-review` are written for this repository, and route to the skills above. `review-animations` can only be started by a person typing `/review-animations`.
+
+### The skills are not the library
+
+The MIT license covers the text of the GSAP skills. The `gsap` and `@gsap/react` packages are **not installed**. They have their own terms, the [Standard "No Charge" GSAP License](https://gsap.com/community/standard-license/) (Webflow, last modified 2025-05-30, read 2026-12-24):
+
+- Using GSAP and all its plugins on a website or app is free, commercial work included.
+- It is not an open source license. You may not use GSAP in a tool that lets people build animations visually without code in competition with Webflow, and you may not remove its notices.
+- It does not mention templates that other companies copy. Listing GSAP as a dependency means each project gets it from npm under those terms. A project with doubts should ask GSAP.
+
+This is a reading, not legal advice. The steps for adding it are in [motion-standards.md](motion-standards.md#adding-the-runtime).
 
 ## Setup
 
@@ -30,6 +53,9 @@ Then open a new agent session, so it finds the generated skills. You also need:
 - **`impeccable`** runs a native program. The launcher refuses a download whose SHA-256 differs from `engine-checksums.txt`. The release has no build attestation, and the macOS file is not signed by an identified developer, so you are trusting that repository. Usage data is sent only after a person says yes; `.impeccable/config.json` turns it off for everyone, along with update checks and edit hooks. A new visual concept can still ask impeccable.style for ideas, unless `IMPECCABLE_OFFLINE=1` is set. The files for its live mode are present but not used.
 - **`ui-ux-pro-max`** reads local files. It writes only with `--persist`, `--preview` or `--output-dir`.
 - **`playwright-cli`** can run code in a page and attach to a real browser. We removed the line that approved its commands in advance. It brings its own Playwright, a 1.67 alpha, next to the 1.64 that runs the tests. The two do not share a version.
+- **The GSAP skills** have no scripts. They tell agents to run `npm install`, to recommend GSAP for any animation, and in one sample to stop every ScrollTrigger on the page. The overrides replace all three.
+- **The Emil Kowalski skills** have no scripts. `improve-animations` writes plan files where our Markdown check forbids them, and its `execute` step opens the restricted skill's standards, so the overrides rule out both. Some pages point to skills we did not copy.
+- **`review-animations`** is restricted by `disable-model-invocation: true`, which Claude Code enforces. Another agent may ignore that line; there the rule in `.ruler/OVERRIDES.md` is only an instruction.
 - Repository rules for all of them are in `.ruler/OVERRIDES.md`.
 
 ## Update a skill
@@ -39,6 +65,12 @@ Then open a new agent session, so it finds the generated skills. You also need:
 3. Replace the folder under `.ruler/skills/`, keep our `SOURCE.md`, and apply the change it lists. For `playwright-cli`, change the package version too.
 4. Update the revision here and in `SOURCE.md`, and the hashes in `scripts/vendored-skills.json`.
 5. Run `node --test scripts/vendored-skills.test.mjs`, `pnpm ruler:apply` and a small task that uses the skill.
+
+The two motion repositories move as sets: update every folder from one repository to the same commit, and read again whatever the overrides rule out.
+
+## Remove the motion skills
+
+Delete the folders in the motion table, `creative-motion` and `motion-browser-review` from `.ruler/skills/`. Delete their entries in `scripts/vendored-skills.json`, the two motion tests beside it, `docs/motion-standards.md`, and their mentions in `.ruler/`, `README.md`, `docs/` and `.claude/agents/web-frontend-developer.md`. Then run `pnpm ruler:apply`.
 
 ## Remove the frontend skills
 

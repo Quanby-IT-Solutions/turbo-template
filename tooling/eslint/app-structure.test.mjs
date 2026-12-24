@@ -276,3 +276,20 @@ void describe("structural check: no barrel or type-only files in apps/ (ignores 
 		assert.equal(classifyProgram(parse("export type T = 1\n", {})), "type-only")
 	})
 })
+
+void describe("isRouteEntry paths", () => {
+	void it("needs a route file name somewhere under a directory called app", () => {
+		assert.ok(isRouteEntry("app/page.tsx"))
+		assert.ok(isRouteEntry("apps/web/app/a/b/route.ts"))
+		assert.ok(isRouteEntry("C:\\web\\app\\layout.jsx"))
+		assert.ok(!isRouteEntry("apps/web/features/page.tsx"))
+		assert.ok(!isRouteEntry("webapp/page.tsx"))
+		assert.ok(!isRouteEntry("app/homepage.tsx"))
+	})
+
+	void it("stays fast on a long hostile path", () => {
+		const started = performance.now()
+		isRouteEntry(`${"/app/a".repeat(20_000)}!`)
+		assert.ok(performance.now() - started < 500)
+	})
+})

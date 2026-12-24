@@ -39,15 +39,19 @@ const LOGIC_IMPORTS = [
 export const isRouteLogicImport = (/** @type {string} */ source) =>
 	LOGIC_IMPORTS.some(pattern => pattern.test(source))
 
+const ROUTE_FILE =
+	/^(page|layout|route|loading|error|global-error|not-found|template|default|forbidden|unauthorized)\.[jt]sx?$/
+
 /**
  * Next.js route entry files (`page`, `layout`, `route`, ...) under `app/`. They
  * may re-export a feature's default (`export { default } from "@/features/..."`):
  * the file must exist at that path, so "import it directly" does not apply.
  */
-export const isRouteEntry = (/** @type {string} */ file) =>
-	/(^|[\\/])app[\\/](.*[\\/])?(page|layout|route|loading|error|global-error|not-found|template|default|forbidden|unauthorized)\.[jt]sx?$/.test(
-		file
-	)
+export const isRouteEntry = (/** @type {string} */ file) => {
+	const segments = file.split(/[\\/]/)
+	const name = segments.pop() ?? ""
+	return segments.includes("app") && ROUTE_FILE.test(name)
+}
 
 /**
  * @param {unknown} node

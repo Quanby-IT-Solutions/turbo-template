@@ -74,6 +74,34 @@ export function namingProblem(relativePath) {
 }
 
 /**
+ * Splits `md:!w-4` into its parts. The utility starts at the last `:` that is
+ * followed by `w-` or `h-`, so a colon inside an arbitrary value stays in the
+ * value. One pass, because a backtracking pattern is quadratic here.
+ * @param {string} token
+ */
+function parseSide(token) {
+	const parts = token.split(":")
+	// A variant cannot be empty.
+	const firstEmpty = parts.indexOf("")
+	let at = firstEmpty === -1 ? parts.length - 1 : firstEmpty
+	while (at >= 0 && !/^!?[wh]-/.test(parts[at] ?? "")) at--
+	if (at < 0) return undefined
+	let utility = parts.slice(at).join(":")
+	const importantStart = utility.startsWith("!") ? "!" : ""
+	utility = utility.slice(importantStart.length)
+	const axis = utility.charAt(0)
+	let value = utility.slice(2)
+	const importantEnd = value.length > 1 && value.endsWith("!") ? "!" : ""
+	value = value.slice(0, value.length - importantEnd.length)
+	if (!value) return undefined
+	const variants = parts
+		.slice(0, at)
+		.map(part => `${part}:`)
+		.join("")
+	return { variants, importantStart, axis, value, importantEnd }
+}
+
+/**
  * Equal `w-*`/`h-*` pairs in a class string, as `{ width, height, size }`.
  * Pairs only count within the same variant prefix and the same `!` position
  * (`md:w-4 h-4` is not a pair), and the replacement keeps both. `w-screen` and
@@ -85,9 +113,9 @@ export function sizePairs(classes) {
 	/** @type {Map<string, { w?: string, h?: string }>} */
 	const groups = new Map()
 	for (const token of classes.split(/\s+/)) {
-		const match = /^((?:[^\s:]+:)*)(!?)([wh])-(.+?)(!?)$/.exec(token)
-		if (!match) continue
-		const [, variants = "", importantStart = "", axis = "", value = "", importantEnd = ""] = match
+		const parsed = parseSide(token)
+		if (!parsed) continue
+		const { variants, importantStart, axis, value, importantEnd } = parsed
 		if (value === "screen") continue
 		const key = [variants, importantStart, importantEnd, value].join("\u0000")
 		const group = groups.get(key) ?? {}

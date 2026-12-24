@@ -5,7 +5,7 @@ packages:
 
 catalog:
   # The Better Auth CLI (`pnpm auth:generate`). Keep it on the same version as better-auth.
-  auth: 1.7.15
+  auth: 1.7.16
   "@eslint/js": ^9.39.2
   "@nestjs/common": ^11.2.7
   "@nestjs/core": ^11.2.7
@@ -64,6 +64,9 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  "parse5@>=7 <8.1.1": ">=8.1.1 <9"
+  "semver@>=6 <6.3.2": ">=6.3.2 <7"
+  "semver@>=7 <7.8.6": ">=7.8.6 <8"
   "@types/minimatch": 5.1.2
   "@types/mssql": "-"
   "@types/react": 19.2.7

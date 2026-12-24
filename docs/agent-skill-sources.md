@@ -41,7 +41,7 @@ Reviewed on 2026-12-25.
 
 | Skill | Upstream | Revision | License | Runs |
 | --- | --- | --- | --- | --- |
-| `flutter-fix-layout-issues` | [flutter/agent-plugins](https://github.com/flutter/agent-plugins), formerly `flutter/skills` | `4525385100af3536abbe04230bcf2fea265ae56d` | BSD-3-Clause | Text only |
+| `flutter-fix-layout-issues` | [flutter/agent-plugins](https://github.com/flutter/agent-plugins), formerly `flutter/skills` | `4525385100af3536abbe04230bcf2fea265ae56d` | 3-clause BSD | Text only |
 
 `mobile-design-quality`, `flutter-ui-architecture`, `flutter-adaptive-accessibility`, `flutter-motion`, `flutter-performance` and `flutter-device-review` are written for this repository. They reuse `impeccable` and `ui-ux-pro-max` from above.
 

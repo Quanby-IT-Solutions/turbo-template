@@ -20,11 +20,20 @@ function hashes(skill) {
 	return Object.fromEntries(
 		readdirSync(dir, { recursive: true, withFileTypes: true })
 			.filter(entry => entry.isFile())
-			.map(entry => join(entry.parentPath, entry.name).slice(dir.length + 1).replaceAll("\\", "/"))
+			.map(entry =>
+				join(entry.parentPath, entry.name)
+					.slice(dir.length + 1)
+					.replaceAll("\\", "/")
+			)
 			// Ours, and Python's cache.
 			.filter(file => file !== "SOURCE.md" && !file.includes("__pycache__"))
 			.sort()
-			.map(file => [file, createHash("sha256").update(readFileSync(join(dir, file))).digest("hex")])
+			.map(file => [
+				file,
+				createHash("sha256")
+					.update(readFileSync(join(dir, file)))
+					.digest("hex"),
+			])
 	)
 }
 
@@ -51,12 +60,12 @@ describe("vendored skills", () => {
 		assert.match(frontmatter, /^disable-model-invocation: true$/m)
 	})
 
-	it("the motion skills hold text only", () => {
-		const motion = Object.entries(pinned).filter(([, { repository }]) =>
-			["greensock/gsap-skills", "emilkowalski/skills"].includes(repository)
+	it("the motion and Flutter skills hold text only", () => {
+		const textOnly = Object.entries(pinned).filter(([, { repository }]) =>
+			["greensock/gsap-skills", "emilkowalski/skills", "flutter/agent-plugins"].includes(repository)
 		)
-		assert.equal(motion.length, 16)
-		for (const [skill, { files }] of motion) {
+		assert.equal(textOnly.length, 17)
+		for (const [skill, { files }] of textOnly) {
 			for (const file of Object.keys(files)) assert.match(file, /^LICENSE$|\.md$/, skill)
 		}
 	})
@@ -75,7 +84,9 @@ describe("vendored skills", () => {
 	it("the Playwright CLI and its skill are the same version", () => {
 		const { devDependencies } = JSON.parse(read("packages/e2e-web/package.json"))
 		assert.ok(
-			read(".ruler/skills/playwright-cli/SOURCE.md").includes(`v${devDependencies["@playwright/cli"]}`)
+			read(".ruler/skills/playwright-cli/SOURCE.md").includes(
+				`v${devDependencies["@playwright/cli"]}`
+			)
 		)
 	})
 })

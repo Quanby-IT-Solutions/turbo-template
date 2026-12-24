@@ -159,6 +159,12 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.agents/skills/drizzle-postgres
 /.agents/skills/error-handling-logging
 /.agents/skills/find-animation-opportunities
+/.agents/skills/flutter-adaptive-accessibility
+/.agents/skills/flutter-device-review
+/.agents/skills/flutter-fix-layout-issues
+/.agents/skills/flutter-motion
+/.agents/skills/flutter-performance
+/.agents/skills/flutter-ui-architecture
 /.agents/skills/frontend-browser-review
 /.agents/skills/frontend-design
 /.agents/skills/frontend-design-quality
@@ -173,6 +179,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.agents/skills/gsap-utils
 /.agents/skills/impeccable
 /.agents/skills/improve-animations
+/.agents/skills/mobile-design-quality
 /.agents/skills/mobile-store-release
 /.agents/skills/motion-browser-review
 /.agents/skills/nestjs-framework
@@ -216,6 +223,12 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.claude/skills/drizzle-postgres
 /.claude/skills/error-handling-logging
 /.claude/skills/find-animation-opportunities
+/.claude/skills/flutter-adaptive-accessibility
+/.claude/skills/flutter-device-review
+/.claude/skills/flutter-fix-layout-issues
+/.claude/skills/flutter-motion
+/.claude/skills/flutter-performance
+/.claude/skills/flutter-ui-architecture
 /.claude/skills/frontend-browser-review
 /.claude/skills/frontend-design
 /.claude/skills/frontend-design-quality
@@ -230,6 +243,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.claude/skills/gsap-utils
 /.claude/skills/impeccable
 /.claude/skills/improve-animations
+/.claude/skills/mobile-design-quality
 /.claude/skills/mobile-store-release
 /.claude/skills/motion-browser-review
 /.claude/skills/nestjs-framework
@@ -272,6 +286,12 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.cursor/skills/drizzle-postgres
 /.cursor/skills/error-handling-logging
 /.cursor/skills/find-animation-opportunities
+/.cursor/skills/flutter-adaptive-accessibility
+/.cursor/skills/flutter-device-review
+/.cursor/skills/flutter-fix-layout-issues
+/.cursor/skills/flutter-motion
+/.cursor/skills/flutter-performance
+/.cursor/skills/flutter-ui-architecture
 /.cursor/skills/frontend-browser-review
 /.cursor/skills/frontend-design
 /.cursor/skills/frontend-design-quality
@@ -286,6 +306,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.cursor/skills/gsap-utils
 /.cursor/skills/impeccable
 /.cursor/skills/improve-animations
+/.cursor/skills/mobile-design-quality
 /.cursor/skills/mobile-store-release
 /.cursor/skills/motion-browser-review
 /.cursor/skills/nestjs-framework
@@ -327,6 +348,12 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.gemini/skills/drizzle-postgres
 /.gemini/skills/error-handling-logging
 /.gemini/skills/find-animation-opportunities
+/.gemini/skills/flutter-adaptive-accessibility
+/.gemini/skills/flutter-device-review
+/.gemini/skills/flutter-fix-layout-issues
+/.gemini/skills/flutter-motion
+/.gemini/skills/flutter-performance
+/.gemini/skills/flutter-ui-architecture
 /.gemini/skills/frontend-browser-review
 /.gemini/skills/frontend-design
 /.gemini/skills/frontend-design-quality
@@ -341,6 +368,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.gemini/skills/gsap-utils
 /.gemini/skills/impeccable
 /.gemini/skills/improve-animations
+/.gemini/skills/mobile-design-quality
 /.gemini/skills/mobile-store-release
 /.gemini/skills/motion-browser-review
 /.gemini/skills/nestjs-framework
@@ -382,6 +410,12 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.github/skills/drizzle-postgres
 /.github/skills/error-handling-logging
 /.github/skills/find-animation-opportunities
+/.github/skills/flutter-adaptive-accessibility
+/.github/skills/flutter-device-review
+/.github/skills/flutter-fix-layout-issues
+/.github/skills/flutter-motion
+/.github/skills/flutter-performance
+/.github/skills/flutter-ui-architecture
 /.github/skills/frontend-browser-review
 /.github/skills/frontend-design
 /.github/skills/frontend-design-quality
@@ -396,6 +430,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.github/skills/gsap-utils
 /.github/skills/impeccable
 /.github/skills/improve-animations
+/.github/skills/mobile-design-quality
 /.github/skills/mobile-store-release
 /.github/skills/motion-browser-review
 /.github/skills/nestjs-framework
@@ -437,6 +472,12 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.windsurf/skills/drizzle-postgres
 /.windsurf/skills/error-handling-logging
 /.windsurf/skills/find-animation-opportunities
+/.windsurf/skills/flutter-adaptive-accessibility
+/.windsurf/skills/flutter-device-review
+/.windsurf/skills/flutter-fix-layout-issues
+/.windsurf/skills/flutter-motion
+/.windsurf/skills/flutter-performance
+/.windsurf/skills/flutter-ui-architecture
 /.windsurf/skills/frontend-browser-review
 /.windsurf/skills/frontend-design
 /.windsurf/skills/frontend-design-quality
@@ -451,6 +492,7 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 /.windsurf/skills/gsap-utils
 /.windsurf/skills/impeccable
 /.windsurf/skills/improve-animations
+/.windsurf/skills/mobile-design-quality
 /.windsurf/skills/mobile-store-release
 /.windsurf/skills/motion-browser-review
 /.windsurf/skills/nestjs-framework

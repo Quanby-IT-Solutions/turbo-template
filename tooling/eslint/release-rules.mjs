@@ -8,7 +8,7 @@
  *   node tooling/eslint/release-rules.mjs --write
  */
 import { createHash } from "node:crypto"
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import * as path from "node:path"
 import { ESLint } from "eslint"
 import { format } from "prettier"
@@ -195,12 +195,25 @@ export function readJson(name) {
 	return data
 }
 
+/**
+ * The last recorded release, or nothing before the first one. Read directly, so
+ * the file cannot change between a check and its use.
+ * @returns {Release | undefined}
+ */
+function readRecorded() {
+	try {
+		return /** @type {Release} */ (readJson("released-rules.json"))
+	} catch (error) {
+		if (/** @type {NodeJS.ErrnoException} */ (error).code === "ENOENT") return undefined
+		throw error
+	}
+}
+
 async function write() {
 	const file = path.join(import.meta.dirname, "released-rules.json")
 	const current = await currentRelease()
-	const release = existsSync(file)
-		? nextRelease(/** @type {Release} */ (readJson("released-rules.json")), current)
-		: current
+	const recorded = readRecorded()
+	const release = recorded ? nextRelease(recorded, current) : current
 	// Formatted as the preset formats JSON, so `pnpm format` accepts the file.
 	const options = /** @type {import("prettier").Options} */ (prettierConfig)
 	writeFileSync(file, await format(JSON.stringify(release), { ...options, parser: "json" }))

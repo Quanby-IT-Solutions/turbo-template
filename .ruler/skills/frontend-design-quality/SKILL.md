@@ -28,6 +28,7 @@ When instructions conflict, follow this order: security, privacy, accessibility 
 | React or Next.js performance | `vercel-react-best-practices` |
 | Data on the screen | `tanstack-query-orpc` |
 | Proof in a browser | `frontend-browser-review` |
+| Scroll scenes, timelines, parallax, anything beyond a simple transition | `creative-motion`, which routes to the motion skills |
 
 One skill leads the visual direction at a time. Read `.ruler/OVERRIDES.md` before running a command from a vendored skill.
 
@@ -54,7 +55,7 @@ These are defaults that make pages look generated. Use one only when the brief g
 - Primitives are shadcn `base-nova` on `@base-ui/react`. Do not use Radix APIs. Icons are Hugeicons.
 - Shared components go in `core/components`, feature UI in `features/<name>`. Lint enforces the rest: thin routes, no barrels, kebab-case, effects and timers in `core`, typed API calls.
 - React Compiler is on. Do not add memoization by habit.
-- Get the static, responsive, accessible composition right before adding motion. Honor `prefers-reduced-motion`.
+- Get the static, responsive, accessible composition right before adding motion. Honor `prefers-reduced-motion`. Simple transitions stay in CSS; for more, `creative-motion` takes over.
 - Design loading, empty, error, disabled and success states, not only the full one.
 - Use real content, or label samples as samples. Do not invent customers, numbers, or legal or compliance claims.
 

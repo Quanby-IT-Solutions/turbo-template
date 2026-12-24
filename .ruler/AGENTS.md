@@ -32,5 +32,6 @@ Workspaces: Next.js web (`apps/web`, port 3001), NestJS API (`apps/backend`, por
 
 - **Not enforceable** — Load the matching repo skill and delegate substantial work to the matching agent. Selection depends on task scope. See `agent-skill-utilization.md`.
 - **Not enforceable** — For web UI, load `frontend-design-quality` before designing or changing it, and `frontend-browser-review` before calling a visible change finished. Whether a change is visible needs judgment.
-- **Enforced** — Vendored frontend skills match their pinned upstream files: `scripts/vendored-skills.test.mjs`.
+- **Not enforceable** — For web motion beyond a simple transition, load `creative-motion` before planning or writing it and `motion-browser-review` before calling it finished, and delegate substantial motion work to `web-frontend-developer`. Whether motion is simple needs judgment.
+- **Enforced** — Vendored frontend and motion skills match their pinned upstream files: `scripts/vendored-skills.test.mjs`.
 - **Not enforceable** — Match workflow skills to the task: `grilling`, `spec-driven-development`, `planning-and-task-breakdown`, `test-driven-development`, `systematic-debugging`, `code-review-and-quality`, and `verification-before-completion`. Use the nearest installed equivalent for missing sibling skills and ask before creating a plan or spec at a default path. These choices depend on scope and user intent.

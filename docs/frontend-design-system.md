@@ -10,7 +10,7 @@ What the template ships, and the decisions a project makes when it adopts a bran
 | Shape | `--radius`, with `radius-sm` to `radius-4xl` derived from it | Change the one value |
 | Type | `--font-sans` and `--font-mono` | Sizes come from the Tailwind scale; no named type roles |
 | Spacing, elevation | Tailwind scale | No project tokens |
-| Motion | `tw-animate-css` in the primitives | No motion tokens |
+| Motion | `tw-animate-css` in the primitives | No motion tokens. [motion-standards.md](motion-standards.md) proposes some |
 | Components | shadcn `base-nova` on `@base-ui/react` | Icons are Hugeicons |
 
 The template has no brand. Its colors are a starting point, not an identity to protect.

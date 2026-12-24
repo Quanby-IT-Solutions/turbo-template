@@ -45,6 +45,22 @@ describe("vendored skills", () => {
 		}
 	})
 
+	it("a skill only a person may start stays that way", () => {
+		// Upstream's setting. Without it an agent could start the review by itself.
+		const [, frontmatter] = read(".ruler/skills/review-animations/SKILL.md").split(/^---$/m)
+		assert.match(frontmatter, /^disable-model-invocation: true$/m)
+	})
+
+	it("the motion skills hold text only", () => {
+		const motion = Object.entries(pinned).filter(([, { repository }]) =>
+			["greensock/gsap-skills", "emilkowalski/skills"].includes(repository)
+		)
+		assert.equal(motion.length, 16)
+		for (const [skill, { files }] of motion) {
+			for (const file of Object.keys(files)) assert.match(file, /^LICENSE$|\.md$/, skill)
+		}
+	})
+
 	it("the Impeccable launcher is executable", { skip: process.platform === "win32" }, () => {
 		assert.ok(statSync(join(skillsDir, "impeccable/scripts/impeccable")).mode & 0o100)
 	})

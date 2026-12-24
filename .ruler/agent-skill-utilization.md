@@ -8,7 +8,7 @@ alwaysApply: true
 
 ## Rule: Always Use Matching Agents and Skills
 
-**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. Load the NestJS or oRPC skill for backend TypeScript fixes, Drizzle for schema changes, and both Next.js and Tailwind for frontend features. For web UI, start with `frontend-design-quality`; it names the other design skills to load, so don't load them all. Other choices depend on scope.
+**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. Load the NestJS or oRPC skill for backend TypeScript fixes, Drizzle for schema changes, and both Next.js and Tailwind for frontend features. For web UI, start with `frontend-design-quality`; it names the other design skills to load, so don't load them all. For web motion beyond a simple transition, load `creative-motion`; it names the GSAP and motion-craft skills to load. Don't load motion skills for backend, contract or infrastructure work. Other choices depend on scope.
 
 ### Skills (`.claude/skills/`)
 
@@ -42,13 +42,18 @@ alwaysApply: true
 | `ui-ux-pro-max` | On-demand design research: palettes, fonts, charts, UX rules |
 | `vercel-composition-patterns` | React component APIs, compound components, boolean props |
 | `playwright-cli` | Interactive browser inspection |
+| `creative-motion` | Start here for web motion: scroll storytelling, pinning, parallax, timelines, GSAP, cinematic pages |
+| `motion-browser-review` | Browser evidence that motion works, reverses, cleans up and respects reduced motion |
+| `gsap-core`, `gsap-timeline`, `gsap-scrolltrigger`, `gsap-react`, `gsap-performance`, `gsap-plugins`, `gsap-utils` | GSAP reference, chosen by `creative-motion` |
+| `animate`, `choreograph`, `animation-performance`, `find-animation-opportunities`, `remove-animations`, `improve-animations`, `animation-vocabulary`, `gestures` | Motion craft for the web, chosen by `creative-motion` |
+| `review-animations` | Only when a person types `/review-animations` |
 
 ### Agents (`.claude/agents/`)
 
 | Agent | Use For |
 |-------|---------|
 | `backend-developer` | NestJS backend work, oRPC endpoints, Drizzle schema |
-| `web-frontend-developer` | Next.js frontend, React components, TanStack Query |
+| `web-frontend-developer` | Next.js frontend, React components, TanStack Query, web motion |
 | `fullstack-developer` | Cross-layer tasks spanning backend + frontend |
 | `flutter-expert` | Flutter mobile app development |
 | `code-reviewer` | Code reviews and quality checks |

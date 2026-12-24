@@ -93,6 +93,22 @@ void describe("namingProblem", () => {
 })
 
 void describe("sizePairs", () => {
+	void it("reads a colon inside an arbitrary value as part of the value", () => {
+		assert.deepEqual(sizePairs("md:w-[length:10px] md:h-[length:10px]"), [
+			{
+				width: "md:w-[length:10px]",
+				height: "md:h-[length:10px]",
+				size: "md:size-[length:10px]",
+			},
+		])
+	})
+
+	void it("stays fast on a long hostile token", () => {
+		const started = performance.now()
+		sizePairs(`${"h-:".repeat(20_000)} ${"h-".repeat(20_000)}`)
+		assert.ok(performance.now() - started < 500)
+	})
+
 	void it("finds equal w-*/h-* and gives the size-* replacement", () => {
 		assert.deepEqual(sizePairs("flex w-4 h-4 items-center"), [
 			{ width: "w-4", height: "h-4", size: "size-4" },

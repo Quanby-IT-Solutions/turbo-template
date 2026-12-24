@@ -220,7 +220,10 @@ describe("lint is a hard gate", () => {
 				...readdirSync(dir),
 				...(existsSync(join(dir, "src")) ? readdirSync(join(dir, "src")) : []),
 			]
-			return names.some(name => /\.(ts|tsx|mjs)$/.test(name) && !/\.config\.|\.d\.ts$/.test(name))
+			return names.some(
+				name =>
+					/\.(ts|tsx|mjs)$/.test(name) && !name.includes(".config.") && !name.endsWith(".d.ts")
+			)
 		})
 		expect(lintable.filter(path => scripts(path).lint === undefined)).toEqual([])
 	})

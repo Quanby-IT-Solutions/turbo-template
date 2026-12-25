@@ -10,17 +10,16 @@ import {
 
 export const todoContract = {
 	/**
-	 * List all todos
+	 * List the caller's own todos
 	 * GET /todos
 	 */
 	list: oc
 		.route({
 			method: "GET",
 			path: "/todos",
-			summary: "List all todos",
-			description: "Retrieve all todo items",
+			summary: "List your todos",
+			description: "Retrieve the signed-in user's own todo items",
 			tags: ["Todos"],
-			spec: spec => ({ ...spec, security: [] }),
 		})
 		.output(z.array(TodoSchema)),
 
@@ -33,7 +32,7 @@ export const todoContract = {
 			method: "GET",
 			path: "/todos/{id}",
 			summary: "Get todo by ID",
-			description: "Retrieve a single todo item by its ID",
+			description: "Retrieve one of your own todo items by its ID",
 			tags: ["Todos"],
 		})
 		.input(TodoIdSchema)
@@ -63,7 +62,7 @@ export const todoContract = {
 			method: "PUT",
 			path: "/todos/{id}",
 			summary: "Update todo",
-			description: "Update an existing todo item",
+			description: "Update one of your own todo items",
 			tags: ["Todos"],
 		})
 		.input(UpdateTodoRequestSchema)
@@ -78,7 +77,7 @@ export const todoContract = {
 			method: "DELETE",
 			path: "/todos/{id}",
 			summary: "Delete todo",
-			description: "Delete a todo item by its ID",
+			description: "Delete one of your own todo items by its ID",
 			tags: ["Todos"],
 		})
 		.input(TodoIdSchema)

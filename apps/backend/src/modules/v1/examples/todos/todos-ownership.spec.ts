@@ -1,5 +1,5 @@
 /**
- * Ownership scoping on todo mutations, ticket authorship.
+ * Ownership scoping on todo reads and mutations, ticket authorship.
  *
  * Against a real Postgres: the guarantee is that the `where` clause matches
  * zero rows for a non-owner, which is a property of the query, not of the
@@ -78,6 +78,41 @@ const service = new TodosService()
 async function todoOwnedByA(title = "A's todo") {
 	return service.create({ payload: { title, completed: false }, authorId: USER_A })
 }
+
+describe("todo reads are scoped to the owner", () => {
+	beforeEach(async () => {
+		if (!dbTests.ready) return
+		await db.delete(todos).where(eq(todos.authorId, USER_A))
+		await db.delete(todos).where(eq(todos.authorId, USER_B))
+	})
+
+	itDb("each user lists only their own todos", async () => {
+		const aTodo = await todoOwnedByA()
+		const bTodo = await service.create({
+			payload: { title: "B's todo", completed: false },
+			authorId: USER_B,
+		})
+
+		const listOf = async (authorId: string) =>
+			(await service.findAll({ authorId })).map(todo => todo.id)
+		await expect(listOf(USER_A)).resolves.toEqual([aTodo.id])
+		await expect(listOf(USER_B)).resolves.toEqual([bTodo.id])
+	})
+
+	itDb("a user with no todos gets an empty list, not everyone's", async () => {
+		await todoOwnedByA()
+		await expect(service.findAll({ authorId: USER_B })).resolves.toEqual([])
+	})
+
+	itDb("user B cannot read user A's todo by its id", async () => {
+		const todo = await todoOwnedByA()
+
+		await expect(service.findOne({ id: todo.id, authorId: USER_B })).rejects.toThrow(/not found/i)
+		await expect(service.findOne({ id: todo.id, authorId: USER_A })).resolves.toMatchObject({
+			id: todo.id,
+		})
+	})
+})
 
 describe("todo mutations are scoped to the owner", () => {
 	beforeEach(async () => {

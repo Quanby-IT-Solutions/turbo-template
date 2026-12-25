@@ -15,11 +15,9 @@ import {
 
 interface TodoItemProps {
 	todo: TodoUi
-	canEdit: boolean
-	canDelete: boolean
 }
 
-export function TodoItem({ todo, canEdit, canDelete }: TodoItemProps) {
+export function TodoItem({ todo }: TodoItemProps) {
 	const toggle = useToggleTodoMutation()
 	const remove = useDeleteTodoMutation()
 
@@ -39,7 +37,7 @@ export function TodoItem({ todo, canEdit, canDelete }: TodoItemProps) {
 			<div className="flex items-center gap-3">
 				<Checkbox
 					checked={todo.completed}
-					disabled={!canEdit || isBusy || isOptimistic || toggleRateLimit.isActive}
+					disabled={isBusy || isOptimistic || toggleRateLimit.isActive}
 					onCheckedChange={checked =>
 						toggle.mutate({ id: todo.id, title: todo.title, completed: checked === true })
 					}
@@ -51,17 +49,15 @@ export function TodoItem({ todo, canEdit, canDelete }: TodoItemProps) {
 					{todo.title}
 				</span>
 				{isOptimistic ? <span className="text-muted-foreground text-xs">(queued)</span> : null}
-				{canDelete ? (
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						onClick={() => remove.mutate(todo.id)}
-						disabled={isBusy || isOptimistic || removeRateLimit.isActive}
-						aria-label={`Delete ${todo.title}`}
-					>
-						<HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
-					</Button>
-				) : null}
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					onClick={() => remove.mutate(todo.id)}
+					disabled={isBusy || isOptimistic || removeRateLimit.isActive}
+					aria-label={`Delete ${todo.title}`}
+				>
+					<HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
+				</Button>
 			</div>
 			{error ? (
 				<p className="text-destructive pl-7 text-xs">

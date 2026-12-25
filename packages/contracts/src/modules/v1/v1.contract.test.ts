@@ -5,7 +5,6 @@ import { v1Contract } from "./v1.contract.js"
 describe("anonymous routes", () => {
 	it.each([
 		["health.check", v1Contract.health.check],
-		["example.todo.list", v1Contract.example.todo.list],
 		["ticket.submit", v1Contract.ticket.submit],
 	])("%s documents no security requirement", (_name, procedure) => {
 		const { spec } = procedure["~orpc"].route
@@ -16,4 +15,13 @@ describe("anonymous routes", () => {
 			security: [],
 		})
 	})
+})
+
+describe("personal routes", () => {
+	it.each(Object.entries(v1Contract.example.todo))(
+		"example.todo.%s keeps the default security requirement",
+		(_name, procedure) => {
+			expect(procedure["~orpc"].route.spec).toBeUndefined()
+		}
+	)
 })

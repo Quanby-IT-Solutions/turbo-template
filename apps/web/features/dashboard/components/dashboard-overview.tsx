@@ -43,7 +43,6 @@ interface DashboardOverviewProps {
 }
 
 export function DashboardOverview({ user, access }: DashboardOverviewProps) {
-	const canReadPosts = canAccess(access, { requiredPermission: "posts:read" })
 	const canReadUsers = canAccess(access, {
 		requiredPermission: ["users:read", "users:manage"],
 	})
@@ -85,16 +84,14 @@ export function DashboardOverview({ user, access }: DashboardOverviewProps) {
 					value={access.permissions.length}
 					hint="Granted on your account"
 				/>
-				{canReadPosts ? (
-					<StatCard
-						icon={Task01Icon}
-						label="Total todos"
-						value={todos.data?.length}
-						hint={`${completedTodos} completed`}
-						isLoading={isQueryLoading(todos)}
-						isError={todos.isError}
-					/>
-				) : null}
+				<StatCard
+					icon={Task01Icon}
+					label="Your todos"
+					value={todos.data?.length}
+					hint={`${completedTodos} completed`}
+					isLoading={isQueryLoading(todos)}
+					isError={todos.isError}
+				/>
 				{canReadUsers ? (
 					<StatCard
 						icon={UserGroupIcon}
@@ -130,7 +127,7 @@ export function DashboardOverview({ user, access }: DashboardOverviewProps) {
 									<Link
 										key={item.href}
 										href={item.href}
-										className="group/action border-border hover:bg-muted/60 hover:border-ring/40 focus-visible:border-ring focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg border p-3 transition-colors outline-none focus-visible:ring-[3px]"
+										className="group/action border-border hover:bg-muted/60 hover:border-ring/40 focus-visible:border-ring focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg border p-3 outline-none transition-colors focus-visible:ring-[3px]"
 									>
 										<div className="bg-muted text-foreground flex size-9 shrink-0 items-center justify-center rounded-md">
 											<HugeiconsIcon icon={item.icon} strokeWidth={2} className="size-5" />
@@ -159,7 +156,6 @@ export function DashboardOverview({ user, access }: DashboardOverviewProps) {
 					</CardHeader>
 					<CardContent>
 						<RecentTodos
-							enabled={canReadPosts}
 							isLoading={isQueryLoading(todos)}
 							isError={todos.isError}
 							todos={todos.data}
@@ -206,7 +202,6 @@ function StatCard({ icon, label, value, hint, isLoading, isError }: StatCardProp
 }
 
 interface RecentTodosProps {
-	enabled: boolean
 	isLoading: boolean
 	isError: boolean
 	todos:
@@ -218,11 +213,7 @@ interface RecentTodosProps {
 		| undefined
 }
 
-function RecentTodos({ enabled, isLoading, isError, todos }: RecentTodosProps) {
-	if (!enabled) {
-		return <p className="text-muted-foreground text-sm">You do not have access to posts.</p>
-	}
-
+function RecentTodos({ isLoading, isError, todos }: RecentTodosProps) {
 	if (isLoading) {
 		return (
 			<div className="flex flex-col gap-2">

@@ -97,8 +97,24 @@ describe("TodosService", () => {
 		})
 	})
 
-	it("findOne answers 404 for an unknown id", async () => {
+	it("findAll is scoped to the caller's own rows", async () => {
+		const where = jest.fn(() => ({ orderBy: () => Promise.resolve([row]) }))
+		db.select.mockReturnValueOnce({ from: () => ({ where }) })
+		await expect(service.findAll({ authorId: AUTHOR })).resolves.toEqual([row])
+		expect(where).toHaveBeenCalledWith({ eq: ["todos.authorId", AUTHOR] })
+	})
+
+	it("findOne is scoped to the caller's own row", async () => {
+		const where = jest.fn(() => Promise.resolve([row]))
+		db.select.mockReturnValueOnce({ from: () => ({ where }) })
+		await expect(service.findOne({ id: 7, authorId: AUTHOR })).resolves.toEqual(row)
+		expect(where).toHaveBeenCalledWith(ownedBy(7, AUTHOR))
+	})
+
+	it("findOne answers 404 when the row is missing or someone else's", async () => {
 		db.select.mockReturnValueOnce({ from: () => ({ where: () => Promise.resolve([]) }) })
-		await expect(service.findOne({ id: 99 })).rejects.toMatchObject({ code: "NOT_FOUND" })
+		await expect(service.findOne({ id: 99, authorId: "user-b" })).rejects.toMatchObject({
+			code: "NOT_FOUND",
+		})
 	})
 })

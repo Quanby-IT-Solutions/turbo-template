@@ -272,7 +272,7 @@ Two named limiters in `app.module.ts`, counters in Redis when `REDIS_URL` is set
 
 ```typescript
 @StrictThrottle() // shared/decorators/strict-throttle.decorator.ts
-@RequirePermissions("posts:create")
+@Authenticated()
 @Implement(v1.example.todo.create)
 async createTodo(@Session() session: UserSession) { /* ... */ }
 ```
@@ -289,7 +289,7 @@ RBAC cache (fail-closed), because that one guards correctness.
 Every route handler carries exactly one access marker, the handler's own or else its controller's: `@RequirePermissions("resource:action")`, `@Authenticated()`, `@OptionalAuth()` or `@AllowAnonymous()` (enforced: lint rule `access-marker/require-access-marker` in `tooling/eslint/access-marker.mjs`; `RbacGuard` denies an unmarked route with 403; `apps/backend/test/access-markers.e2e-spec.ts` checks every registered route). `@RequirePermissions` has AND semantics: the caller must hold every listed permission. A handler's marker replaces its controller's entirely, so a controller-level `@RequirePermissions` is not a floor under a handler marked `@AllowAnonymous()`. The library's `@Roles`, `@OrgRoles`, `@UserHasPermission`, `@MemberHasPermission` and the `Public`/`Optional` aliases are banned by lint.
 
 ```typescript
-@RequirePermissions("posts:edit") // RbacGuard enforces; RbacService fails closed on unknown names
+@RequirePermissions("users:manage") // RbacGuard enforces; RbacService fails closed on unknown names
 ```
 
 - The guard resolves the session itself (via `getAuth().api.getSession`) rather

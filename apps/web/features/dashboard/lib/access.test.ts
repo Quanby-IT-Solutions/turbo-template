@@ -87,11 +87,7 @@ describe("navItems", () => {
 			expect.arrayContaining([
 				expect.objectContaining({ label: "Dashboard", href: "/dashboard" }),
 				expect.objectContaining({ label: "Submit Ticket", href: "/submit-ticket" }),
-				expect.objectContaining({
-					label: "Todos / Posts",
-					href: "/todos",
-					requiredPermission: "posts:read",
-				}),
+				expect.objectContaining({ label: "Todos / Posts", href: "/todos" }),
 				expect.objectContaining({
 					label: "User Management",
 					href: "/user-management",
@@ -106,11 +102,8 @@ describe("navItems", () => {
 		expect(getAccessibleNavItems(noAccess).map(item => item.label)).toEqual([
 			"Dashboard",
 			"Submit Ticket",
+			"Todos / Posts",
 		])
-
-		expect(
-			getAccessibleNavItems({ roles: [], permissions: ["posts:*"] }).map(item => item.label)
-		).toContain("Todos / Posts")
 
 		expect(
 			getAccessibleNavItems({ roles: [], permissions: ["users:read"] }).map(item => item.label)

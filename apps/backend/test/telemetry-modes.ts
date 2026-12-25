@@ -323,7 +323,8 @@ async function main() {
 			name: "OTel endpoint down",
 			env: { ...off, OTEL_ENABLED: "true", OTEL_EXPORTER_OTLP_ENDPOINT: closedUrl },
 			check: run => [
-				...(run.todosStatus === 200 ? [] : [`todos answered ${run.todosStatus}`]),
+				// The probe has no session, and the list is personal: 401 is its normal answer.
+				...(run.todosStatus === 401 ? [] : [`todos answered ${run.todosStatus}`]),
 				...(run.todosMs < 500 ? [] : [`todos took ${run.todosMs} ms`]),
 				...(run.aliveAfterRequest ? [] : ["the process died"]),
 			],

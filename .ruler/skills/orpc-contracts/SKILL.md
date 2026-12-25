@@ -210,16 +210,16 @@ import { TodosService } from "./todos.service"
 export class TodosController {
   constructor(private readonly todosService: TodosService) {}
 
-  @AllowAnonymous() // public read: no session required
+  @Authenticated() // any signed-in user; the service limits it to their own rows
   @Implement(v1.example.todo.list)
-  async listTodos() {
+  async listTodos(@Session() session: UserSession) {
     return implement(v1.example.todo.list).handler(async () => {
-      return this.todosService.findAll()
+      return this.todosService.findAll({ authorId: session.user.id })
     })
   }
 
   @StrictThrottle() // opt this mutation into the strict rate limiter
-  @RequirePermissions("posts:create") // RbacGuard: AND semantics
+  @Authenticated() // for role-gated routes: @RequirePermissions("resource:action")
   @UseInterceptors(IdempotencyInterceptor) // replay cache keyed on (authorId, key)
   @Implement(v1.example.todo.create)
   async createTodo(@Session() session: UserSession) {

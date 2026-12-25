@@ -148,7 +148,7 @@ describe("API docs CSP (enabled)", () => {
 
 	it.each([
 		["/api/v1/spec.json", 200],
-		["/api/v1/example/todos", 200],
+		["/api/v1/example/todos", 401],
 		["/api/v1/health", 200],
 		["/api/v1/auth/get-session", 200],
 		["/api/v1/me/permissions", 401],

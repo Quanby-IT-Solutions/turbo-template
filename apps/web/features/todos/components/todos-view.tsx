@@ -5,15 +5,8 @@ import { Task01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
 import { PageHeader } from "@/core/components/page-header"
-import { Badge } from "@/core/components/ui/badge"
 import { Button } from "@/core/components/ui/button"
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/core/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/core/components/ui/card"
 import {
 	Empty,
 	EmptyDescription,
@@ -27,34 +20,13 @@ import { useRateLimitToast } from "@/core/hooks/use-rate-limit-toast"
 import { ApiError } from "@/core/lib/api-error"
 import { useIsQueryLoading } from "@/services/tanstack-query/use-query-loading"
 import {
-	permissionAvailability,
-	type AccessProfile,
-	type PermissionAvailability,
-} from "@/features/dashboard/lib/access"
-import {
 	useCreateTodoMutation,
 	useTodoReplayErrors,
 	useTodosQuery,
 } from "@/features/todos/api/todos.hooks"
 import { TodoItem } from "@/features/todos/components/todo-item"
 
-interface TodosViewProps {
-	access: AccessProfile & { status?: "loaded" | "error" }
-}
-
-const CREATE_FIELD_COPY: Record<PermissionAvailability, string> = {
-	allowed: "New todo title",
-	denied: "You lack posts:create",
-	unavailable: "Permissions could not be loaded",
-}
-
-export function TodosView({ access }: TodosViewProps) {
-	const createState = permissionAvailability(access, { requiredPermission: "posts:create" })
-	const canCreate = createState === "allowed"
-	const canEdit = permissionAvailability(access, { requiredPermission: "posts:edit" }) === "allowed"
-	const canDelete =
-		permissionAvailability(access, { requiredPermission: "posts:delete" }) === "allowed"
-
+export function TodosView() {
 	const todosQuery = useTodosQuery()
 	const { data: todos, isError, error } = todosQuery
 
@@ -101,24 +73,12 @@ export function TodosView({ access }: TodosViewProps) {
 			<PageHeader
 				icon={Task01Icon}
 				title="Todos / Posts"
-				description="CRUD wired to the protected NestJS endpoints. Buttons reflect your permissions."
+				description="Your own list. Only you can see and change these."
 			/>
 
 			<Card>
-				<CardHeader className="gap-2">
-					<CardTitle className="text-base">Your access</CardTitle>
-					<CardDescription>Effective permissions on the posts resource</CardDescription>
-					<div className="flex flex-wrap gap-1 pt-1">
-						{createState === "unavailable" ? (
-							<p className="text-muted-foreground text-xs">Permissions could not be loaded</p>
-						) : (
-							<>
-								<PermBadge label="create" granted={canCreate} />
-								<PermBadge label="edit" granted={canEdit} />
-								<PermBadge label="delete" granted={canDelete} />
-							</>
-						)}
-					</div>
+				<CardHeader>
+					<CardTitle className="text-base">Add a todo</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<form className="flex gap-2" onSubmit={handleCreate}>
@@ -126,10 +86,9 @@ export function TodosView({ access }: TodosViewProps) {
 							value={title}
 							onChange={e => setTitle(e.target.value)}
 							aria-label="New todo title"
-							placeholder={CREATE_FIELD_COPY[createState]}
-							disabled={!canCreate}
+							placeholder="New todo title"
 						/>
-						<Button type="submit" disabled={!canCreate || createRateLimit.isActive}>
+						<Button type="submit" disabled={createRateLimit.isActive}>
 							{createRateLimit.isActive
 								? `Try again in ${createRateLimit.secondsLeft}s`
 								: isSubmitting
@@ -174,24 +133,14 @@ export function TodosView({ access }: TodosViewProps) {
 								<HugeiconsIcon icon={Task01Icon} strokeWidth={2} />
 							</EmptyMedia>
 							<EmptyTitle>No todos yet</EmptyTitle>
-							<EmptyDescription>
-								{canCreate ? "Add your first todo above." : "Items will appear here once created."}
-							</EmptyDescription>
+							<EmptyDescription>Add your first todo above.</EmptyDescription>
 						</EmptyHeader>
 					</Empty>
 				) : null}
 				{todos?.map(todo => (
-					<TodoItem key={todo.id} todo={todo} canEdit={canEdit} canDelete={canDelete} />
+					<TodoItem key={todo.id} todo={todo} />
 				))}
 			</div>
 		</section>
-	)
-}
-
-function PermBadge({ label, granted }: { label: string; granted: boolean }) {
-	return (
-		<Badge variant={granted ? "default" : "outline"}>
-			posts:{label} {granted ? "✓" : "✗"}
-		</Badge>
 	)
 }

@@ -25,11 +25,33 @@ String authErrorMessage(Object? error) {
         return 'The request was cancelled.';
       case DioExceptionType.badResponse:
       case DioExceptionType.unknown:
-        return _fromStatus(error.response?.statusCode);
+        return _fromCode(error.response?.data) ??
+            _fromStatus(error.response?.statusCode);
     }
   }
 
   return 'Something went wrong. Please try again.';
+}
+
+/// Text for the few refusals whose code says more than their status.
+///
+/// Only the code is read, and only compared, so the server's own words still
+/// never reach the screen. Neither case tells a stranger who has an account:
+/// the server checks the password before it asks for a verified email, and it
+/// reveals a taken address only when it is configured to.
+String? _fromCode(Object? body) {
+  final code = body is Map<String, dynamic> ? body['code'] : null;
+  return switch (code) {
+    'EMAIL_NOT_VERIFIED' =>
+      'Verify your email first. Open the link we sent you, then sign in.',
+    'USER_ALREADY_EXISTS' || 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' =>
+      'That email is already registered.',
+    // The server does not list this app's address among its trusted origins: a
+    // deployment fault, and nothing about the credentials.
+    'INVALID_ORIGIN' =>
+      "This app isn't allowed to connect to the server. Please contact support.",
+    _ => null,
+  };
 }
 
 /// Status-based text. Deliberately coarse: the distinctions a user can act on

@@ -220,8 +220,8 @@ test.describe("persisted cache isolation", () => {
 		// registered against the dev server, so killing every request would test
 		// the SW rather than the persisted cache this ticket owns.
 		//
-		// The Admin account, because listing todos needs `posts:read`; the plain
-		// test account holds no role and would render an empty list either way,
+		// The Admin account, because `pnpm db:seed` gives it todos; the plain test
+		// account starts with none and would render an empty list either way,
 		// which would prove nothing about restore.
 		const isAdmin = hasSessionCookie(ADMIN_AUTH_FILE)
 		test.skip(!isAdmin, "admin account unavailable in this environment")

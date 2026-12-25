@@ -1,234 +1,212 @@
-import 'package:awesome_snackbar_content/awesome_snackbar_content.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:toastification/toastification.dart';
+import 'package:mobile/core/theme/app_styles.dart';
 import 'package:mobile/core/widgets/tour_item.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/home/presentation/providers/tour_provider.dart';
+import 'package:mobile/features/home/presentation/utils/open_tab.dart';
 import 'package:mobile/features/home/presentation/widgets/notification_settings_tile.dart';
 import 'package:mobile/features/home/presentation/widgets/preview_features_tile.dart';
+import 'package:mobile/features/home/presentation/widgets/theme_mode_picker.dart';
 import 'package:mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
-import 'package:mobile/core/theme/theme_provider.dart';
 import 'package:mobile/services/storage/tour_storage_service.dart';
 import 'package:mobile/shared/widgets/app_card.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/confirm_dialog.dart';
 import 'package:mobile/shared/widgets/section_header.dart';
 import 'package:mobile/shared/widgets/settings_group.dart';
+import 'package:mobile/shared/widgets/track_header.dart';
+import 'package:mobile/shared/widgets/user_avatar.dart';
 
 class SettingsTab extends ConsumerWidget {
   const SettingsTab({super.key});
 
+  /// Where Profile sits in the tab bar.
+  static const _profileTab = 2;
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Sign Out?',
+      message: 'You will need to sign in again to use the app.',
+      confirmLabel: 'Sign Out',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    try {
+      await ref.read(authStateProvider.notifier).signOut();
+    } on DioException {
+      // The server could not be told, but signOut() has already cleared the
+      // session here, so the message below is true. Any other failure may
+      // mean the session was not cleared, and is not caught.
+    }
+    AppToast.success('Signed out');
+  }
+
+  void _replayTour(WidgetRef ref) {
+    final userId = ref.read(currentUserProvider)?.id;
+    if (userId != null) {
+      ref.read(tourStorageServiceProvider).resetTour(userId);
+    }
+    ref.read(tourTriggerProvider.notifier).trigger();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider);
-    final themeMode = ref.watch(themeModeProvider);
-    final theme = Theme.of(context);
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        children: [
-          // User info section
-          TourItem(
-            tabIndex: 3,
-            order: 0,
-            title: 'Your Profile',
-            description: 'View your account details at a glance.',
-            child: AppCard(
-              margin: const EdgeInsets.all(16),
-              padding: const EdgeInsets.all(24),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 32,
-                    backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Text(
-                      (user?.name.isNotEmpty == true)
-                          ? user!.name[0].toUpperCase()
-                          : '?',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
+      body: CustomScrollView(
+        slivers: [
+          const TrackHeader(title: 'Settings'),
+          SliverLayoutBuilder(
+            builder: (context, constraints) => SliverPadding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayout.gutter(constraints.crossAxisExtent),
+              ),
+              sliver: SliverToBoxAdapter(
+                // One box, not a lazy list: every TourItem has to be mounted
+                // for the tour to find it.
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TourItem(
+                      tabIndex: 3,
+                      order: 0,
+                      title: 'Your Profile',
+                      description: 'View your account details at a glance.',
+                      child: _IdentityRow(
+                        onTap: () => openTab(ref, _profileTab),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user?.name ?? 'Unknown',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.5,
-                            height: 1.1,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          user?.email ?? '',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.6,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
 
-          // Theme section
-          TourItem(
-            tabIndex: 3,
-            order: 1,
-            title: 'Theme Settings',
-            description:
-                'Choose between System, Light, or Dark theme to '
-                'customize your experience.',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SectionHeader(title: 'Appearance'),
-                SettingsGroup(
-                  children: [
-                    RadioGroup<ThemeMode>(
-                      groupValue: themeMode,
-                      onChanged: (mode) {
-                        if (mode != null) {
-                          ref
-                              .read(themeControllerProvider.notifier)
-                              .setThemeMode(mode);
-                        }
-                      },
-                      child: const Column(
+                    const TourItem(
+                      tabIndex: 3,
+                      order: 1,
+                      title: 'Theme Settings',
+                      description:
+                          'Choose between System, Light, or Dark theme to '
+                          'customize your experience.',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          RadioListTile<ThemeMode>(
-                            title: Text('System'),
-                            subtitle: Text('Follow device theme'),
-                            value: ThemeMode.system,
-                          ),
-                          RadioListTile<ThemeMode>(
-                            title: Text('Light'),
-                            value: ThemeMode.light,
-                          ),
-                          RadioListTile<ThemeMode>(
-                            title: Text('Dark'),
-                            value: ThemeMode.dark,
-                          ),
+                          SectionHeader(title: 'Appearance'),
+                          ThemeModePicker(),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
 
-          // Shown only while notifications are off.
-          const NotificationSettingsTile(),
+                    // Shown only while notifications are off.
+                    const NotificationSettingsTile(),
 
-          // Shown only while the `mobile-preview` PostHog flag is on.
-          const PreviewFeaturesTile(),
+                    // Shown only while the `mobile-preview` PostHog flag is on.
+                    const PreviewFeaturesTile(),
 
-          // Actions section
-          const SectionHeader(title: 'Account'),
-          SettingsGroup(
-            children: [
-              TourItem(
-                tabIndex: 3,
-                order: 2,
-                title: 'Replay Tour',
-                description: 'Tap here anytime to replay this feature tour.',
-                child: ListTile(
-                  leading: const Icon(Icons.tour_outlined),
-                  title: const Text('Take a Tour'),
-                  subtitle: const Text('Replay the feature tour'),
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                  ),
-                  onTap: () {
-                    final userId = ref.read(currentUserProvider)?.id;
-                    if (userId != null) {
-                      ref.read(tourStorageServiceProvider).resetTour(userId);
-                    }
-                    ref.read(tourTriggerProvider.notifier).trigger();
-                  },
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.replay_outlined),
-                title: const Text('Reset Onboarding'),
-                subtitle: const Text('Show onboarding screens again'),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                ),
-                onTap: () async {
-                  await ref
-                      .read(onboardingStateProvider.notifier)
-                      .resetOnboarding();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          elevation: 0,
-                          behavior: SnackBarBehavior.floating,
-                          backgroundColor: Colors.transparent,
-                          content: AwesomeSnackbarContent(
-                            title: 'Onboarding Reset',
-                            message: 'Restart the app to see onboarding again.',
-                            contentType: ContentType.success,
+                    const SectionHeader(title: 'Account'),
+                    SettingsGroup(
+                      children: [
+                        TourItem(
+                          tabIndex: 3,
+                          order: 2,
+                          title: 'Replay Tour',
+                          description:
+                              'Tap here anytime to replay this feature tour.',
+                          child: ListTile(
+                            leading: const Icon(Icons.tour_outlined),
+                            title: const Text('Take a Tour'),
+                            subtitle: const Text('Replay the feature tour'),
+                            onTap: () => _replayTour(ref),
                           ),
                         ),
-                      );
-                  }
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.logout, color: theme.colorScheme.error),
-                title: Text(
-                  'Sign Out',
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-                onTap: () async {
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Sign Out'),
-                      content: const Text('Are you sure you want to sign out?'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: const Text('Cancel'),
+                        ListTile(
+                          leading: const Icon(Icons.replay_outlined),
+                          title: const Text('Reset Onboarding'),
+                          subtitle: const Text('Show onboarding screens again'),
+                          // No message: the router opens onboarding at once,
+                          // which is the result itself.
+                          onTap: () => ref
+                              .read(onboardingStateProvider.notifier)
+                              .resetOnboarding(),
                         ),
-                        FilledButton(
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          child: const Text('Sign Out'),
+                        ListTile(
+                          leading: const Icon(Icons.logout),
+                          title: const Text('Sign Out'),
+                          onTap: () => _signOut(context, ref),
                         ),
                       ],
                     ),
-                  );
-                  if (confirmed == true) {
-                    await ref.read(authStateProvider.notifier).signOut();
-                    toastification.show(
-                      title: const Text('Signed out successfully'),
-                      type: ToastificationType.success,
-                      autoCloseDuration: const Duration(seconds: 2),
-                      style: ToastificationStyle.flat,
-                    );
-                  }
-                },
+                    SizedBox(
+                      height:
+                          AppSpacing.s32 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who is signed in, and the way to their profile.
+class _IdentityRow extends ConsumerWidget {
+  const _IdentityRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    final theme = Theme.of(context);
+    final avatar = UserAvatar(
+      name: user?.name,
+      imageUrl: user?.image,
+      size: 44,
+    );
+    // Beside the picture, large text would get only a few letters per line.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        hint: 'Opens your profile',
+        child: AppCard(
+          onTap: onTap,
+          padding: const EdgeInsets.all(AppSpacing.s16),
+          child: Row(
+            children: [
+              if (!large) ...[avatar, const SizedBox(width: AppSpacing.s16)],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (large) ...[
+                      avatar,
+                      const SizedBox(height: AppSpacing.s12),
+                    ],
+                    Text(
+                      user?.name ?? 'Unknown',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    if (user != null)
+                      Text(
+                        user.email,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s8),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ],
           ),
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }

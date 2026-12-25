@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:mobile/core/constants/posthog_constants.dart';
 import 'package:mobile/core/constants/sentry_constants.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/core/widgets/not_found_screen.dart';
 import 'package:mobile/core/widgets/startup_screen.dart';
 import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/auth/presentation/screens/login_screen.dart';
@@ -75,6 +77,32 @@ String? appRedirect({
   return null;
 }
 
+/// A page that replaces the whole screen, reached by a redirect and not by
+/// going deeper: it fades in instead of sliding as if it could be swiped back.
+///
+/// Keeps `name` as go_router sets it for a `builder` route, because the
+/// analytics and crash observers read it.
+Page<void> _fadePage(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      arguments: <String, String>{
+        ...state.pathParameters,
+        ...state.uri.queryParameters,
+      },
+      restorationId: state.pageKey.value,
+      transitionDuration: AppMotion.durationStandard,
+      child: child,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: AppMotion.enterCurve,
+            ),
+            child: child,
+          ),
+    );
+
 /// Provides the [GoRouter] instance configured with redirect logic
 /// based on onboarding and authentication state.
 ///
@@ -133,7 +161,7 @@ GoRouter appRouter(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.login,
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const LoginScreen()),
       ),
       GoRoute(
         path: AppRoutes.register,
@@ -141,11 +169,10 @@ GoRouter appRouter(Ref ref) {
       ),
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const HomeScreen(),
+        pageBuilder: (context, state) => _fadePage(state, const HomeScreen()),
       ),
     ],
-    errorBuilder: (context, state) =>
-        Scaffold(body: Center(child: Text('Page not found: ${state.uri}'))),
+    errorBuilder: (context, state) => NotFoundScreen(location: '${state.uri}'),
   );
 
   ref.onDispose(() {

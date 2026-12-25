@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_styles.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/core/theme/track_colors.dart';
+import 'package:mobile/shared/widgets/pressable.dart';
+import 'package:mobile/shared/widgets/track_loader.dart';
 
 class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget child;
   final bool isSecondary;
+  final bool isDestructive;
   final bool isLoading;
 
   const AppButton({
@@ -12,55 +16,49 @@ class AppButton extends StatelessWidget {
     required this.onPressed,
     required this.child,
     this.isSecondary = false,
+    this.isDestructive = false,
     this.isLoading = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = Theme.of(context).colorScheme;
+    final (fill, ink) = switch ((isDestructive, isSecondary)) {
+      (true, _) => (colors.error, colors.onError),
+      (_, true) => (colors.surfaceContainerHigh, colors.onSurface),
+      _ => (colors.primary, colors.onPrimary),
+    };
 
-    final color = isSecondary
-        ? theme.colorScheme.surfaceContainerHigh
-        : theme.colorScheme.primary;
-    final onColor = isSecondary
-        ? theme.colorScheme.onSurface
-        : theme.colorScheme.onPrimary;
-
-    return Semantics(
-      button: true,
+    return Pressable(
       enabled: onPressed != null && !isLoading,
-      child: AnimatedContainer(
-        duration: AppMotion.durationFast,
-        curve: AppMotion.enterCurve,
-        height: 56,
-        decoration: BoxDecoration(borderRadius: AppRadii.smallRadius),
-        child: FilledButton(
-          onPressed: isLoading ? null : onPressed,
-          style: FilledButton.styleFrom(
-            backgroundColor: color,
-            foregroundColor: onColor,
-            disabledBackgroundColor: color.withValues(alpha: 0.5),
-            disabledForegroundColor: onColor.withValues(alpha: 0.5),
-            shape: RoundedRectangleBorder(borderRadius: AppRadii.smallRadius),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s24),
-            elevation: 0,
+      child: FilledButton(
+        onPressed: isLoading ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: fill,
+          foregroundColor: ink,
+          // While loading the button keeps its color: it is busy, not off.
+          disabledBackgroundColor: isLoading
+              ? fill
+              : colors.surfaceContainerHighest,
+          disabledForegroundColor: isLoading ? ink : colors.onSurfaceVariant,
+          // A minimum, not a fixed height, so large text can grow it.
+          minimumSize: const Size(64, 58),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s24,
+            vertical: AppSpacing.s12,
           ),
+        ),
+        child: AnimatedSwitcher(
+          duration: AppMotion.durationFast,
           child: isLoading
-              ? SizedBox(
-                  height: 24,
-                  width: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: onColor,
-                  ),
+              ? TrackLoader(
+                  key: const ValueKey('loading'),
+                  color: ink,
+                  batonColor: isDestructive || isSecondary
+                      ? ink
+                      : TrackColors.of(context).baton,
                 )
-              : DefaultTextStyle(
-                  style: theme.textTheme.bodyLarge!.copyWith(
-                    color: onColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  child: child,
-                ),
+              : KeyedSubtree(key: const ValueKey('label'), child: child),
         ),
       ),
     );
@@ -78,20 +76,6 @@ class AppTextButton extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return TextButton(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-        foregroundColor: theme.colorScheme.primary,
-        minimumSize: const Size(48, 48), // Accessibility minimum
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.smallRadius),
-        textStyle: theme.textTheme.bodyLarge?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) =>
+      TextButton(onPressed: onPressed, child: child);
 }

@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import * as fc from "fast-check"
 
-import { ADMIN_AUTH_FILE } from "../constants"
 import { installSessionReadRecovery, signInAs, signOutToLogin } from "../fixtures"
 import { gotoAndSettle, settleServiceWorker } from "../service-worker"
 import { everyTodoAction, runTodoActions, todoActions } from "../todos-property"
@@ -107,27 +106,18 @@ test.describe("authenticated todos", () => {
 	// match what it actually renders.
 	const todoRows = (page: Page) => page.getByRole("checkbox", { name: /^Toggle / })
 
-	// The project-wide session belongs to userA, who holds no role, and the create
-	// form is permission-gated: todos-view renders the "New todo title"
-	// placeholder only when the viewer holds `posts:create`, and "You lack
-	// posts:create" otherwise. These tests were waiting 30s for an input RBAC was
-	// correctly hiding — the gate working, not a bug in the page.
-	//
-	// The admin session comes from the setup project, so this costs no extra
-	// sign-in per test. Better Auth rate-limits per path, and re-authenticating
-	// in each test made consecutive todo tests fail once that budget ran out.
-	test.use({ storageState: ADMIN_AUTH_FILE })
+	// The project-wide session belongs to userA, who holds no role: todos are
+	// personal, so an ordinary account has to be able to do all of this.
 
 	/**
-	 * Open /todos and confirm this identity may create. The admin session comes
-	 * from setup; a page that still hides the create field fails this test.
+	 * Open /todos and wait until a todo can be added.
 	 *
 	 * Leaves the page on /todos deliberately: navigating here and again in the
 	 * test raced the first render, and the second `goto` could cut it off before
 	 * the heading appeared. One navigation per test, and the heading assertion
 	 * below is the hydration barrier.
 	 */
-	const openTodosWithCreatePermission = async (page: Page) => {
+	const openTodos = async (page: Page) => {
 		// Wait until the worker controls the page. The first claim does not reload.
 		// Creating before the document is settled can still drop the throttled
 		// persist if a later navigation cuts the page off.
@@ -136,14 +126,11 @@ test.describe("authenticated todos", () => {
 		await settleServiceWorker(page)
 		await expect(page.getByRole("heading", { name: /todos \/ posts/i })).toBeVisible()
 
-		// Admin storage is already applied. A missing create field here is a
-		// failed permission load, not an environment without an admin, so it
-		// fails the test instead of skipping it.
 		await expect(page.getByPlaceholder("New todo title")).toBeVisible()
 	}
 
 	test("can create, complete, and delete a todo", async ({ page }, testInfo) => {
-		await openTodosWithCreatePermission(page)
+		await openTodos(page)
 
 		const title = `e2e todo ${testInfo.workerIndex} ${Date.now()}`
 
@@ -163,7 +150,7 @@ test.describe("authenticated todos", () => {
 	test("created todo persists after reload", async ({ page }, testInfo) => {
 		// Also the hydration barrier: without waiting for the page the fill races
 		// hydration and the create silently does nothing.
-		await openTodosWithCreatePermission(page)
+		await openTodos(page)
 
 		const title = `e2e persist ${testInfo.workerIndex} ${Date.now()}`
 
@@ -253,8 +240,6 @@ test.describe("authenticated todos", () => {
 // Seeded and bounded so PR runs are short and repeatable. Raise the run count,
 // or change the seed, to explore further.
 test.describe("todos under random user actions", () => {
-	test.use({ storageState: ADMIN_AUTH_FILE })
-
 	test("keeps its list, its alerts and a clean console", async ({ page }) => {
 		// Longer runs, as after a deploy, get proportionally longer.
 		const numRuns = Number(process.env.E2E_PROPERTY_RUNS) || 4

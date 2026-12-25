@@ -36,7 +36,6 @@ export const navItems: readonly DashboardNavItem[] = [
 		label: "Todos / Posts",
 		href: "/todos",
 		icon: Task01Icon,
-		requiredPermission: "posts:read",
 	},
 	{
 		label: "User Management",

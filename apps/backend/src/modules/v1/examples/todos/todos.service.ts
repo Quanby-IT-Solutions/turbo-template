@@ -13,17 +13,23 @@ type UpdateTodoRequest = V1Inputs["example"]["todo"]["update"]
 
 @Injectable()
 export class TodosService {
-	async findAll() {
+	/** The caller's own todos. Same ownership rules as {@link update}. */
+	async findAll({ authorId }: { authorId: string }) {
 		const result = await db
 			.select()
 			.from(todos)
+			.where(eq(todos.authorId, authorId))
 			.orderBy(desc(todos.completed), desc(todos.updatedAt))
 		return result
 	}
 
-	async findOne({ id }: { id: TodoIdInput["id"] }) {
+	/** One todo the caller owns. Same ownership rules as {@link update}. */
+	async findOne({ id, authorId }: { id: TodoIdInput["id"]; authorId: string }) {
 		const idNum = id as number
-		const [todo] = await db.select().from(todos).where(eq(todos.id, idNum))
+		const [todo] = await db
+			.select()
+			.from(todos)
+			.where(and(eq(todos.id, idNum), eq(todos.authorId, authorId)))
 		if (!todo) throw new ORPCError("NOT_FOUND", { message: `Todo with ID ${idNum} not found` })
 		return todo
 	}
@@ -44,10 +50,10 @@ export class TodosService {
 	/**
 	 * Update a todo the caller owns.
 	 *
-	 * The `where` matched on `id` alone, so `posts:edit` — a
-	 * permission every signed-in user effectively has — let anyone rewrite
-	 * anyone's row. Ownership is identity-scoped, not permission-scoped:
-	 * holding the permission means you may edit *your* todos.
+	 * Ownership is identity-scoped, not permission-scoped: todos are personal,
+	 * so every signed-in user may manage their own and nobody may see or touch
+	 * anyone else's. No role or permission changes that, admins included. A
+	 * `where` on `id` alone would let anyone rewrite anyone's row.
 	 *
 	 * This two-term `where` is the template's canonical ownership check.
 	 * Filtering in the query rather than fetching-then-comparing matters: a

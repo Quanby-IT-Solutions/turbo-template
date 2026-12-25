@@ -84,7 +84,11 @@ class AuthRepository {
 
   /// Signs up with email, password, and name.
   ///
-  /// Better Auth `/sign-up/email` returns the same shape as sign-in.
+  /// Better Auth `/sign-up/email` returns the same shape as sign-in, except
+  /// when the server requires a verified email: then the account exists, but
+  /// `token` is null and there is no session yet. That is reported as
+  /// [EmailVerificationRequired]. The server answers the same way for an
+  /// address that is already taken, so it gives nothing away.
   Future<SessionModel?> signUp({
     required String email,
     required String password,
@@ -102,6 +106,9 @@ class AuthRepository {
 
     final body = _parseJsonBody(response);
     if (response.statusCode == 200 && body != null) {
+      if (body['token'] == null && body['session'] == null) {
+        throw const EmailVerificationRequired();
+      }
       final session = SessionModel.fromAuthResponse(body);
       await _storage.setSessionToken(session.session.token);
       return session;
@@ -213,6 +220,12 @@ class AuthRepository {
       return null;
     }
   }
+}
+
+/// Raised by [AuthRepository.signUp] when the account was created and has to be
+/// verified through a link in an email before it can sign in.
+class EmailVerificationRequired implements Exception {
+  const EmailVerificationRequired();
 }
 
 /// Why [AuthRepository.deleteAccount] refused.

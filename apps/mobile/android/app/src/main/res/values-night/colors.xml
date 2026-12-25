@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as the dark theme's track, see TrackColors.dimmed. -->
+    <color name="track">#102281</color>
+</resources>

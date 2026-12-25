@@ -1,3 +1,5 @@
+import { isAPIError } from "better-auth/api"
+
 import { redactSqlParams } from "@repo/observability"
 
 /**
@@ -5,9 +7,14 @@ import { redactSqlParams } from "@repo/observability"
  * the query's bound values in its message and on `.params`, and its pg cause
  * can repeat them in `detail` (`Key (email)=(...) already exists`). The copy
  * keeps the name, the redacted message and stack, and the cause's message only.
+ *
+ * Better Auth's own refusals (address taken, password too short) are not
+ * database errors, but sign-up runs inside `adapter.transaction` and raises them
+ * there. They pass through as they are: a copy would lose the status, and the
+ * router answers 500 for an API error without one.
  */
 export function safeDatabaseError(error: unknown): unknown {
-	if (!(error instanceof Error)) return error
+	if (!(error instanceof Error) || isAPIError(error)) return error
 	const cause =
 		error.cause instanceof Error ? new Error(redactSqlParams(error.cause.message)) : undefined
 	const safe = new Error(redactSqlParams(error.message), cause ? { cause } : undefined)

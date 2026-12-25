@@ -1,10 +1,10 @@
 import type { INestApplication } from "@nestjs/common"
 import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals"
-import { asc, inArray } from "drizzle-orm"
+import { eq, inArray } from "drizzle-orm"
 import request from "supertest"
 import type { App } from "supertest/types"
 
-import { tickets, todos } from "@repo/db/schema"
+import { tickets, todos, users } from "@repo/db/schema"
 
 import { createApplication } from "@/bootstrap"
 import { FeatureFlagsService } from "@/common/analytics/feature-flags.service"
@@ -28,10 +28,14 @@ describe("generated contract access and input validation", () => {
 	let app: INestApplication<App> | undefined
 	let server: App
 	let restoreProbe: (() => void) | undefined
-	let seededTodoId: number | undefined
+	const createdTodos: number[] = []
 	const submittedTickets: number[] = []
 	const routes = new Map<string, ContractRoute>()
 	const cookies: Partial<Record<Actor, string>> = {}
+	const emails = {
+		user: process.env.E2E_TEST_EMAIL?.trim() || "test@gmail.com",
+		admin: resolveE2eAdminEmail(),
+	}
 	const probe = createContractHandlerProbe()
 	const defaultLimit = env.THROTTLE_LIMIT
 	const strictLimit = env.THROTTLE_STRICT_LIMIT
@@ -68,23 +72,15 @@ describe("generated contract access and input validation", () => {
 		jest.spyOn(app.get(FeatureFlagsService), "isEnabled").mockResolvedValue(true)
 		await app.init()
 		server = app.getHttpServer()
-		cookies.user = await signIn(
-			process.env.E2E_TEST_EMAIL?.trim() || "test@gmail.com",
-			userPassword
-		)
-		cookies.admin = await signIn(resolveE2eAdminEmail(), resolveE2eAdminPassword())
-		const [seededTodo] = await db
-			.select({ id: todos.id })
-			.from(todos)
-			.orderBy(asc(todos.id))
-			.limit(1)
-		seededTodoId = seededTodo?.id
+		cookies.user = await signIn(emails.user, userPassword)
+		cookies.admin = await signIn(emails.admin, resolveE2eAdminPassword())
 	})
 
 	afterAll(async () => {
 		try {
 			if (submittedTickets.length)
 				await db.delete(tickets).where(inArray(tickets.id, submittedTickets))
+			if (createdTodos.length) await db.delete(todos).where(inArray(todos.id, createdTodos))
 		} finally {
 			Reflect.set(env, "THROTTLE_LIMIT", defaultLimit)
 			Reflect.set(env, "THROTTLE_STRICT_LIMIT", strictLimit)
@@ -113,23 +109,42 @@ describe("generated contract access and input validation", () => {
 		return response
 	}
 
+	/** Todos are personal, so a request that names one needs one the actor owns. */
+	async function withOwnTodo(route: ContractRoute, fixture: ContractRequest, actor: Actor) {
+		if (actor === "anonymous" || !/^example\.todo\.(get|update|delete)$/.test(route.id))
+			return fixture
+		const [owner] = await db
+			.select({ id: users.id })
+			.from(users)
+			.where(eq(users.email, emails[actor]))
+		if (!owner) throw new Error(`No ${actor} account for contract e2e tests`)
+		const [todo] = await db
+			.insert(todos)
+			.values({ title: "Contract access fixture", authorId: owner.id })
+			.returning({ id: todos.id })
+		if (!todo) throw new Error("Could not create a todo for contract e2e tests")
+		createdTodos.push(todo.id)
+		return { ...fixture, path: route.path.replace("{id}", String(todo.id)) }
+	}
+
 	async function status(
 		route: ContractRoute,
 		fixture: ContractRequest,
 		actor: Actor,
 		expected: 200 | 400 | 401 | 403
 	) {
-		const response = await send(route, fixture, actor, expected === 200)
+		const sent = expected === 200 ? await withOwnTodo(route, fixture, actor) : fixture
+		const response = await send(route, sent, actor, expected === 200)
 		const body: unknown = response.body
 		if (
-			route.id === "ticket.submit" &&
 			expected === 200 &&
 			body &&
 			typeof body === "object" &&
 			"id" in body &&
 			typeof body.id === "number"
 		) {
-			submittedTickets.push(body.id)
+			if (route.id === "ticket.submit") submittedTickets.push(body.id)
+			if (route.id === "example.todo.create") createdTodos.push(body.id)
 		}
 		if (expected === 200) {
 			expect(response.status).toBeGreaterThanOrEqual(200)
@@ -146,11 +161,6 @@ describe("generated contract access and input validation", () => {
 			const route = routes.get(id)
 			if (!route) throw new Error(`No HTTP handler for contract procedure ${id}`)
 			const { valid, invalid } = buildContractRequests(route)
-			if (id === "example.todo.get") {
-				if (seededTodoId === undefined)
-					throw new Error("Run pnpm db:seed to provide a todo for contract e2e tests.")
-				valid.path = route.path.replace("{id}", String(seededTodoId))
-			}
 			const { kind } = route.access
 			const isPublic = kind === "anonymous" || kind === "optional"
 			await status(route, valid, "anonymous", isPublic ? 200 : 401)

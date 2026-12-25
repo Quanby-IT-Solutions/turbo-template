@@ -89,3 +89,10 @@ flutter:
   # inside the APK in cleartext and is readable by unzipping it, so config
   # arrives via --dart-define instead (see ApiConstants).
   assets: []
+
+  # Display face for headings, numerals and buttons (SIL OFL 1.1, licence next
+  # to the file). Body text stays on each platform's system font.
+  fonts:
+    - family: Anybody
+      fonts:
+        - asset: assets/fonts/Anybody-Variable.ttf

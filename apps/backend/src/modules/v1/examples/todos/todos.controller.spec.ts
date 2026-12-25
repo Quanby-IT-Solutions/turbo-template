@@ -37,7 +37,6 @@ jest.mock("@/config/api-versions.config", () => ({
 }))
 
 jest.mock("@thallesp/nestjs-better-auth", () => ({
-	AllowAnonymous: () => () => undefined,
 	Session: () => () => ({ user: { id: "template-user-id" } }),
 }))
 
@@ -80,9 +79,7 @@ describe("TodosController (v1)", () => {
 		const data = Array.isArray(returnData) ? returnData : [returnData]
 		mockDb.select.mockReturnValueOnce({
 			from: jest.fn(() => ({
-				where: jest.fn(() => Promise.resolve(data)),
-				orderBy: jest.fn(() => Promise.resolve(data)),
-				then: (resolve: (value: Todo[]) => void) => resolve(data),
+				where: jest.fn(() => ({ orderBy: jest.fn(() => Promise.resolve(data)) })),
 			})),
 		})
 	}
@@ -139,7 +136,7 @@ describe("TodosController (v1)", () => {
 		]
 		setupSelectMock(mockTodos)
 
-		const result = await service.findAll()
+		const result = await service.findAll({ authorId: USER_ID })
 
 		expect(result).toHaveLength(2)
 		expect(result[0]).toMatchObject({

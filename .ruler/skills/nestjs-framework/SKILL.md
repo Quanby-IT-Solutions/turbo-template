@@ -104,14 +104,16 @@ import { TodosService } from "./todos.service"
 export class TodosController {
   constructor(private readonly todosService: TodosService) {}
 
-  @AllowAnonymous() // every route carries exactly one access marker (enforced by lint)
+  @Authenticated() // every route carries exactly one access marker (enforced by lint)
   @Implement(v1.example.todo.list)
-  async listTodos() {
-    return implement(v1.example.todo.list).handler(async () => this.todosService.findAll())
+  async listTodos(@Session() session: UserSession) {
+    return implement(v1.example.todo.list).handler(async () =>
+      this.todosService.findAll({ authorId: session.user.id })
+    )
   }
 
   @StrictThrottle()
-  @RequirePermissions("posts:create")
+  @Authenticated() // personal data: ownership decides, not a permission
   @UseInterceptors(IdempotencyInterceptor)
   @Implement(v1.example.todo.create)
   async createTodo(@Session() session: UserSession) {
@@ -144,12 +146,19 @@ type CreateTodoInput = V1Inputs["example"]["todo"]["create"]
 
 @Injectable()
 export class TodosService {
-  async findAll() {
-    return db.select().from(todos).orderBy(desc(todos.completed), desc(todos.updatedAt))
+  async findAll({ authorId }: { authorId: string }) {
+    return db
+      .select()
+      .from(todos)
+      .where(eq(todos.authorId, authorId))
+      .orderBy(desc(todos.completed), desc(todos.updatedAt))
   }
 
-  async findOne({ id }: { id: number }) {
-    const [todo] = await db.select().from(todos).where(eq(todos.id, id))
+  async findOne({ id, authorId }: { id: number; authorId: string }) {
+    const [todo] = await db
+      .select()
+      .from(todos)
+      .where(and(eq(todos.id, id), eq(todos.authorId, authorId)))
     if (!todo) throw new ORPCError("NOT_FOUND", { message: `Todo ${id} not found` })
     return todo
   }

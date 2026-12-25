@@ -197,6 +197,9 @@ import { env } from "@/config/env.config"
 export const db = drizzle(env.DATABASE_URL, { schema })
 ```
 
+The file also exports `lockDb`, a pool of 5 for transactions that only hold a lock while
+`db` does the work. Only `IdempotencyInterceptor` uses it. Never run the work itself on it.
+
 ### Common Queries
 
 ```typescript

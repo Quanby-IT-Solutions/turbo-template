@@ -29,7 +29,7 @@ It scopes keys to the user, makes duplicates wait on an advisory lock, and repla
 | Limit | Why it matters |
 | --- | --- |
 | The handler writes through its own connection, not the interceptor's transaction | If saving the answer fails after the handler committed, a retry does the work again |
-| Each request holds one connection and needs a second | With the default pool of 10, ten at once wait for each other forever, and every query in that process with them |
+| Five run at once per process; the rest queue | Its lock lives on `lockDb`, a pool of its own, so waiting requests can't take the connections their handlers need. A slow handler, or many copies of one request, still delays other requests that send a key |
 | The input is not compared | The same key with another amount returns the first answer |
 | The key is not tied to a route | One key used on two routes replays the wrong answer |
 | It is a cache, swept after it expires | It is not a record of what happened |

@@ -49,7 +49,7 @@ Roughly in order of value: do less work, fetch less, fix the query, batch, do it
 
 **Cache last.** Before adding one, answer: who may see the value (it belongs in the key), what makes it stale, who clears it and after which commit, how long it may be wrong, what happens when Redis is down, and what stops a hundred misses at once from doing the same work. Never cache a permission or session in a way that outlives its removal.
 
-A bigger pool isn't free: instances times pool size, for two pools per process (the app's and Better Auth's), must stay under the server's `max_connections`.
+A bigger pool isn't free: instances times pool size, for three pools per process (`db` with 10, `lockDb` with 5, Better Auth's with 10), must stay under the server's `max_connections`.
 
 ## 5. Measure again
 

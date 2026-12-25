@@ -293,6 +293,8 @@ A warning fires past 10% however small the change. A failure also needs the chan
 
 Numbers change only through a pull request that says why. Take them from a CI run, not a laptop: download its `performance-results` artifact and run `pnpm -F @repo/e2e-web perf adopt <path>/results.json`.
 
+Runners differ in speed, and that moves every page together. If `login` and `signed-in-home` both rise, suspect the runner; if only one does, suspect the page. When replacing one page's numbers, compare it with the other page over several runs, so both stay set for the same runner speed.
+
 ## Coverage
 
 ### Generating coverage reports

@@ -4,7 +4,8 @@ import type { FeatureMapEntry } from "../feature-map.ts"
 import { median, type Measurements } from "./compare.ts"
 import { signIn, type Account } from "./sign-in.ts"
 
-const RUNS = 3
+/** Odd, and enough that one slow load on a busy runner can't move the median much. */
+const RUNS = 9
 /** Slows the CPU so main-thread blocking shows up on a fast runner. */
 const CPU_SLOWDOWN = 4
 /** A fixed link, so a heavier or chattier page shows up in LCP. */
@@ -57,7 +58,7 @@ function observeVitals() {
 	})
 }
 
-/** LCP and TBT in milliseconds and CLS, per entry, each the median of three cold loads. */
+/** LCP and TBT in milliseconds and CLS, per entry, each the median of nine cold loads. */
 export async function measureVitals(
 	entries: readonly FeatureMapEntry[],
 	target: VitalsTarget

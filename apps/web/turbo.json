@@ -14,7 +14,16 @@
 			"inputs": [
 				"$TURBO_DEFAULT$",
 				"$TURBO_ROOT$/apps/backend/src/modules/**",
-				"$TURBO_ROOT$/packages/contracts/src/modules/**"
+				"$TURBO_ROOT$/packages/contracts/src/modules/**",
+				"$TURBO_ROOT$/package.json",
+				"$TURBO_ROOT$/README.md",
+				"$TURBO_ROOT$/pnpm-workspace.yaml",
+				"$TURBO_ROOT$/{apps,packages,tooling}/*/package.json",
+				"$TURBO_ROOT$/.ruler/**",
+				"$TURBO_ROOT$/.claude/agents/**",
+				"$TURBO_ROOT$/turbo/generators/module-plan.ts",
+				"$TURBO_ROOT$/.husky/pre-push",
+				"$TURBO_ROOT$/.github/workflows/ci.yml"
 			]
 		},
 		"test:cov": {
@@ -22,7 +31,16 @@
 			"inputs": [
 				"$TURBO_DEFAULT$",
 				"$TURBO_ROOT$/apps/backend/src/modules/**",
-				"$TURBO_ROOT$/packages/contracts/src/modules/**"
+				"$TURBO_ROOT$/packages/contracts/src/modules/**",
+				"$TURBO_ROOT$/package.json",
+				"$TURBO_ROOT$/README.md",
+				"$TURBO_ROOT$/pnpm-workspace.yaml",
+				"$TURBO_ROOT$/{apps,packages,tooling}/*/package.json",
+				"$TURBO_ROOT$/.ruler/**",
+				"$TURBO_ROOT$/.claude/agents/**",
+				"$TURBO_ROOT$/turbo/generators/module-plan.ts",
+				"$TURBO_ROOT$/.husky/pre-push",
+				"$TURBO_ROOT$/.github/workflows/ci.yml"
 			]
 		},
 		"test:markdown": {

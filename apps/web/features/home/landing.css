@@ -1,0 +1,2445 @@
+/*
+ * The landing page's own tokens and art. Everything is scoped to `.relay`, so
+ * the app's design system in core/styles/globals.css is untouched.
+ *
+ * `--x0` is the inner line of the track where it runs down the page, and
+ * `--gauge` is one lane. The hero drawing and the lanes below it share both.
+ */
+.relay {
+	--track: #1733c8;
+	--track-deep: #0f2496;
+	--baton: #ff7043;
+	--on-baton: #14131a;
+	--chalk: #ffffff;
+	--night: #0a0d22;
+	--infield: #0a5440;
+	--sky: #c9d4ff;
+	--paper: #f1f4ff;
+	--ink: #0c1030;
+	--ink-soft: #454b73;
+	--rule: #0c103026;
+	--on-sky: #0c1030;
+	--on-sky-soft: #2f376b;
+
+	--x0: 76.923vw;
+	--gauge: 6.667vw;
+	--line: 1px;
+	--gutter: 1.25rem;
+	--header: 3.75rem;
+	--out: cubic-bezier(0.23, 1, 0.32, 1);
+
+	/*
+	 * A lane is a whole number of pixels, and the hero drawing is sized from it. So
+	 * lines that two lanes share fall on top of each other, and run on unbroken
+	 * from the drawing into the lanes below. The factors are drawing units per lane.
+	 */
+	--gauge-px: round(var(--gauge), 1px);
+	--x0-px: round(calc(var(--gauge-px) * 300 / 26), 1px);
+	--drawing: calc(var(--gauge-px) * 390 / 26);
+
+	overflow-x: clip;
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 1.0625rem;
+	line-height: 1.55;
+	accent-color: var(--baton);
+}
+
+.dark .relay {
+	--track: #1429a0;
+	--track-deep: #0d1c70;
+	--infield: #084234;
+	--sky: #18225c;
+	--paper: #0c1026;
+	--ink: #eef1ff;
+	--ink-soft: #b3bce6;
+	--rule: #eef1ff2e;
+	--on-sky: #eef1ff;
+	--on-sky-soft: #c3ccf5;
+}
+
+@media (min-width: 64rem) {
+	.relay {
+		--x0: 73.75vw;
+		--gauge: 3.875vw;
+		--x0-px: round(calc(var(--gauge-px) * 1180 / 62), 1px);
+		--drawing: calc(var(--gauge-px) * 1600 / 62);
+		--line: 2px;
+		--gutter: 4.5vw;
+		--header: 4.25rem;
+	}
+}
+
+.relay ::selection {
+	background: var(--baton);
+	color: var(--on-baton);
+}
+
+.relay :is(a, button, summary, pre, [tabindex]):focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 3px;
+}
+
+.relay #content:focus {
+	outline: none;
+}
+
+.relay #content {
+	scroll-margin-top: var(--header);
+}
+
+/* The ring is drawn outside a control, so it takes its colour from the surface. */
+.relay {
+	--focus: var(--ink);
+}
+
+:is(
+	.relay-header,
+	.relay-hero,
+	.relay-contract,
+	.relay-agents,
+	.relay-checks,
+	.relay-step-code,
+	.relay-closing
+) {
+	--focus: var(--chalk);
+}
+
+.relay section[id] {
+	scroll-margin-top: var(--header);
+}
+
+.relay p {
+	text-wrap: pretty;
+}
+
+.relay :is(h1, h2, h3) {
+	font-family: var(--font-anybody), sans-serif;
+	text-wrap: balance;
+}
+
+@media (min-width: 104rem) {
+	.relay {
+		font-size: 1.25rem;
+	}
+}
+
+.relay code,
+.relay pre {
+	font-family: var(--font-geist-mono), monospace;
+}
+
+.relay-h2 {
+	font-size: clamp(2.125rem, 1.2rem + 3.6vw, 4.75rem);
+	font-stretch: 112%;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	line-height: 0.98;
+}
+
+.relay-skip {
+	position: fixed;
+	z-index: 60;
+	top: 0.5rem;
+	left: 0.5rem;
+	padding: 0.75rem 1rem;
+	background: var(--baton);
+	color: var(--on-baton);
+	font-weight: 600;
+	transform: translateY(-200%);
+}
+
+.relay-skip:focus {
+	transform: none;
+}
+
+/* Header ------------------------------------------------------------------ */
+
+.relay-header {
+	position: sticky;
+	z-index: 50;
+	top: 0;
+	display: flex;
+	height: var(--header);
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	padding-inline: var(--gutter);
+	background: var(--track);
+	color: var(--chalk);
+}
+
+.relay-brand {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.relay-brand-mark {
+	width: 1.75rem;
+	height: 1.75rem;
+	flex: none;
+}
+
+.relay-brand-name {
+	font-family: var(--font-anybody), sans-serif;
+	font-stretch: 115%;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.relay-nav {
+	display: none;
+}
+
+.relay-nav ul {
+	display: flex;
+	gap: 0.25rem;
+}
+
+.relay-nav a {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	padding-inline: 0.875rem;
+	background: linear-gradient(var(--baton), var(--baton)) 0.875rem calc(100% - 0.5rem) / 0 3px
+		no-repeat;
+	transition: background-size 200ms var(--out);
+}
+
+.relay-nav a:hover {
+	background-size: calc(100% - 1.75rem) 3px;
+}
+
+.relay-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.relay-header-actions > button:first-child {
+	width: 2.75rem;
+	height: 2.75rem;
+	color: inherit;
+}
+
+.relay-header-actions > button:first-child:hover {
+	background: var(--track-deep);
+}
+
+.relay-header-cta {
+	display: none;
+	min-height: 2.75rem;
+	align-items: center;
+	padding-inline: 1.125rem;
+	border-radius: 999px;
+	background: var(--baton);
+	color: var(--on-baton);
+	font-weight: 600;
+	white-space: nowrap;
+	transition: background-color 120ms;
+}
+
+.relay-header-cta:hover {
+	background: #ff8a63;
+}
+
+/* The header's button takes over once the hero's own has left the window. */
+.relay {
+	timeline-scope: --hero;
+}
+
+.relay-hero {
+	view-timeline: --hero block;
+}
+
+@supports (timeline-scope: --hero) {
+	.relay-header-cta {
+		animation: relay-appear linear both;
+		animation-range: exit 60% exit 80%;
+		animation-timeline: --hero;
+	}
+}
+
+@keyframes relay-appear {
+	from {
+		opacity: 0;
+		visibility: hidden;
+	}
+}
+
+.relay-session {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	padding-inline: 1.125rem;
+	border-radius: 999px;
+	background: var(--chalk);
+	color: #0c1030;
+	font-weight: 600;
+	transition: background-color 120ms;
+}
+
+.relay-session:hover {
+	background: #c9d4ff;
+}
+
+.relay-session:disabled {
+	opacity: 0.7;
+}
+
+.relay-menu summary {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	padding-inline: 0.5rem;
+	cursor: pointer;
+	font-weight: 600;
+	list-style: none;
+}
+
+.relay-menu summary::-webkit-details-marker {
+	display: none;
+}
+
+/* A tap anywhere outside the open menu lands on this, and closes it. */
+.relay-menu[open] summary::before {
+	position: fixed;
+	inset: var(--header) 0 0;
+	content: "";
+}
+
+.relay-menu nav {
+	position: absolute;
+	max-height: calc(100dvh - var(--header));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	top: 100%;
+	right: 0;
+	left: 0;
+	padding: 0.5rem var(--gutter) 1.5rem;
+	background: var(--track);
+	box-shadow: 0 24px 32px -16px #0006;
+}
+
+.relay-menu nav a {
+	display: block;
+	padding-block: 0.75rem;
+	border-bottom: 1px solid #ffffff40;
+	font-family: var(--font-anybody), sans-serif;
+	font-size: 1.5rem;
+	font-weight: 700;
+}
+
+.relay-progress {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	height: 3px;
+	background: #ffffff3d;
+}
+
+.relay-progress > span {
+	position: absolute;
+	inset: 0;
+	background: var(--baton);
+	transform: scaleX(0);
+	transform-origin: 0 50%;
+}
+
+@supports (animation-timeline: scroll()) {
+	.relay-progress > span {
+		animation: relay-progress linear both;
+		animation-timeline: scroll(root);
+	}
+}
+
+@keyframes relay-progress {
+	to {
+		transform: scaleX(1);
+	}
+}
+
+@media (min-width: 64rem) {
+	.relay-nav {
+		display: block;
+	}
+
+	.relay-header-cta {
+		display: inline-flex;
+	}
+
+	.relay-menu {
+		display: none;
+	}
+}
+
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+	.relay-nav ul {
+		gap: 0;
+	}
+
+	.relay-nav a {
+		padding-inline: 0.5rem;
+		background-position: 0.5rem calc(100% - 0.5rem);
+	}
+
+	.relay-nav a:hover {
+		background-size: calc(100% - 1rem) 3px;
+	}
+}
+
+@media (max-width: 30rem) {
+	.relay-brand-name {
+		display: none;
+	}
+}
+
+/* Hero -------------------------------------------------------------------- */
+
+.relay-hero {
+	position: relative;
+	display: flex;
+	min-height: calc(100svh - var(--header));
+	overflow: clip;
+	background: var(--track);
+	color: var(--chalk);
+}
+
+.relay-hero-track {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: var(--drawing);
+	max-width: none;
+	height: auto;
+}
+
+.relay-hero-track[data-view="wide"] {
+	display: none;
+}
+
+/* As thick on screen as the lanes below: the page's lane over the drawing's is the scale. */
+.relay-line {
+	--scale: tan(atan2(var(--gauge-px), 26px));
+
+	stroke: var(--chalk);
+	stroke-width: calc(var(--line) / var(--scale));
+}
+
+.relay-hero-track[data-view="wide"] .relay-line {
+	--scale: tan(atan2(var(--gauge-px), 62px));
+}
+
+.relay-lane-label {
+	fill: #ffffffd9;
+	font-family: var(--font-anybody), sans-serif;
+	font-size: 11px;
+	font-stretch: 130%;
+	font-weight: 600;
+}
+
+.relay-hero-track[data-view="wide"] .relay-lane-label {
+	font-size: 20px;
+}
+
+/* Dash lengths are in drawing units, so a baton keeps its size on any path. */
+.relay-baton {
+	--dash: 58;
+	--at: 210;
+
+	stroke: var(--baton);
+	stroke-dasharray: var(--dash) 9999;
+	stroke-dashoffset: calc(var(--at) * -1);
+	stroke-linecap: round;
+	stroke-width: 14.56;
+}
+
+.relay-hero-track[data-view="wide"] .relay-baton {
+	--dash: 190;
+	--at: 960;
+
+	stroke-width: 34.72;
+}
+
+.relay-hero-infield {
+	position: relative;
+	display: flex;
+	width: calc(var(--x0) - 0.5rem);
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: 1.75rem;
+	padding: 34vw 0 2rem var(--gutter);
+}
+
+.relay-title {
+	font-size: clamp(2.375rem, 14.5vw, 9rem);
+	font-stretch: 80%;
+	font-weight: 900;
+	letter-spacing: -0.025em;
+	line-height: 0.86;
+}
+
+.relay-title > span {
+	display: block;
+	transform-origin: 0 100%;
+}
+
+.relay-greeting span {
+	font-weight: 700;
+}
+
+.relay-lead {
+	margin-top: 0.25rem;
+	font-size: 1.0625em;
+	text-wrap: pretty;
+}
+
+.relay-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	margin-top: 1.5rem;
+}
+
+.relay-button {
+	display: inline-flex;
+	min-height: 3.25rem;
+	align-items: center;
+	padding-inline: 1.5rem;
+	border-radius: 999px;
+	background: var(--baton);
+	color: var(--on-baton);
+	font-family: var(--font-anybody), sans-serif;
+	font-stretch: 110%;
+	font-weight: 700;
+	transition:
+		background-color 120ms,
+		transform 200ms var(--out);
+}
+
+.relay-button:hover {
+	background: #ff8a63;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.relay-button:hover {
+		transform: translateX(6px);
+	}
+
+	.relay-button:active {
+		transform: translateX(2px);
+	}
+}
+
+.relay-button-quiet {
+	background: transparent;
+	box-shadow: inset 0 0 0 2px currentColor;
+	color: var(--chalk);
+}
+
+.relay-button-quiet:hover {
+	background: var(--track-deep);
+}
+
+.relay-app-links ul {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 1.5rem;
+}
+
+.relay-app-links a {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	text-decoration: underline;
+	text-decoration-color: #ffffff80;
+	text-underline-offset: 0.3em;
+}
+
+.relay-app-links a:hover {
+	text-decoration-color: var(--baton);
+	text-decoration-thickness: 3px;
+}
+
+@media (min-width: 64rem) {
+	.relay-hero-track[data-view="narrow"] {
+		display: none;
+	}
+
+	.relay-hero-track[data-view="wide"] {
+		display: block;
+	}
+
+	.relay-hero-infield {
+		gap: min(2.25rem, 3.5svh);
+		padding-top: 17.5vw;
+		padding-bottom: 1.5rem;
+	}
+
+	.relay-title {
+		font-size: min(9.9vw, 21svh);
+		font-stretch: 118%;
+	}
+
+	.relay-hero-copy {
+		display: grid;
+		max-width: 68vw;
+		grid-template-columns: minmax(0, 30em) auto;
+		align-items: end;
+		column-gap: clamp(1.5rem, 3vw, 4rem);
+	}
+
+	.relay-greeting {
+		grid-column: 1 / -1;
+	}
+
+	.relay-actions {
+		margin-top: 0;
+		flex-wrap: nowrap;
+	}
+}
+
+/* The one entrance: the baton runs in and the title settles behind it. */
+@media (prefers-reduced-motion: no-preference) {
+	.relay-hero .relay-line {
+		stroke-dasharray: 1;
+		animation: relay-draw 1100ms var(--out) both;
+		animation-delay: calc(var(--i, 0) * 60ms);
+	}
+
+	.relay-line[data-line="1"] {
+		--i: 1;
+	}
+
+	.relay-line[data-line="2"] {
+		--i: 2;
+	}
+
+	.relay-line[data-line="3"] {
+		--i: 3;
+	}
+
+	.relay-hero .relay-baton {
+		animation: relay-run 1300ms 120ms cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+	}
+
+	.relay-title > span {
+		animation: relay-settle 900ms var(--out) backwards;
+	}
+
+	.relay-title > span + span {
+		animation-duration: 1150ms;
+	}
+}
+
+@keyframes relay-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes relay-run {
+	from {
+		stroke-dashoffset: 200;
+	}
+}
+
+@keyframes relay-settle {
+	from {
+		transform: translateX(-4vw) skewX(-14deg) scaleX(1.12);
+	}
+}
+
+/* Apps -------------------------------------------------------------------- */
+
+.relay-apps {
+	display: grid;
+	grid-template-columns: 100%;
+	grid-template-rows: auto repeat(3, auto);
+	overflow: clip;
+	padding-bottom: 5rem;
+	background: var(--track);
+	color: var(--chalk);
+}
+
+.relay-apps-intro {
+	width: calc(var(--x0) - 0.5rem);
+	grid-area: 1 / 1;
+	padding: 5rem 0 2rem var(--gutter);
+}
+
+.relay-apps-intro p {
+	max-width: 34rem;
+	margin-top: 1.25rem;
+	font-size: 1.0625em;
+}
+
+/* A lane is two lines: the box draws the outer one, ::before the inner one. */
+.relay-lane {
+	--gauge: var(--gauge-px);
+	--edge: calc(var(--x0-px) + (var(--lane) + 1) * var(--gauge-px));
+	--bend: calc(var(--gauge) * 2);
+
+	position: relative;
+	width: calc(var(--edge) + 4rem);
+	/* The hero draws its lines centred on these edges, a border sits inside them. */
+	margin-left: calc(-4rem + var(--line) / 2);
+	border-right: var(--line) solid var(--chalk);
+	border-bottom: var(--line) solid var(--chalk);
+	border-bottom-right-radius: var(--bend);
+	pointer-events: none;
+}
+
+.relay-lane::before {
+	position: absolute;
+	inset: 0 calc(var(--gauge) - var(--line)) calc(var(--gauge) - var(--line)) 0;
+	border-right: var(--line) solid var(--chalk);
+	border-bottom: var(--line) solid var(--chalk);
+	border-bottom-right-radius: calc(var(--bend) - var(--gauge));
+	content: "";
+}
+
+.relay-lane[data-lane="0"] {
+	--lane: 0;
+
+	grid-area: 1 / 1 / 3 / 2;
+}
+
+.relay-lane[data-lane="1"] {
+	--lane: 1;
+
+	grid-area: 1 / 1 / 4 / 2;
+}
+
+.relay-lane[data-lane="2"] {
+	--lane: 2;
+
+	grid-area: 1 / 1 / 5 / 2;
+}
+
+.relay-lane-baton {
+	position: absolute;
+	bottom: calc(var(--gauge) * 0.22);
+	left: calc(4rem + var(--gutter));
+	width: calc(var(--gauge) * 3);
+	height: calc(var(--gauge) * 0.56);
+	border-radius: 999px;
+	background: var(--baton);
+}
+
+.relay-lane-run {
+	position: absolute;
+	z-index: 1;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	stroke: var(--baton);
+	stroke-linecap: round;
+	visibility: hidden;
+}
+
+.relay-apps[data-running] .relay-lane-baton {
+	visibility: hidden;
+}
+
+.relay-apps[data-running] .relay-lane-run {
+	visibility: visible;
+}
+
+.relay-app {
+	width: calc(var(--x0) - 1rem);
+	grid-column: 1;
+	padding: 2.5rem 0 var(--gauge-px) var(--gutter);
+}
+
+.relay-app[data-app="0"] {
+	grid-row: 2;
+}
+
+.relay-app[data-app="1"] {
+	grid-row: 3;
+}
+
+.relay-app[data-app="2"] {
+	grid-row: 4;
+}
+
+.relay-app h3 {
+	font-size: clamp(2.75rem, 15vw, 7rem);
+	font-stretch: 90%;
+	font-weight: 900;
+	letter-spacing: -0.03em;
+	line-height: 0.9;
+	transform-origin: 0 100%;
+}
+
+.relay-app-detail {
+	margin-top: 1rem;
+}
+
+/* The captures stand on the lane, and rise from behind it. */
+.relay-app-captures {
+	display: flex;
+	align-items: flex-end;
+	gap: 0.75rem;
+	overflow: clip;
+	margin-top: 1.75rem;
+}
+
+.relay-app-captures img {
+	min-width: 0;
+	height: auto;
+	flex: 1;
+	border-radius: 0.5rem 0.5rem 0 0;
+}
+
+.relay-app-captures [data-only="wide"] {
+	display: none;
+}
+
+.relay-app[data-app="2"] .relay-app-captures img {
+	border: solid var(--night);
+	border-width: 5px 5px 0;
+	border-radius: 1.125rem 1.125rem 0 0;
+}
+
+.relay-app-stack {
+	margin-top: 0.75rem;
+	font-weight: 600;
+}
+
+.relay-app-where {
+	margin-top: 0.25rem;
+	color: #dbe2ff;
+}
+
+@media (min-width: 64rem) {
+	.relay-apps {
+		padding-bottom: 8vw;
+	}
+
+	.relay-apps-intro {
+		padding-block: 9vw 3vw;
+	}
+
+	.relay-app {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 36vw;
+		gap: 3vw;
+		padding-top: 5vw;
+		padding-right: 1vw;
+	}
+
+	/* The name comes first in the document, and stands on the lane on screen. */
+	.relay-app-text {
+		display: flex;
+		flex-direction: column-reverse;
+		gap: 2.5vw;
+		padding-bottom: 1.6vw;
+	}
+
+	.relay-app h3 {
+		font-size: 8.2vw;
+		font-stretch: 100%;
+		line-height: 0.74;
+	}
+
+	.relay-app[data-app="1"] {
+		width: calc(var(--x0) + var(--gauge) - 1rem);
+	}
+
+	.relay-app[data-app="1"] h3 {
+		font-stretch: 78%;
+	}
+
+	.relay-app[data-app="2"] {
+		width: calc(var(--x0) + 2 * var(--gauge) - 1rem);
+	}
+
+	.relay-app-detail {
+		margin: 0;
+	}
+
+	.relay-app-captures {
+		gap: 1.5vw;
+		margin: 0;
+	}
+
+	.relay-app-captures [data-only="wide"] {
+		display: block;
+	}
+
+	.relay-app-captures [data-only="narrow"] {
+		display: none;
+	}
+
+	.relay-app-captures img {
+		border-radius: 0.75rem 0.75rem 0 0;
+	}
+
+	.relay-app[data-app="2"] .relay-app-captures img {
+		border-width: 0.6vw 0.6vw 0;
+		border-radius: 2.4vw 2.4vw 0 0;
+	}
+}
+
+/* Stack ------------------------------------------------------------------- */
+
+.relay-stack {
+	overflow: clip;
+	padding-block: 4.5rem;
+	background: var(--paper);
+}
+
+.relay-stack-title {
+	padding-inline: var(--gutter);
+	margin-bottom: 2.5rem;
+	font-size: 1.375rem;
+	font-weight: 700;
+}
+
+.relay-stack-row {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: 1.5rem;
+	padding: 0.75rem var(--gutter);
+	border-top: 2px solid var(--ink);
+	font-family: var(--font-anybody), sans-serif;
+	font-size: clamp(1.75rem, 8vw, 3rem);
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+}
+
+.relay-stack-row:last-child {
+	border-bottom: 2px solid var(--ink);
+}
+
+.relay-stack-row li {
+	white-space: nowrap;
+}
+
+.relay-stack-row li > span {
+	margin-left: 0.2em;
+	color: var(--track);
+	font-stretch: 60%;
+	font-weight: 500;
+}
+
+.dark .relay-stack-row li > span {
+	color: #9db0ff;
+}
+
+.relay-stack-row[data-stack-row="1"] {
+	font-stretch: 130%;
+	font-weight: 500;
+}
+
+.relay-stack-row[data-stack-row="2"] {
+	font-stretch: 70%;
+	font-weight: 900;
+}
+
+@media (min-width: 64rem) {
+	.relay-stack {
+		padding-block: 7vw;
+	}
+
+	.relay-stack-title {
+		font-size: 1.75rem;
+	}
+
+	.relay-stack-row {
+		flex-wrap: nowrap;
+		justify-content: space-between;
+		padding-block: 1.1vw;
+		column-gap: 1.5vw;
+		font-size: 4.3vw;
+		line-height: 1.1;
+	}
+
+	.relay-stack-row[data-stack-row="1"] {
+		font-size: 3.7vw;
+	}
+
+	.relay-stack-row[data-stack-row="2"] {
+		font-size: 4.4vw;
+	}
+}
+
+/* Architecture ------------------------------------------------------------- */
+
+.relay-arch {
+	position: relative;
+	background: var(--paper);
+}
+
+.relay-arch-anchor {
+	position: absolute;
+	top: 0;
+	scroll-margin-top: var(--header);
+}
+
+.relay-arch-hold {
+	display: grid;
+	gap: 2.5rem;
+	padding: 3rem var(--gutter) 5rem;
+}
+
+.relay-arch-copy > .relay-h2 {
+	margin-bottom: 1.5rem;
+}
+
+.relay-tier {
+	position: relative;
+	padding-block: 1rem;
+	border-top: 1px solid var(--rule);
+}
+
+/* The tier that is rising in the drawing. */
+.relay-tier::before {
+	position: absolute;
+	top: -2px;
+	right: 0;
+	left: 0;
+	height: 3px;
+	background: var(--ink);
+	content: "";
+	transform: scaleX(0);
+	transform-origin: 0 50%;
+	transition: transform 320ms var(--out);
+}
+
+.relay-tier[data-active]::before {
+	transform: none;
+}
+
+.relay-tier h3 {
+	font-size: 1.25rem;
+	font-weight: 800;
+}
+
+.relay-tier > p {
+	color: var(--ink-soft);
+}
+
+.relay-tier-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	margin-top: 0.625rem;
+}
+
+.relay-tier-list button {
+	min-height: 2.75rem;
+	padding-inline: 0.875rem;
+	border-radius: 0.375rem;
+	box-shadow: inset 0 0 0 1px var(--rule);
+	cursor: pointer;
+	font-weight: 500;
+	transition:
+		background-color 160ms,
+		color 160ms;
+}
+
+.relay-tier-list button:hover {
+	box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.relay-tier-list button[data-role="used"] {
+	background: var(--sky);
+	color: var(--on-sky);
+}
+
+.relay-tier-list button[data-role="selected"] {
+	background: var(--baton);
+	box-shadow: none;
+	color: var(--on-baton);
+	font-weight: 700;
+}
+
+.relay-arch-figure {
+	min-width: 0;
+}
+
+/* What the scroll scene drives. Not inherited, so a change restyles one element. */
+@property --relay-tilt {
+	syntax: "<number>";
+	inherits: false;
+	initial-value: 1;
+}
+
+@property --relay-drop {
+	syntax: "<number>";
+	inherits: false;
+	initial-value: 1;
+}
+
+@property --relay-raise {
+	syntax: "<number>";
+	inherits: false;
+	initial-value: 1;
+}
+
+@property --relay-lean-x {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+@property --relay-lean-y {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+.relay-stage {
+	--stage: min(100%, 44rem);
+
+	display: grid;
+	height: 86vw;
+	max-height: 34rem;
+	place-items: center;
+	perspective: 1600px;
+	perspective-origin: 50% 20%;
+}
+
+.relay-stage-plane {
+	--lift: clamp(9px, 2.6vw, 21px);
+
+	position: relative;
+	width: 92%;
+	max-width: 46rem;
+	aspect-ratio: 1.62;
+	transform: translateY(calc(var(--relay-drop, 1) * 12%))
+		scale(calc(0.8 + 0.2 * var(--relay-tilt, 1)))
+		rotateX(calc(var(--relay-tilt, 1) * 56deg + var(--relay-lean-x, 0deg)))
+		rotateY(var(--relay-lean-y, 0deg)) rotateZ(calc(var(--relay-tilt, 1) * -24deg));
+	transform-style: preserve-3d;
+}
+
+.relay-ring {
+	--step: 2.55%;
+	--fill: #5f7bff;
+	--side: #2b43b8;
+
+	position: absolute;
+	inset: calc(var(--ring) * var(--step) * 1.62) calc(var(--ring) * var(--step));
+	border: clamp(5px, 1.35vw, 13px) solid var(--fill);
+	border-radius: 999px;
+	transform: translateZ(calc((10 - var(--ring)) * var(--lift) * var(--relay-raise, 1)));
+	transform-style: preserve-3d;
+	transition: border-color 220ms;
+}
+
+.relay-ring::after {
+	position: absolute;
+	border: inherit;
+	border-color: var(--side);
+	border-radius: inherit;
+	content: "";
+	inset: calc(clamp(5px, 1.35vw, 13px) * -1);
+	transform: translateZ(-9px);
+	transition: border-color 220ms;
+}
+
+.relay-ring[data-tier="packages"] {
+	--fill: #1733c8;
+	--side: #0b1b70;
+}
+
+.relay-ring[data-tier="tooling"] {
+	--fill: #0c1030;
+	--side: #6b7299;
+}
+
+.dark .relay-ring[data-tier="tooling"] {
+	--fill: #dfe5ff;
+	--side: #6b7299;
+}
+
+.dark .relay-ring[data-tier="packages"] {
+	--fill: #3b56e6;
+}
+
+.dark .relay-ring[data-tier="apps"] {
+	--fill: #8fa3ff;
+	--side: #4257b8;
+}
+
+.relay-ring[data-role="selected"],
+.dark .relay-ring[data-role="selected"] {
+	--fill: var(--baton);
+	--side: #a83a17;
+}
+
+.relay-ring[data-role="idle"] {
+	--fill: #c6cde8;
+	--side: #9aa3c7;
+}
+
+.dark .relay-ring[data-role="idle"] {
+	--fill: #2b335c;
+	--side: #1b2142;
+}
+
+.relay-arch-detail {
+	max-width: 36em;
+	min-height: 7rem;
+}
+
+.relay-arch-key {
+	margin-top: 0.5rem;
+	color: var(--ink-soft);
+	font-size: 0.9375em;
+}
+
+/* Small screens: the stadium and its answer stay in view while the choices scroll below. */
+@media (max-width: 63.99rem) {
+	.relay-arch-copy {
+		display: contents;
+	}
+
+	.relay-arch-hold {
+		gap: 0;
+	}
+
+	.relay-arch-figure {
+		order: 1;
+		background: var(--paper);
+	}
+
+	.relay-tier {
+		order: 2;
+	}
+
+	.relay-arch-figure .relay-stage {
+		height: 13rem;
+	}
+
+	.relay-arch-figure .relay-stage-plane {
+		--lift: clamp(7px, 1.9vw, 11px);
+
+		width: min(74%, 23rem);
+	}
+
+	.relay-arch-figure .relay-arch-detail {
+		min-height: 8.5rem;
+		padding-block: 0.75rem;
+	}
+}
+
+@media (max-width: 63.99rem) and (min-height: 40rem) {
+	.relay-arch-figure {
+		position: sticky;
+		z-index: 1;
+		top: var(--header);
+	}
+}
+
+.relay-arch-path {
+	font-family: var(--font-anybody), sans-serif;
+	font-size: 1.5rem;
+	font-weight: 800;
+}
+
+@media (min-width: 64rem) {
+	.relay-arch-hold {
+		min-height: 100svh;
+		grid-template-columns: minmax(22rem, 34vw) minmax(0, 1fr);
+		align-items: center;
+		gap: 5vw;
+		padding-block: calc(var(--header) + 1rem) 1.5rem;
+	}
+
+	.relay-arch-copy > .relay-h2 {
+		font-size: clamp(2.25rem, 4vw, 4.25rem);
+	}
+
+	.relay-stage {
+		height: min(60svh, 44vw);
+		max-height: none;
+	}
+
+	.relay-stage-plane {
+		width: 100%;
+	}
+
+	.relay-tier {
+		padding-block: 0.75rem;
+	}
+
+	.relay-tier-list button {
+		min-height: 2.25rem;
+	}
+}
+
+/* Commands ----------------------------------------------------------------- */
+
+.relay-commands {
+	padding: 4.5rem var(--gutter);
+	background: var(--sky);
+	color: var(--on-sky);
+}
+
+.relay-gen {
+	display: grid;
+	gap: 2.5rem;
+	margin-bottom: 4rem;
+}
+
+.relay-gen-command {
+	padding: 1rem 1.25rem;
+	border-radius: 0.5rem;
+	margin-block: 1.75rem 1.25rem;
+	background: var(--night);
+	color: #eef1ff;
+	font-size: clamp(1rem, 4.6vw, 1.5rem);
+	font-weight: 600;
+}
+
+.relay-gen-files {
+	position: relative;
+	display: grid;
+	gap: 1.5rem;
+	padding-left: 3rem;
+}
+
+/* One lane down the side of the list, with the baton on it. */
+.relay-gen-lane {
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: 1.75rem;
+	border: solid currentColor;
+	border-width: 0 var(--line);
+}
+
+.relay-gen-lane > span {
+	position: absolute;
+	bottom: 0;
+	left: 50%;
+	width: 0.875rem;
+	height: 4.5rem;
+	border-radius: 999px;
+	margin-left: -0.4375rem;
+	background: #ff5a26;
+}
+
+.relay-gen-files h3 {
+	font-size: 1.25rem;
+	font-weight: 800;
+}
+
+.relay-gen-files li {
+	font-family: var(--font-geist-mono), monospace;
+	font-size: 0.9375rem;
+	line-height: 1.9;
+	transition: color 160ms;
+}
+
+.relay-gen-files li[data-waiting] {
+	color: var(--on-sky-soft);
+}
+
+.relay-command {
+	position: relative;
+	overflow: clip;
+	padding-block: 1.125rem;
+	border-top: 2px solid currentColor;
+}
+
+.relay-command:last-child {
+	border-bottom: 2px solid currentColor;
+}
+
+.relay-command dt code {
+	font-size: clamp(1rem, 4.4vw, 1.375rem);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.relay-command dd {
+	margin-top: 0.25rem;
+	color: var(--on-sky-soft);
+}
+
+@media (min-width: 64rem) {
+	.relay-commands {
+		padding-block: 9vw;
+	}
+
+	.relay-gen {
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+		gap: 7vw;
+		margin-bottom: 7vw;
+	}
+
+	.relay-gen-ask {
+		position: sticky;
+		top: calc(var(--header) + 3rem);
+		align-self: start;
+	}
+
+	.relay-gen-command {
+		width: fit-content;
+		padding: 1.5rem 2rem;
+		margin-block: 2.5rem 1.75rem;
+		font-size: clamp(1.5rem, 2.5vw, 2.75rem);
+		letter-spacing: -0.03em;
+	}
+
+	.relay-gen-files {
+		padding-left: 7rem;
+	}
+
+	.relay-gen-lane {
+		width: 3.5rem;
+	}
+
+	.relay-gen-lane > span {
+		width: 2rem;
+		height: 9rem;
+		margin-left: -1rem;
+	}
+
+	.relay-gen-files h3 {
+		font-size: 1.625rem;
+	}
+
+	.relay-gen-files li {
+		font-size: clamp(1.0625rem, 1.4vw, 1.5rem);
+	}
+
+	.relay-command {
+		display: grid;
+		grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+		align-items: baseline;
+		gap: 3vw;
+		padding-block: 1.25rem;
+	}
+
+	.relay-command dt code {
+		display: inline-block;
+		font-size: clamp(1.25rem, 1.7vw, 2rem);
+		letter-spacing: -0.03em;
+		transition: transform 280ms var(--out);
+	}
+
+	.relay-command::before {
+		position: absolute;
+		top: 50%;
+		left: 0;
+		width: 3.5rem;
+		height: 1.125rem;
+		border-radius: 999px;
+		margin-top: -0.5625rem;
+		background: #d9441a;
+		content: "";
+		transform: translateX(-4.5rem);
+		transition: transform 280ms var(--out);
+	}
+
+	.dark .relay-command::before {
+		background: var(--baton);
+	}
+
+	.relay-command dd {
+		margin: 0;
+	}
+}
+
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+	.relay-command:hover::before {
+		transform: none;
+	}
+
+	.relay-command:hover dt code {
+		transform: translateX(4.75rem);
+	}
+}
+
+/* Contract ------------------------------------------------------------------ */
+
+.relay-contract {
+	overflow: clip;
+	background: var(--track);
+	color: var(--chalk);
+}
+
+.relay-contract-hold {
+	padding-block: 4.5rem;
+}
+
+.relay-contract-intro {
+	display: grid;
+	gap: 1.5rem;
+	padding-inline: var(--gutter);
+}
+
+.relay-contract-intro .relay-h2 + p {
+	max-width: 34rem;
+	margin-top: 1rem;
+	font-size: 1.0625em;
+}
+
+.relay-switch {
+	display: inline-flex;
+	min-height: 3.25rem;
+	align-items: center;
+	gap: 0.875rem;
+	padding-inline: 0.625rem 1.5rem;
+	border-radius: 999px;
+	background: var(--chalk);
+	color: #0c1030;
+	cursor: pointer;
+	font-weight: 600;
+	text-align: left;
+}
+
+.relay-switch code {
+	font-size: 0.9375em;
+}
+
+.relay-contract-result {
+	min-height: 5.5em;
+	margin-top: 0.75rem;
+}
+
+.relay-contract-result li {
+	padding-left: 1.5em;
+	text-indent: -1.5em;
+}
+
+.relay-contract-result li::before {
+	display: inline-block;
+	width: 1.5em;
+	color: #ffc2ae;
+	content: "✕";
+	font-weight: 700;
+	text-indent: 0;
+}
+
+.relay-switch-track {
+	position: relative;
+	width: 3.5rem;
+	height: 2rem;
+	flex: none;
+	border-radius: 999px;
+	background: #59608c;
+	transition: background-color 200ms;
+}
+
+.relay-switch-track::after {
+	position: absolute;
+	top: 0.25rem;
+	left: 0.25rem;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: 999px;
+	background: #fff;
+	content: "";
+	transition: transform 200ms var(--out);
+}
+
+.relay-switch[aria-checked="true"] .relay-switch-track {
+	background: #1733c8;
+}
+
+.relay-switch[aria-checked="true"] .relay-switch-track::after {
+	transform: translateX(1.5rem);
+}
+
+.relay-baton-view {
+	margin-top: 2rem;
+	padding-inline: var(--gutter);
+}
+
+.relay-big-baton {
+	display: grid;
+	gap: 3rem;
+	padding: 4.5rem 1.25rem;
+	border-radius: 10rem;
+	background: var(--baton);
+	color: var(--on-baton);
+}
+
+.relay-leg {
+	min-width: 0;
+}
+
+.relay-leg h3 {
+	font-size: 2rem;
+	font-stretch: 110%;
+	font-weight: 900;
+	line-height: 1;
+	text-align: center;
+}
+
+.relay-leg h3 + p {
+	margin-top: 0.75rem;
+	text-align: center;
+}
+
+.relay-leg figure {
+	margin-top: 1.25rem;
+	padding: 1rem;
+	border-radius: 1.25rem;
+	background: var(--night);
+	color: #eef1ff;
+}
+
+.relay-leg figcaption {
+	color: #b3bce6;
+	font-size: 0.875rem;
+	overflow-wrap: anywhere;
+}
+
+.relay-leg pre {
+	margin-top: 0.75rem;
+	font-size: 0.8125rem;
+	line-height: 1.7;
+	white-space: pre-wrap;
+}
+
+.relay-code-line {
+	display: block;
+	overflow-wrap: anywhere;
+	margin-inline: -0.5rem;
+	/* A wrapped line hangs under its own start. */
+	padding-inline: calc(4ch + 0.5rem) 0.5rem;
+	border-radius: 0.25rem;
+	text-indent: -4ch;
+	transition: background-color 200ms;
+}
+
+.relay-code-line[data-tone="changed"] {
+	background: #1f3fdc;
+}
+
+.relay-code-line[data-tone="error"] {
+	background: #a3123f;
+	text-decoration: underline wavy #ff9ab8;
+	text-underline-offset: 0.3em;
+}
+
+.relay-leg-result {
+	margin-top: 0.75rem;
+	color: #8ff0c8;
+	font-size: 0.9375rem;
+	line-height: 1.5;
+}
+
+.relay-leg-result[data-failed="true"] {
+	color: #ff9ab8;
+}
+
+.relay-leg-mobile {
+	max-width: 26rem;
+	margin-inline: auto;
+	text-align: center;
+}
+
+@media (min-width: 64rem) {
+	.relay-contract-intro {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		column-gap: 4vw;
+	}
+
+	.relay-contract-try {
+		width: 21.5em;
+	}
+
+	.relay-big-baton {
+		max-width: 80rem;
+		padding: 6rem 4rem;
+		border-radius: 14rem;
+		margin-inline: auto;
+	}
+
+	.relay-leg {
+		display: grid;
+		grid-template-columns: minmax(0, 20rem) minmax(0, 32rem);
+		align-items: center;
+		justify-content: center;
+		gap: 2.5rem;
+	}
+
+	.relay-leg h3,
+	.relay-leg h3 + p {
+		text-align: left;
+	}
+
+	.relay-leg h3 {
+		font-size: 2.5rem;
+		white-space: nowrap;
+	}
+
+	.relay-leg figure {
+		margin: 0;
+		padding: 1.5rem;
+	}
+
+	.relay-leg pre {
+		font-size: 0.9375rem;
+	}
+}
+
+/* Agents --------------------------------------------------------------------- */
+
+.relay-agents {
+	overflow: clip;
+	padding: 4.5rem var(--gutter);
+	background: var(--night);
+	color: #eef1ff;
+}
+
+.relay-agents-intro p {
+	max-width: 36rem;
+	margin-top: 1.25rem;
+	font-size: 1.0625em;
+}
+
+.relay-agents-intro code {
+	color: #ffb59c;
+	white-space: nowrap;
+}
+
+.relay-fan {
+	--row: 2.75rem;
+
+	display: grid;
+	grid-template-columns: minmax(5.5rem, 1fr) auto;
+	margin-block: 3rem 4rem;
+}
+
+.relay-fan-source {
+	grid-column: 1 / -1;
+	font-size: 1.5rem;
+	font-weight: 600;
+}
+
+.relay-fan svg {
+	width: 100%;
+	height: calc(var(--row) * 9);
+}
+
+.relay-fan path {
+	stroke-width: 2;
+	vector-effect: non-scaling-stroke;
+}
+
+.relay-fan-base {
+	stroke: #3a4582;
+}
+
+.relay-fan-run {
+	stroke: var(--baton);
+	stroke-width: 4 !important;
+}
+
+.relay-fan li {
+	display: flex;
+	height: var(--row);
+	align-items: center;
+	padding-left: 0.75rem;
+	font-family: var(--font-anybody), sans-serif;
+	font-size: 1.375rem;
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+.relay-tasks > h3 {
+	max-width: 20ch;
+	font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.75rem);
+	font-weight: 800;
+	line-height: 1.05;
+}
+
+.relay-tasks-asks {
+	display: grid;
+	margin-top: 1.5rem;
+}
+
+.relay-tasks-asks button {
+	min-height: 3.25rem;
+	border-top: 1px solid #3a4582;
+	color: #b3bce6;
+	cursor: pointer;
+	font-size: 1.25rem;
+	text-align: left;
+	transition: color 120ms;
+}
+
+.relay-tasks-asks button:hover {
+	color: #fff;
+}
+
+.relay-tasks-asks button[aria-pressed="true"] {
+	color: var(--baton);
+	font-weight: 700;
+}
+
+.relay-tasks-answer {
+	margin-top: 1.5rem;
+}
+
+.relay-tasks-agent {
+	font-family: var(--font-anybody), sans-serif;
+	font-size: 1.5rem;
+	font-weight: 800;
+}
+
+.relay-tasks-answer ol {
+	margin-block: 1rem;
+}
+
+.relay-tasks-answer li {
+	width: fit-content;
+	max-width: 100%;
+	padding: 0.5rem 1.25rem;
+	border-radius: 999px;
+	margin-bottom: 0.375rem;
+	box-shadow: inset 0 0 0 2px #7b8ae0;
+	font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.relay-tasks-answer li {
+		animation: relay-hand 420ms var(--out) backwards;
+	}
+
+	.relay-tasks-answer li:nth-child(2) {
+		animation-delay: 60ms;
+	}
+
+	.relay-tasks-answer li:nth-child(3) {
+		animation-delay: 100ms;
+	}
+}
+
+@keyframes relay-hand {
+	from {
+		opacity: 0;
+		transform: translateX(-2.5rem);
+	}
+}
+
+@media (min-width: 64rem) {
+	.relay-agents {
+		padding-block: 9vw;
+	}
+
+	.relay-agents-intro {
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+		align-items: end;
+		gap: 4vw;
+	}
+
+	.relay-fan {
+		--row: clamp(2.75rem, min(5.2vw, 7svh), 5.5rem);
+
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		margin-block: 5vw 8vw;
+	}
+
+	.relay-fan-source {
+		grid-column: 1;
+		padding-right: 1.5rem;
+		font-size: clamp(2rem, 4vw, 4rem);
+		letter-spacing: -0.04em;
+	}
+
+	.relay-fan li {
+		padding-left: 1.5rem;
+		font-size: clamp(1.75rem, min(3.6vw, 5svh), 3.75rem);
+		font-stretch: 90%;
+		letter-spacing: -0.02em;
+	}
+
+	.relay-tasks {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		column-gap: 6vw;
+	}
+
+	.relay-tasks > h3 {
+		grid-column: 1;
+	}
+
+	.relay-tasks-answer {
+		grid-area: 1 / 2 / 3 / 3;
+		margin: 0;
+	}
+
+	.relay-tasks-answer li {
+		font-size: 1.25rem;
+	}
+
+	.relay-tasks-answer li:nth-child(2) {
+		margin-left: 2.5rem;
+	}
+
+	.relay-tasks-answer li:nth-child(3) {
+		margin-left: 5rem;
+	}
+}
+
+/* Checks ---------------------------------------------------------------------- */
+
+.relay-checks {
+	overflow: clip;
+	padding-block: 4.5rem;
+	background: var(--infield);
+	color: var(--chalk);
+}
+
+.relay-checks-intro {
+	padding-inline: var(--gutter);
+}
+
+.relay-checks-intro p {
+	max-width: 34rem;
+	margin-top: 1.25rem;
+	font-size: 1.0625em;
+}
+
+.relay-hurdles svg {
+	display: none;
+}
+
+.relay-hurdles ol {
+	padding: 2rem var(--gutter) 0;
+}
+
+.relay-hurdles li {
+	position: relative;
+	padding: 1.25rem 0 1.25rem 4.5rem;
+	border-top: 1px solid #ffffff4d;
+}
+
+/* Small screens: each check carries its own hurdle. */
+.relay-hurdles li::before {
+	position: absolute;
+	top: 1.5rem;
+	left: 0;
+	width: 2.75rem;
+	height: 2.25rem;
+	border: solid var(--chalk);
+	border-width: 6px 3px 0;
+	content: "";
+	transition: border-color 160ms;
+}
+
+.relay-hurdles li[data-cleared]::before {
+	border-top-color: #8ff0c8;
+}
+
+.relay-hurdles h3 {
+	font-size: 1.5rem;
+	font-weight: 800;
+	line-height: 1.15;
+}
+
+.relay-hurdles h3 + p {
+	margin-top: 0.25rem;
+}
+
+.relay-check-stage {
+	margin-top: 0.25rem;
+	color: #b9e5d6;
+}
+
+.relay-ground {
+	stroke: #ffffff8c;
+	stroke-width: 1.5;
+}
+
+.relay-hurdle path {
+	stroke: var(--chalk);
+	stroke-width: 4;
+}
+
+.relay-hurdle .relay-hurdle-bar {
+	stroke-width: 12;
+	transition: stroke 160ms;
+}
+
+.relay-hurdle[data-cleared] .relay-hurdle-bar {
+	stroke: #8ff0c8;
+}
+
+.relay-jump-trail {
+	stroke: #ffffff73;
+	stroke-dasharray: 1 11;
+	stroke-linecap: round;
+	stroke-width: 3;
+}
+
+.relay-jump-baton {
+	--dash: 78;
+	--at: 1075;
+
+	stroke: var(--baton);
+	stroke-dasharray: var(--dash) 9999;
+	stroke-dashoffset: calc(var(--at) * -1);
+	stroke-linecap: round;
+	stroke-width: 20;
+}
+
+@media (min-width: 64rem) {
+	.relay-checks {
+		padding-block: 6.5vw;
+	}
+
+	.relay-hurdles {
+		padding-inline: var(--gutter);
+		margin-top: 2vw;
+	}
+
+	.relay-hurdles svg {
+		display: block;
+		width: 100%;
+		height: auto;
+		overflow: visible;
+	}
+
+	.relay-hurdles ol {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		padding: 1.5rem 0 0;
+	}
+
+	.relay-hurdles li {
+		display: flex;
+		flex-direction: column;
+		padding: 0 1.1vw;
+		border: 0;
+		text-align: center;
+	}
+
+	.relay-hurdles li::before {
+		content: none;
+	}
+
+	.relay-hurdles h3 {
+		font-size: clamp(1.25rem, 1.75vw, 2rem);
+	}
+
+	.relay-hurdles li p {
+		font-size: 1rem;
+	}
+}
+
+/* Start ------------------------------------------------------------------------- */
+
+.relay-start {
+	overflow: clip;
+	padding-block: 4.5rem;
+	background: var(--paper);
+}
+
+.relay-start-intro {
+	padding: 0 var(--gutter) 2.5rem;
+}
+
+.relay-start-intro p {
+	max-width: 32rem;
+	margin-top: 1.25rem;
+	font-size: 1.0625em;
+}
+
+.relay-start-intro a {
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
+.relay-step {
+	display: grid;
+	grid-template-columns: 3rem minmax(0, 1fr);
+	gap: 1rem 0.75rem;
+	padding: 1.5rem var(--gutter);
+	border-top: 2px solid var(--ink);
+}
+
+.relay-step:last-child {
+	border-bottom: 2px solid var(--ink);
+}
+
+.relay-step-number {
+	font-family: var(--font-anybody), sans-serif;
+	font-size: 4rem;
+	font-stretch: 60%;
+	font-weight: 900;
+	line-height: 0.8;
+}
+
+.relay-step h3 {
+	font-size: 1.375rem;
+	font-weight: 800;
+	line-height: 1.15;
+}
+
+.relay-step-text p {
+	margin-top: 0.5rem;
+	color: var(--ink-soft);
+}
+
+.relay-step-code {
+	position: relative;
+	grid-column: 1 / -1;
+	min-width: 0;
+	border-radius: 0.5rem;
+	background: var(--night);
+	color: #eef1ff;
+}
+
+.relay-step-code pre {
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+	padding: 1.125rem 1.125rem 0.5rem;
+	font-size: 0.875rem;
+	line-height: 1.75;
+}
+
+.dark .relay-step-code {
+	background: #1a2352;
+}
+
+.relay-copy {
+	display: flex;
+	min-height: 2.75rem;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	padding-left: 1.125rem;
+}
+
+.relay-copy > span {
+	color: #9be8cd;
+}
+
+.relay-copy[data-state="failed"] > span {
+	color: #ffb59c;
+}
+
+.relay-copy button {
+	min-height: 2.75rem;
+	padding-inline: 1.125rem;
+	color: #ffb59c;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.relay .relay-copy button:focus-visible {
+	outline-offset: -4px;
+}
+
+.relay-copy button:hover {
+	color: #fff;
+}
+
+@media (min-width: 64rem) {
+	.relay-start {
+		padding-block: 9vw;
+	}
+
+	.relay-start-intro {
+		padding-bottom: 4vw;
+	}
+
+	/* The stagger: each lane starts a little further up the track. */
+	.relay-step {
+		grid-template-columns: 9vw minmax(0, 24vw) minmax(0, 1fr);
+		align-items: center;
+		gap: 2.5vw;
+		padding-block: 1.75rem;
+		padding-left: calc(var(--gutter) + var(--step) * 3vw);
+	}
+
+	.relay-step-number {
+		font-size: 11vw;
+		line-height: 0.72;
+	}
+
+	.relay-step h3 {
+		font-size: clamp(1.25rem, 1.8vw, 2rem);
+	}
+
+	.relay-step-code {
+		grid-column: 3;
+	}
+}
+
+/* Closing ------------------------------------------------------------------------ */
+
+.relay-closing {
+	background: var(--track);
+	color: var(--chalk);
+}
+
+.relay-finish {
+	overflow: clip;
+	padding-top: 5rem;
+}
+
+.relay-finish h2 {
+	padding-inline: var(--gutter);
+	font-size: clamp(3.25rem, 14.5vw, 15rem);
+	font-stretch: 74%;
+	font-weight: 900;
+	letter-spacing: -0.03em;
+	line-height: 0.84;
+	transform-origin: 0 50%;
+}
+
+/* Three lanes, as in the hero. The button is the baton on the middle one. */
+.relay-finish-track {
+	--finish-lane: 6rem;
+
+	height: calc(var(--finish-lane) * 3 + 2px);
+	padding: calc(var(--finish-lane) + 0.5rem) var(--gutter) 0;
+	margin-top: 3.5rem;
+	background: repeating-linear-gradient(
+		to bottom,
+		var(--chalk) 0 2px,
+		transparent 2px var(--finish-lane)
+	);
+}
+
+.relay-finish-run {
+	width: fit-content;
+}
+
+.relay-finish-baton {
+	position: relative;
+	display: inline-flex;
+	min-height: calc(var(--finish-lane) - 1rem);
+	align-items: center;
+	padding-inline: 2.25rem;
+	border-radius: 999px;
+	background: var(--baton);
+	color: var(--on-baton);
+	font-family: var(--font-anybody), sans-serif;
+	font-size: clamp(1.25rem, 5vw, 2.5rem);
+	font-stretch: 105%;
+	font-weight: 800;
+	transition: background-color 120ms;
+}
+
+.relay-finish-baton:hover {
+	background: #ff8a63;
+}
+
+.relay-footer {
+	display: grid;
+	gap: 2rem;
+	padding: 4rem var(--gutter) 3rem;
+}
+
+.relay-footer-brand {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}
+
+.relay-footer-brand .relay-brand-mark {
+	width: 3rem;
+	height: 3rem;
+}
+
+.relay-footer nav {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1rem 2.5rem;
+}
+
+.relay-footer nav a {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+}
+
+.relay-footer nav a:hover {
+	text-decoration: underline;
+	text-decoration-color: var(--baton);
+	text-decoration-thickness: 3px;
+	text-underline-offset: 0.3em;
+}
+
+@media (min-width: 64rem) {
+	.relay-finish {
+		padding-top: min(5vw, 8svh);
+	}
+
+	.relay-finish h2 {
+		font-size: min(14.5vw, 30svh);
+	}
+
+	.relay-finish-track {
+		--finish-lane: min(8vw, 12.5svh);
+
+		margin-top: min(3.5vw, 5svh);
+	}
+
+	.relay-finish-baton {
+		padding-inline: 4vw;
+		font-size: min(2.8vw, 4.6svh);
+	}
+
+	.relay-footer {
+		padding-block: 2rem 1.75rem;
+		grid-template-columns: 1fr auto;
+	}
+
+	.relay-footer nav {
+		display: block;
+	}
+
+	.relay-footer nav ul {
+		display: flex;
+		justify-content: flex-end;
+		gap: 2rem;
+	}
+}
+
+/*
+ * Held scenes. This is the one rule that decides whether they are held: the
+ * script only checks for `sticky`. The heights are here so nothing moves when
+ * the script arrives, and without a script there is no hold.
+ */
+@media (min-width: 64rem) and (min-height: 42rem) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+	.relay-arch {
+		height: 275svh;
+	}
+
+	.relay-arch-anchor {
+		top: 162svh;
+		scroll-margin-top: 0;
+	}
+
+	.relay-contract {
+		height: 300svh;
+	}
+
+	.relay-arch-hold,
+	.relay-contract-hold {
+		position: sticky;
+		top: 0;
+		height: 100svh;
+	}
+
+	.relay-contract-hold {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: center;
+		padding-block: calc(var(--header) + 1rem) 1rem;
+	}
+
+	/* Laid on its side. It scrolls by hand until the scene takes over. */
+	.relay-baton-view {
+		overflow-x: auto;
+		padding-inline: 0;
+	}
+
+	.relay-big-baton {
+		display: flex;
+		width: max-content;
+		max-width: none;
+		height: min(26rem, 100svh - 23rem);
+		align-items: center;
+		gap: 5rem;
+		padding: 0 9rem;
+		margin-inline: var(--gutter);
+	}
+
+	.relay-leg {
+		grid-template-columns: 20rem 32rem;
+	}
+
+	.relay-leg-mobile {
+		width: 17rem;
+		margin: 0;
+		text-align: left;
+	}
+}
+
+/* The lowest windows that hold: everything readable still has to fit. */
+@media (min-width: 64rem) and (max-height: 50rem) {
+	.relay-arch-hold {
+		padding-block: calc(var(--header) + 0.5rem) 0.5rem;
+	}
+
+	.relay-arch-copy > .relay-h2 {
+		margin-bottom: 0.75rem;
+		font-size: clamp(2rem, 3.4vw, 3.25rem);
+	}
+
+	.relay-tier {
+		padding-block: 0.5rem;
+	}
+
+	.relay-tier-list {
+		margin-top: 0.375rem;
+	}
+}
+
+@media (max-width: 22.5rem) {
+	.relay-button,
+	.relay-switch {
+		font-size: 0.9375rem;
+		white-space: nowrap;
+	}
+
+	.relay-button {
+		padding-inline: 1.125rem;
+	}
+
+	.relay-switch {
+		gap: 0.625rem;
+		padding-right: 1rem;
+	}
+
+	.relay-finish-baton {
+		padding-inline: 1.25rem;
+		font-size: 1.0625rem;
+		white-space: nowrap;
+	}
+
+	.relay-leg h3 {
+		font-size: 1.75rem;
+	}
+
+	.relay-big-baton {
+		padding-inline: 0.75rem;
+	}
+
+	.relay-leg figure {
+		padding: 0.875rem;
+	}
+
+	.relay-leg pre {
+		font-size: 0.71875rem;
+	}
+
+	.relay-code-line {
+		padding-left: calc(3ch + 0.5rem);
+		text-indent: -3ch;
+	}
+}
+
+/* The app's connection badge sits in the top corner. Here that is the Login button. */
+body:has(.relay) [role="status"].fixed {
+	top: 5rem;
+}

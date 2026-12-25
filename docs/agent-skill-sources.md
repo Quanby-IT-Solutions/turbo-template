@@ -27,7 +27,7 @@ Neither repository tags releases, so the pins are commits. `gsap-frameworks` (Vu
 
 ### The skills are not the library
 
-The MIT license covers the text of the GSAP skills. The `gsap` and `@gsap/react` packages are **not installed**. They have their own terms, the [Standard "No Charge" GSAP License](https://gsap.com/community/standard-license/) (Webflow, last modified 2025-05-30, read 2026-12-24):
+The MIT license covers the text of the GSAP skills. The `gsap` and `@gsap/react` packages are separate: the web app installs them from npm for the home page. They have their own terms, the [Standard "No Charge" GSAP License](https://gsap.com/community/standard-license/) (Webflow, last modified 2025-05-30, read 2026-12-24):
 
 - Using GSAP and all its plugins on a website or app is free, commercial work included.
 - It is not an open source license. You may not use GSAP in a tool that lets people build animations visually without code in competition with Webflow, and you may not remove its notices.

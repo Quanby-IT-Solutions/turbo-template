@@ -75,6 +75,41 @@ export const coreJourneys: Record<string, ProofJourney> = {
 			await expect(login).toHaveAttribute("href", "/login")
 		})
 	},
+	"home-story": async ({ page, step }) => {
+		const baton = page.locator("[data-big-baton]")
+		const transform = () => baton.evaluate(element => getComputedStyle(element).transform)
+		const scrollPast = (screens: number) =>
+			page.locator("#contract").evaluate((section, past) => {
+				const top = section.getBoundingClientRect().top + window.scrollY
+				window.scrollTo({ top: top + past * window.innerHeight, behavior: "instant" })
+			}, screens)
+		await step(async () => {
+			await page.setViewportSize({ width: 1440, height: 900 })
+			await page.goto("/")
+			await expect.poll(transform).not.toBe("none")
+			await scrollPast(0.2)
+			const early = await transform()
+			await scrollPast(1)
+			await expect.poll(transform).not.toBe(early)
+			await expect(
+				page.getByRole("heading", { name: "The contract is the baton" })
+			).toBeInViewport()
+		})
+		await step(async () => {
+			await page.getByRole("switch", { name: /rename completed to done/i }).click()
+			await expect(page.getByText(/TS2339/)).toBeVisible()
+			await expect(page.getByText(/TS2353/)).toBeVisible()
+		})
+		await step(async () => {
+			await page.getByRole("button", { name: "db", exact: true }).click()
+			await expect(page.getByText(/^Depends on contracts, /)).toBeVisible()
+		})
+		await step(async () => {
+			await page.emulateMedia({ reducedMotion: "reduce" })
+			await expect.poll(transform).toBe("none")
+			await expect(page.locator(".relay-contract-hold")).not.toHaveCSS("position", "sticky")
+		})
+	},
 	"auth-navigation": async ({ page, step }) => {
 		await step(async () => {
 			await page.goto("/")

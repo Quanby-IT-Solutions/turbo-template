@@ -25,6 +25,20 @@ export const featureMap: readonly FeatureMapEntry[] = [
 		critical: false,
 	},
 	{
+		id: "home-story",
+		name: "Scroll through the home page story",
+		routes: ["/"],
+		access: "anonymous",
+		steps: [
+			"Scroll to the contract section and check that it stays in place while the baton slides past.",
+			"Rename the contract field and read the errors for the API and the web app.",
+			"Choose the db workspace and read what it depends on.",
+			"Ask for reduced motion and check that nothing is held or moved.",
+		],
+		spec: "tests/home-story.spec.ts",
+		critical: false,
+	},
+	{
 		id: "auth-navigation",
 		name: "Switch between login and registration",
 		routes: ["/", "/login", "/register"],

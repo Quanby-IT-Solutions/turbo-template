@@ -53,7 +53,6 @@ const KNOWN_GAPS = new Set([
 	// Web features without the api/ + components/ layout.
 	"apps/web/features/dashboard/api",
 	"apps/web/features/home/api",
-	"apps/web/features/home/components",
 	"apps/web/features/legal/api",
 	"apps/web/features/legal/components",
 	"apps/web/features/pwa/api",
@@ -66,7 +65,7 @@ const KNOWN_GAPS = new Set([
  * closes. A gap added on its own raises it; one swapped for a closed gap
  * shows up in review only as the `KNOWN_GAPS` diff.
  */
-const KNOWN_GAPS_COUNT = 18
+const KNOWN_GAPS_COUNT = 17
 
 const rel = (path: string) => path.slice(root.length + 1)
 const dirs = (path: string) =>

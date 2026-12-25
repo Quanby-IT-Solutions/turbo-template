@@ -54,7 +54,7 @@ apps/backend/src/
 ├── app.module.ts            # root: global pipe/interceptor/filters/guards, throttler, auth, redis
 ├── main.ts / bootstrap.ts / instrument.ts
 ├── common/
-│   ├── database/database.client.ts   # Drizzle `db` singleton
+│   ├── database/database.client.ts   # Drizzle `db` singleton, `lockDb` for lock holders
 │   ├── filters/                      # http-exception + sentry-exception
 │   ├── redis/                        # provider, module, resilient-throttler storage
 │   ├── rbac/ audit/ maintenance/ orpc/

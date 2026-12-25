@@ -28,7 +28,7 @@ Don't write race-safe, secure, idempotent, faster, zero-downtime, production-rea
 
 Facts about the template on 2026-12-25, not tasks to do on the side:
 
-- `IdempotencyInterceptor` holds one pooled connection while its handler takes another. The pool has 10 and no wait limit, so ten such requests at the same moment block every query in that process. It also doesn't compare the input, and the handler commits before the answer is stored. Fine for a double click; not for payments.
+- `IdempotencyInterceptor` doesn't compare the input or the route, and the handler commits before the answer is stored. Fine for a double click; not for payments.
 - While mail is down, resending a verification answers 500 for an existing unverified account and 200 for an unknown address, which reveals that the account exists.
 - API routes accept form bodies as well as JSON. `SameSite=Lax` is their only protection against forged requests, and it doesn't cover sibling subdomains.
 - A permission read that started before a role was removed can be cached after it, and the clear itself can fail. Either way the old answer lasts up to 60 seconds.

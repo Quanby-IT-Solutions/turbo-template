@@ -137,7 +137,8 @@ Opt-in via `@UseInterceptors(IdempotencyInterceptor)` on mutating handlers.
   `hashtext(authorId:key)` serializes concurrent duplicates. If the handler throws,
   nothing is stored.
 - **The handler does not join that transaction.** It writes through the shared `db`, on a
-  second connection, and commits first. `backend-reliability` lists what follows from that,
+  second connection, and commits first. The lock is on `lockDb`, a separate small pool: on
+  `db`, a burst of requests would hold every connection their own handlers need. `backend-reliability` lists what follows from that,
   and when to write a dedicated operations table instead.
 - Rows carry `expiresAt` and are swept by `MaintenanceModule`.
 

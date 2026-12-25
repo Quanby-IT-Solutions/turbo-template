@@ -10,7 +10,7 @@ import { firstValueFrom, from, type Observable } from "rxjs"
 
 import { idempotencyKeys } from "@repo/db/schema"
 
-import { db } from "@/common/database/database.client"
+import { lockDb } from "@/common/database/database.client"
 
 import {
 	describeIdempotencyKeyProblem,
@@ -95,9 +95,19 @@ function isOrpcProcedure(value: unknown): value is OrpcProcedure {
  * concurrent duplicate blocks, then observes the stored row and returns it
  * without running the handler again.
  *
- * Persistence failures are not swallowed: if the row cannot be stored the
- * transaction rolls back and the error propagates, rather than returning
- * success with no replay record and letting a later retry duplicate the write.
+ * The lock's transaction runs on `lockDb`, because the handler needs a
+ * connection of its own from `db`. With one pool for both, enough simultaneous
+ * requests to fill it waited for each other forever.
+ *
+ * ## What it does not guarantee
+ *
+ * The handler commits on its own connection before the response is stored. If
+ * storing fails, the error propagates and nothing can be replayed, but the
+ * handler's write stays, so a retry runs it again. Work that must never happen
+ * twice needs its own record inside the business transaction.
+ *
+ * The handler deliberately does not join the lock's transaction: a refused
+ * role change records a denial and then throws, and a rollback would erase it.
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
@@ -184,7 +194,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
 	 * inside an oRPC handler.
 	 */
 	private runWithIdempotency<T>(authorId: string, key: string, run: () => Promise<T>): Promise<T> {
-		return db.transaction(async tx => {
+		return lockDb.transaction(async tx => {
 			// Locked on author AND key: keying on the key alone let one user's
 			// requests block another's whenever both picked the same value.
 			await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${authorId}:${key}`}))`)

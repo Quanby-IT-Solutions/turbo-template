@@ -5,10 +5,8 @@ framework_versions:
   min: 11.0.0
   max: 11.x
   recommended: 11.x
-compatible_agents:
-  backend-developer: ">=3.0.0"
 description: Deep-dive on this repo's real NestJS 11 backend — guards, filters, throttler, RBAC, idempotency, logging. NOT a generic NestJS/TypeORM/GraphQL reference.
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # NestJS Backend — Reference (this repo)
@@ -39,10 +37,11 @@ because none exist here.
 { provide: APP_FILTER, useClass: HttpExceptionFilter }    // @Catch(HttpException)
 { provide: APP_GUARD, useClass: ThrottlerProxyGuard }
 { provide: APP_GUARD, useClass: RbacGuard }
+{ provide: APP_GUARD, useClass: SessionAuthGuard }
 ```
 
-Request lifecycle: **pipe (validate input) → guards → interceptors → handler →
-serializer interceptor (validate output) → filters (on throw)**.
+Request lifecycle: **guards → interceptors → pipes (validate input) → handler →
+serializer interceptor (validate output); filters catch what any of them throws**.
 
 ## Exception Filters (two, split by type)
 
@@ -86,10 +85,9 @@ if (!access.ok) throw new ForbiddenException("Forbidden") // logged: missing, co
 if (access.marker.kind !== "permissions") return true // SessionAuthGuard handles the session part
 const required = access.marker.permissions
 
-// Resolve the session itself — global guard order is NOT guaranteed, so this may
-// run before the library AuthGuard. Read request.session, else getSession(headers).
-let userId = request.session?.user?.id ?? request.user?.id
-if (!userId) { /* getAuth().api.getSession({ headers: fromNodeHeaders(...) }) */ }
+// One verified lookup per request, shared by the three global guards.
+const session = await resolveRequestSession(request)
+const userId = session?.user?.id
 if (!userId) throw new UnauthorizedException("Authentication required") // fail closed
 
 if (!(await this.rbacService.hasAllPermissions(userId, required))) {
@@ -97,8 +95,7 @@ if (!(await this.rbacService.hasAllPermissions(userId, required))) {
 }
 ```
 
-AND semantics. Denials are audited via the pino logger. See the better-auth skill
-for the "resolve session in the guard" rationale.
+AND semantics. Denials are audited via the pino logger.
 
 ## RbacService & cache (`common/rbac/`)
 
@@ -120,8 +117,8 @@ Two named limiters: `default` (all routes) and `strict` (opt-in via
 `@StrictThrottle()`, skipped elsewhere by a `skipIf` predicate). Counters in Redis
 when `REDIS_URL` set, wrapped in `ResilientThrottlerStorage` (fail-OPEN).
 
-`ThrottlerProxyGuard` overrides `getTracker` to key on the **rightmost-untrusted**
-IP (`req.ips[req.ips.length - 1] ?? req.ip`) — the peer the trusted proxy accepted.
+`ThrottlerProxyGuard` overrides `getTracker`: a request with a verified session counts as
+`user:<id>`, any other by the **rightmost-untrusted** IP (`req.ips[req.ips.length - 1] ?? req.ip`) — the peer the trusted proxy accepted.
 Sound only while `nginx.conf` SETS `X-Forwarded-For` from the connection address
 and `TRUST_PROXY` equals the real hop count. Change the tracker and the hop count
 together. See security-hardening.
@@ -137,8 +134,11 @@ Opt-in via `@UseInterceptors(IdempotencyInterceptor)` on mutating handlers.
   real input/response exist.
 - Replay stored in `idempotencyKeys`, composite PK `(authorId, key)` — identity
   scoped so users can't squat keys. A Postgres advisory lock keyed on
-  `hashtext(authorId:key)` serializes concurrent duplicates; the response is
-  persisted in the SAME transaction (a handler error rolls back, nothing stored).
+  `hashtext(authorId:key)` serializes concurrent duplicates. If the handler throws,
+  nothing is stored.
+- **The handler does not join that transaction.** It writes through the shared `db`, on a
+  second connection, and commits first. `backend-reliability` lists what follows from that,
+  and when to write a dedicated operations table instead.
 - Rows carry `expiresAt` and are swept by `MaintenanceModule`.
 
 ## Logging (`config/pino-logger.config.ts`)
@@ -152,8 +152,8 @@ fresh UUID; echoed on the response header.
 
 ## Scheduled maintenance (`common/maintenance/`)
 
-`@nestjs/schedule` sweeps expired rows: `verifications`, `idempotencyKeys`,
-sessions — each has an `expires_at` index so the sweep is not a seq-scan.
+`@nestjs/schedule` sweeps expired `verifications` and `idempotencyKeys` every hour, on every
+instance. Each has an `expires_at` index so the sweep is not a seq-scan. Sessions are not swept.
 
 ## Config surface (`config/`)
 
@@ -162,7 +162,6 @@ sessions — each has an `expires_at` index so the sweep is not a seq-scan.
 | `env.config.ts` | typed env, fail-fast; `BETTER_AUTH_SECRET: authSecretSchema` |
 | `app.config.ts` | CORS (`parseOriginList`), body-size (`MAX_REQUEST_BODY_SIZE`), graceful shutdown |
 | `api-versions.config.ts` | `v1` alias + `API_VERSIONS` registry, `getVersionKeys()` |
-| `contract-types.ts` | `V1Inputs` / `V1Outputs` inference |
 | `security-headers.config.ts` | helmet CSP/HSTS |
 | `pino-logger.config.ts` | pino-http options |
 | `api-docs.config.ts` | `isApiDocsEnabled`, `booleanFromEnv` |

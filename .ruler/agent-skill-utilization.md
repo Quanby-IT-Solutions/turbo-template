@@ -8,12 +8,20 @@ alwaysApply: true
 
 ## Rule: Always Use Matching Agents and Skills
 
-**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. Load the NestJS or oRPC skill for backend TypeScript fixes, Drizzle for schema changes, and both Next.js and Tailwind for frontend features. For web UI, start with `frontend-design-quality`; it names the other design skills to load, so don't load them all. For web motion beyond a simple transition, load `creative-motion`; it names the GSAP and motion-craft skills to load. For Flutter UI, start with `mobile-design-quality`; it names the mobile skills to load, and web design and motion skills don't apply. A logic-only Dart fix needs `flutter-ui-architecture` at most. Don't load design or motion skills for backend, contract or infrastructure work. Other choices depend on scope.
+**Not enforceable** — Load the relevant skills before implementation, debugging, or review, and delegate substantial work to the matching agent below. For backend work, start with `backend-engineering-quality`; it sizes the risk and names the other backend skills to load, so don't load them all. A one-line fix that doesn't touch access, a query filter, a lock, a transaction, the schema or a contract needs only the NestJS or oRPC skill. Load both Next.js and Tailwind for frontend features. For web UI, start with `frontend-design-quality`; it names the other design skills to load, so don't load them all. For web motion beyond a simple transition, load `creative-motion`; it names the GSAP and motion-craft skills to load. For Flutter UI, start with `mobile-design-quality`; it names the mobile skills to load, and web design and motion skills don't apply. A logic-only Dart fix needs `flutter-ui-architecture` at most. Don't load design or motion skills for backend, contract or infrastructure work, or backend skills for a change that stays in web or mobile UI. Other choices depend on scope.
 
 ### Skills (`.claude/skills/`)
 
 | Skill | Trigger |
 |-------|---------|
+| `backend-engineering-quality` | Start here for backend work: risk, which backend skill to load, definition of done |
+| `database-engineering` | Constraints, indexes, slow queries, races, transactions, safe migrations |
+| `backend-security-review` | Threat modeling and review: ownership, roles, tenants, sessions, input |
+| `backend-reliability` | Repeated or concurrent requests, idempotency, retries, jobs, money and stock |
+| `backend-performance` | Slow or resource-hungry API code: measure, find the limit, fix, measure again |
+| `backend-verification` | Which evidence a backend claim needs, and reporting it honestly |
+| `supabase-postgres-best-practices` | PostgreSQL rules with SQL examples, chosen by `database-engineering` |
+| `property-based-testing` | Rules that hold for every input, with fast-check |
 | `drizzle-postgres` | Database schema, migrations, queries, relations |
 | `orpc-contracts` | API endpoints, Zod schemas, contract definitions |
 | `nestjs-framework` | NestJS modules, controllers, services, guards |
@@ -59,7 +67,7 @@ alwaysApply: true
 
 | Agent | Use For |
 |-------|---------|
-| `backend-developer` | NestJS backend work, oRPC endpoints, Drizzle schema |
+| `backend-developer` | NestJS backend work, oRPC endpoints, Drizzle schema, queries, reliability and performance, including planning it |
 | `web-frontend-developer` | Next.js frontend, React components, TanStack Query, web motion |
 | `fullstack-developer` | Cross-layer tasks spanning backend + frontend |
 | `flutter-expert` | Flutter app development, mobile UI and native motion |

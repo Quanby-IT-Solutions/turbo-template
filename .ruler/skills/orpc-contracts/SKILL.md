@@ -8,7 +8,7 @@ frameworks:
 languages:
   - typescript
 category: api
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # oRPC Contract-First API Design Skill
@@ -37,15 +37,15 @@ packages/contracts/src/
   └── index.ts                 ← 6. Package entrypoint
 
 apps/backend/src/config/
-  ├── api-versions.config.ts   ← 7. Backend alias (v1Contract as v1)
-  └── contract-types.ts        ← 8. Type inference (V1Inputs/V1Outputs)
+  └── api-versions.config.ts   ← 7. Backend alias (v1Contract as v1)
+                                  8. V1Inputs/V1Outputs come from @repo/contracts
 
 apps/backend/src/modules/v1/[feature]/
   ├── [feature].controller.ts  ← 9. @Implement decorator + implement().handler()
   └── [feature].service.ts     ← 10. Typed service with V1Inputs
 
 apps/web/
-  └── features/[feature]/api/  ← 11. raw apiFetch + useQuery/useMutation hooks
+  └── features/[feature]/api/  ← 11. typed `api` client + useQuery/useMutation hooks
 ```
 
 ## Layer 1: Schema Definition (`.schema.ts`)
@@ -183,9 +183,8 @@ export * from "./contracts.js"
 import { v1Contract } from "@repo/contracts"
 export { v1Contract as v1 }
 
-// apps/backend/src/config/contract-types.ts
+// packages/contracts/src/modules/v1/v1.contract.ts, exported by @repo/contracts
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract"
-import { type v1Contract } from "@repo/contracts"
 
 export type V1Inputs = InferContractRouterInputs<typeof v1Contract>
 export type V1Outputs = InferContractRouterOutputs<typeof v1Contract>
@@ -198,10 +197,10 @@ export type V1Outputs = InferContractRouterOutputs<typeof v1Contract>
 import { Controller, UseInterceptors } from "@nestjs/common"
 import { Implement } from "@orpc/nest"
 import { implement } from "@orpc/server"
-import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth"
+import { Session, type UserSession } from "@thallesp/nestjs-better-auth"
 
 import { v1 } from "@/config/api-versions.config"
-import { RequirePermissions } from "@/shared/decorators/require-permissions.decorator"
+import { Authenticated } from "@/shared/decorators/authenticated.decorator"
 import { StrictThrottle } from "@/shared/decorators/strict-throttle.decorator"
 import { IdempotencyInterceptor } from "@/shared/interceptors/idempotency.interceptor"
 import { TodosService } from "./todos.service"
@@ -250,21 +249,25 @@ export class TodosController {
 // apps/backend/src/modules/v1/examples/todos/todos.service.ts
 import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server" // NOT NestJS HTTP exceptions — see note below
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
+import { type V1Inputs } from "@repo/contracts"
 import { todos } from "@repo/db/schema"
 import { db } from "@/common/database/database.client"
-import { type V1Inputs } from "@/config/contract-types"
 
 type CreateTodoInput = V1Inputs["example"]["todo"]["create"]
 
 @Injectable()
 export class TodosService {
-  async findAll() {
-    return db.select().from(todos)
+  // Personal rows: the owner is part of every filter, never checked afterwards.
+  async findAll({ authorId }: { authorId: string }) {
+    return db.select().from(todos).where(eq(todos.authorId, authorId))
   }
 
-  async findOne({ id }: { id: number }) {
-    const [todo] = await db.select().from(todos).where(eq(todos.id, id))
+  async findOne({ id, authorId }: { id: number; authorId: string }) {
+    const [todo] = await db
+      .select()
+      .from(todos)
+      .where(and(eq(todos.id, id), eq(todos.authorId, authorId)))
     if (!todo) throw new ORPCError("NOT_FOUND", { message: `Todo ${id} not found` })
     return todo
   }
@@ -311,74 +314,49 @@ Common codes → status: `BAD_REQUEST` 400, `UNAUTHORIZED` 401, `FORBIDDEN` 403,
 > Guards (`@RequirePermissions`, auth) run OUTSIDE the handler, so exceptions they
 > throw map to status codes normally — only handler/service code needs `ORPCError`.
 
-## Layer 11: Frontend Hooks (raw `apiFetch`, NOT an oRPC client)
+## Layer 11: Web Hooks (the typed `api` client)
 
-There is **no oRPC client wired into the web app**. `services/orpc/orpc-server.ts` is
-an empty `export {}` placeholder; `createORPCClient` / `OpenAPILink` /
-`createTanstackQueryUtils` are not used anywhere in `apps/web`. The oRPC packages are
-installed only for the JSON serializer in `services/tanstack-query/query-client.ts`.
-The frontend reaches the contract routes over plain REST with a hand-rolled
-`apiFetch()` + query-key factories. See the `tanstack-query-orpc` skill for the full
-offline/persistence pattern.
+`apps/web/core/lib/api-client.ts` exports `api`, a client typed by the contract. It is the only
+way product code calls the backend: a raw `fetch` in `features/` or `app/` is a lint error.
+Server components use `createServerApiClient()` from `api-server.ts`.
 
 ```typescript
 // apps/web/features/todos/api/todos.hooks.ts
-"use client"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { api } from "@/core/lib/api-client"
 
-import { ApiError } from "@/core/lib/api-error"
-import { env } from "@/env"
-
-// apiFetch is defined inline in this feature hooks file — there is no
-// `@/services/api/api-fetch` module.
-const API_BASE = `${env.NEXT_PUBLIC_API_BASE_URL}/${env.NEXT_PUBLIC_API_VERSION}`
-
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  })
-  if (!response.ok) {
-    // backend returns { code, status, message } (Layer 10) → read body.message
-    let message = `Request failed (${response.status})`
-    try {
-      const body = (await response.json()) as { message?: string }
-      message = body?.message ?? message
-    } catch {
-      /* ignore non-JSON error bodies */
-    }
-    throw new ApiError(response.status, message)
-  }
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
-}
-
-export const todosKeys = {
-  all: ["todos"] as const,
-}
+export const todosKeys = { all: ["todos"] as const }
 
 export function useTodosQuery() {
-  return useQuery({
-    queryKey: todosKeys.all,
-    queryFn: () => apiFetch("/example/todos"),
-    staleTime: 60 * 1000,
-  })
-}
-
-export function useCreateTodoMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationKey: ["todos", "create"],
-    mutationFn: (input) => apiFetch("/example/todos", { method: "POST", body: JSON.stringify(input) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: todosKeys.all }),
-  })
+  return useQuery({ queryKey: todosKeys.all, queryFn: () => api.example.todo.list() })
 }
 ```
 
-Error handling: `apiFetch` throws `ApiError(status, message)` from `@/core/lib/api-error`;
-classify on `ApiError.status` (401/403 = auth, 429 = rate limit), never on message text.
-Invalidate with the `todosKeys` factory, not any `orpc.*.key()`.
+- Inputs and outputs are typed, but **answers are not checked at runtime**: a date arrives as a
+  string even where the schema says `Date`.
+- Failures throw `ApiError` with `status` and `retryAfter`. Decide by status, never by message.
+- Writes that must survive being offline have more rules: see `todos.hooks.ts` and
+  `tanstack-query-orpc`.
+
+## Changing a Contract Someone Uses
+
+A web tab stays open for days, and a mobile app for months. Type checks only cover the clients in
+this repository at this commit.
+
+| Change | Breaks | Do |
+|--------|--------|----|
+| New optional input, new output field | No | Go ahead |
+| New **required** input, stricter `.min()`, `.max()` or pattern | Yes, for old clients | Make it optional with a default first |
+| Removed or renamed field | Yes | Add the new one, keep the old, remove later |
+| Narrower type, nullable where it wasn't, new enum value in an **output** | Often | Clients that switch on it need a fallback first |
+| Different status, error code or message shape | Yes: retries, sign-in and offline replay read the status | Treat as breaking |
+| Different default, order, page size, or meaning of a field | Yes, without any type error | Say it in the pull request, and version it if clients depend on it |
+
+- Prefer adding. When it must break, add a new version in `API_VERSIONS` and give the old one an end.
+- Page with a cursor over a unique order, and keep the order part of the contract.
+- **Flutter doesn't share these types.** Change its Freezed model and repository by hand, and test
+  `fromJson` with a real answer.
+- `packages/contracts` tests every request schema with generated input. Add a schema test for
+  rules the types can't show.
 
 ## Adding a New Feature Checklist
 
@@ -392,3 +370,5 @@ Invalidate with the `todosKeys` factory, not any `orpc.*.key()`.
 8. Create `[feature].module.ts` and register in `V1Module`
 9. Create `[feature].hooks.ts` in `apps/web/features/[feature]/api/`
 10. Build UI components using the hooks
+
+`pnpm gen:module <name>` writes all of these. Start there.

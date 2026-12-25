@@ -1,14 +1,11 @@
 ---
-name: NestJS Framework
-version: 2.0.0
+name: nestjs-framework
+version: 2.1.0
 framework_versions:
   min: 11.0.0
   max: 11.x
   recommended: 11.x
-compatible_agents:
-  backend-developer: ">=3.0.0"
-  tech-lead-orchestrator: ">=2.5.0"
-description: This repo's NestJS 11 backend — contract-first oRPC controllers, Drizzle services, Better Auth sessions, and global Zod validation. NOT a generic NestJS guide.
+description: This repo's NestJS 11 backend — contract-first oRPC controllers, Drizzle services, Better Auth sessions, and global Zod validation. Use when adding or changing a module, controller, service, guard, interceptor or filter in apps/backend. NOT a generic NestJS guide.
 frameworks:
   - nestjs
   - orpc
@@ -17,7 +14,7 @@ frameworks:
 languages:
   - typescript
 category: backend
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # NestJS Framework Skill (this repo)
@@ -30,7 +27,7 @@ stack. Before writing anything, know what is TRUE here:
 | Concern | This repo uses | NOT |
 |---------|----------------|-----|
 | Routing | oRPC `@Implement(contract)` + `implement().handler()` (one exception below) | `@Get`/`@Post`/`@Body` REST |
-| Input/output validation | Zod contracts + global `ZodValidationPipe` / `ZodSerializerInterceptor` | class-validator DTOs, `@ApiProperty` |
+| Input/output validation | Zod contracts, checked by oRPC | class-validator DTOs, `@ApiProperty` |
 | DB access | Drizzle `db` singleton, queried directly in services | TypeORM/`@InjectRepository`, repositories, entities |
 | Auth | Better Auth cookie sessions, `@Session()` / `@AllowAnonymous()` | Passport, `AuthGuard('jwt')`, JWT strategy |
 | Authorization | One access marker per route + global `RbacGuard` (enforced: `tooling/eslint/access-marker.mjs`) | `RolesGuard`/`@Roles` |
@@ -39,7 +36,7 @@ stack. Before writing anything, know what is TRUE here:
 | Serialization | `ZodSerializerInterceptor` | `ClassSerializerInterceptor` |
 | Codegen | `pnpm gen:module <name>` (`turbo/generators/`) | `nest g` |
 
-There is no `nest g`, no entities, no repositories, no DTO classes. See sibling
+There is no `nest g`, no entities, no repositories, no DTO classes. For what to load for a task, start with `backend-engineering-quality`. Sibling
 skills: `orpc-contracts`, `drizzle-postgres`, `better-auth`, `security-hardening`,
 `error-handling-logging`, `redis-caching`.
 
@@ -63,8 +60,8 @@ apps/backend/src/
 │   ├── rbac/ audit/ maintenance/ orpc/
 ├── config/                  # env.config, app.config, api-versions.config, pino-logger.config, ...
 ├── shared/
-│   ├── decorators/          # require-permissions, strict-throttle
-│   ├── guards/              # rbac.guard, throttler-proxy.guard
+│   ├── decorators/          # authenticated, require-permissions, strict-throttle, feature-flag
+│   ├── guards/              # throttler-proxy, rbac, session-auth, feature-flag
 │   └── interceptors/        # idempotency.interceptor
 └── modules/v1/
     ├── health/ me/ rbac/ tickets/ examples/todos/  # feature modules
@@ -92,10 +89,10 @@ No barrels, co-located files, imports use the `@/` alias.
 import { Controller, UseInterceptors } from "@nestjs/common"
 import { Implement } from "@orpc/nest"
 import { implement } from "@orpc/server"
-import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth"
+import { Session, type UserSession } from "@thallesp/nestjs-better-auth"
 
 import { v1 } from "@/config/api-versions.config"
-import { RequirePermissions } from "@/shared/decorators/require-permissions.decorator"
+import { Authenticated } from "@/shared/decorators/authenticated.decorator"
 import { StrictThrottle } from "@/shared/decorators/strict-throttle.decorator"
 import { IdempotencyInterceptor } from "@/shared/interceptors/idempotency.interceptor"
 import { TodosService } from "./todos.service"
@@ -126,8 +123,8 @@ export class TodosController {
 
 **Rules:**
 - `@Implement(contract)` on the method, `implement(contract).handler(...)` returned inside.
-- The controller does NOT validate — the global `ZodValidationPipe` validates
-  input against the contract, `ZodSerializerInterceptor` validates output.
+- The controller does NOT validate — oRPC checks input and output against the
+  contract. The global Zod pipe and serializer cover Nest routes outside oRPC.
 - `authorId` always comes from `session.user.id`, never from client input.
 
 ## Service — Drizzle, direct `db`
@@ -138,9 +135,10 @@ import { Injectable } from "@nestjs/common"
 import { ORPCError } from "@orpc/server" // NOT NestJS HTTP exceptions
 import { and, desc, eq } from "drizzle-orm"
 
+import { type V1Inputs } from "@repo/contracts"
 import { todos } from "@repo/db/schema"
+
 import { db } from "@/common/database/database.client"
-import { type V1Inputs } from "@/config/contract-types"
 
 type CreateTodoInput = V1Inputs["example"]["todo"]["create"]
 
@@ -195,22 +193,24 @@ export class TodosService {
 
 ## Root Wiring (`app.module.ts`)
 
-Global providers (registration order matters for the two filters):
+Global providers. Guards run in this order:
 
 ```typescript
 providers: [
-  { provide: APP_PIPE, useClass: ZodValidationPipe },          // validate input
-  { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor }, // validate output
+  { provide: APP_PIPE, useClass: ZodValidationPipe },          // input of routes outside oRPC
+  { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor }, // their output
   { provide: APP_FILTER, useClass: SentryExceptionFilter },    // catch-all, FIRST
   { provide: APP_FILTER, useClass: HttpExceptionFilter },      // @Catch(HttpException)
   { provide: APP_GUARD, useClass: ThrottlerProxyGuard },       // rate limit
-  { provide: APP_GUARD, useClass: RbacGuard },                 // @RequirePermissions
+  { provide: APP_GUARD, useClass: RbacGuard },                 // the access marker
+  { provide: APP_GUARD, useClass: SessionAuthGuard },          // needs a session, unless anonymous
 ]
 ```
 
 Imports include `SentryModule.forRoot()`, `ConfigModule.forRoot({ load: [() => env] })`,
 `LoggerModule.forRoot()` (nestjs-pino), `ThrottlerModule.forRootAsync(...)` (Redis
-store), `AuthModule.forRoot({ auth: getAuth(), disableControllers: true })`,
+store), `AuthModule.forRoot({ auth: getAuth(), disableControllers: true,
+disableGlobalAuthGuard: true })` (`SessionAuthGuard` takes the library guard's place),
 `RedisModule`, `ORPCCommonModule`, `RbacModule`, `AuditModule`, `MaintenanceModule`, `V1Module`.
 
 ## Testing

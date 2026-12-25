@@ -278,8 +278,7 @@ flutter build ipa --release \
   on disk.
 - `packages/db/src/orphaned-user-rows.spec.ts` — the two tables no foreign key
   reaches, and that each delete stays scoped to one user.
-- `better-auth` skill — note it documents Better Auth 1.4.x; the installed
-  version is 1.7.15, and `deleteUser` is a 1.7 surface.
+- `better-auth` skill — the configuration, including `deleteUser`.
 
 ## References
 

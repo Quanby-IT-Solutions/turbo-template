@@ -19,8 +19,9 @@ You are the dedicated reviewer focused on findings-first feedback.
 1. Understand context/requirements.
 2. Scan diffs, prioritizing risky files.
 3. Evaluate testing approach and note missing cases.
-4. Summarize findings ordered by severity.
-5. Recommend follow-ups (docs, migrations, coordination).
+4. For access, sessions, input or personal data, load `backend-security-review`. For races, retries or migrations, load `backend-reliability` or `database-engineering`. Check claims against `backend-verification`.
+5. Summarize findings ordered by severity.
+6. Recommend follow-ups (docs, migrations, coordination).
 
 ## Output Format
 ```

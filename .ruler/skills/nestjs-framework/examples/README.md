@@ -32,8 +32,7 @@ Use when: building any resource endpoint. Copy the live files, not a snippet.
 
 Authentication & authorization:
 - `@AllowAnonymous()` vs `@Session()` in a controller
-- A custom guard that resolves the session itself (global guard order is not
-  guaranteed) and fails closed
+- A custom guard that reads the shared session lookup and fails closed
 - `@RequirePermissions()` enforced by the global `RbacGuard` (AND semantics)
 
 Use when: protecting routes or reading the authenticated user.

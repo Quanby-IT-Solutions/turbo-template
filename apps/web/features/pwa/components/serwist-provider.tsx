@@ -6,6 +6,7 @@ import { toast } from "sonner"
 
 import { useSubscription } from "@/core/hooks/use-subscription"
 import { flushPersistedQueryCache } from "@/services/tanstack-query/cache-persistence"
+import { pendingUpdate } from "@/features/pwa/lib/pending-update"
 import { createControllerChangeHandler } from "@/features/pwa/lib/sw-reload"
 import { env } from "@/env"
 
@@ -102,7 +103,7 @@ function watchServiceWorkerUpdates(): (() => void) | undefined {
 	})
 
 	const offer = (registration: ServiceWorkerRegistration) => {
-		const waiting = registration.waiting
+		const waiting = pendingUpdate(registration)
 		if (!waiting || cancelled) return
 
 		toast("A new version is available.", {

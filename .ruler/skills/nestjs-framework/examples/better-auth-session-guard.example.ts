@@ -4,7 +4,7 @@
  * There is NO JWT, NO Passport, NO AuthGuard('jwt'). Auth is Better Auth cookie
  * sessions. This file shows the three real mechanisms:
  *   1. @AllowAnonymous() / @Session() in a controller
- *   2. A custom guard that resolves the session itself (order-independent)
+ *   2. A custom guard that reads the shared session lookup
  *   3. @RequirePermissions() enforced by the global RbacGuard
  *
  * Real sources: apps/backend/src/shared/guards/rbac.guard.ts,
@@ -19,19 +19,19 @@ import {
 import { Controller } from "@nestjs/common"
 import { Implement } from "@orpc/nest"
 import { implement } from "@orpc/server"
-import { fromNodeHeaders } from "better-auth/node"
-import type { IncomingHttpHeaders } from "http"
 import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth"
 
-import { getAuth } from "@repo/auth"
 import { v1 } from "@/config/api-versions.config"
 import { RequirePermissions } from "@/shared/decorators/require-permissions.decorator"
+import {
+  resolveRequestSession,
+  type RequestWithSession,
+} from "@/shared/guards/resolve-request-session"
 
 // ── 1. Controller: public vs authenticated ─────────────────────────────────
 @Controller()
 export class ProfileController {
-  // Public: no session required. Without @AllowAnonymous the library's global
-  // AuthGuard rejects requests that carry no valid session cookie.
+  // Public: no session required. Without an access marker the route answers 403.
   @AllowAnonymous()
   @Implement(v1.health.check)
   async publicRoute() {
@@ -47,30 +47,16 @@ export class ProfileController {
   }
 }
 
-// ── 2. A custom guard that does NOT depend on global-guard order ────────────
-// The library attaches request.session in its OWN guard, but global guard order
-// is not guaranteed — a custom guard may run first and see undefined. So resolve
-// the session directly from the request headers (the same mechanism the library
-// uses), attach it for downstream @Session() consumers, then fail closed.
+// ── 2. A custom guard ───────────────────────────────────────────────────────
+// resolveRequestSession verifies the session once per request and shares the answer
+// between guards. Never read request.session first (an early guard would see nothing)
+// and never call getSession yourself (that is a second lookup).
 @Injectable()
 export class RequireSessionGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<{
-      headers: IncomingHttpHeaders
-      session?: { user?: { id?: string } }
-      user?: { id?: string }
-    }>()
-
-    let userId = request.session?.user?.id ?? request.user?.id
-    if (!userId) {
-      const session = await getAuth().api.getSession({ headers: fromNodeHeaders(request.headers) })
-      if (session) {
-        request.session = session
-        request.user = session.user
-        userId = session.user?.id
-      }
-    }
-    if (!userId) throw new UnauthorizedException("Authentication required")
+    const request = context.switchToHttp().getRequest<RequestWithSession>()
+    const session = await resolveRequestSession(request)
+    if (!session?.user?.id) throw new UnauthorizedException("Authentication required")
     return true
   }
 }

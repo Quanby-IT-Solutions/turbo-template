@@ -1,12 +1,12 @@
 ---
 name: observability-sentry
-description: Crash reporting and observability with Sentry across backend (NestJS), web (Next.js) and mobile (Flutter), plus the shared @repo/observability redaction policy. Use when wiring Sentry, adding an exception filter, configuring source-map upload, or debugging why events are or aren't being sent. Triggers on Sentry, crash reporting, monitoring, DSN, instrument.ts, beforeSend/scrubbing, tracesSampleRate.
+description: Crash reporting with Sentry across backend (NestJS), web (Next.js) and mobile (Flutter), backend traces and metrics with OpenTelemetry, service objectives, and the shared @repo/observability redaction policy. Use when wiring Sentry or OTel, adding a span or metric, choosing what to alert on, adding an exception filter, configuring source-map upload, or debugging why events are or aren't being sent. Triggers on Sentry, OpenTelemetry, OTLP, traces, metrics, SLO, crash reporting, monitoring, DSN, instrument.ts, beforeSend/scrubbing, tracesSampleRate.
 frameworks:
   - sentry
   - nestjs
   - nextjs
 category: observability
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # Observability & Sentry
@@ -38,6 +38,31 @@ Framework-agnostic. Exports the canonical **log-redaction deny-list** and helper
 - **Diagnostics** (development-only; `DiagnosticsModule` is imported by `V1Module` only when `NODE_ENV=development`, so both routes 404 otherwise — no auth check, no handler). Both are `@AllowAnonymous()`:
   - `GET /api/v1/diagnostics/sentry` (via `getSentryDiagnostics()`) — reports enabled/environment/release/dsnParsed, never the DSN itself.
   - `POST /api/v1/diagnostics/sentry/test-error` — throws a plain `Error` (not an `HttpException`) and lets it propagate uncaught, so it travels the real bug path through `SentryExceptionFilter` and renders the uniform 500, exercising the production capture path end to end.
+
+## Traces and metrics (OpenTelemetry, backend only)
+
+Off unless `OTEL_ENABLED=true` **and** `OTEL_EXPORTER_OTLP_ENDPOINT` are set. `docs/opentelemetry.md`
+is the guide: the four modes with Sentry, what is scrubbed, and `verify:telemetry`.
+
+- HTTP, Express, Nest, PostgreSQL and Redis are covered already. Add a span only for a step
+  they can't see, such as a provider call or a long calculation.
+- Use the [semantic conventions](https://opentelemetry.io/docs/specs/semconv/) for names. HTTP
+  metrics use the older names unless `OTEL_SEMCONV_STABILITY_OPT_IN=http`.
+- With Sentry on, `SENTRY_TRACES_SAMPLE_RATE` decides what OTLP exports too, and its default is 0.
+- **Metric labels come from a short fixed list**: route template, method, status, outcome. Never
+  a user, tenant, email, raw URL, id or error message. Each value is a new time series, and those
+  belong on a span or a log line.
+- Attributes pass the redaction list by name. A secret under a new name does not get caught.
+
+### Deciding what to watch
+
+- **Each route: rate, errors, duration.** The HTTP duration histogram gives all three. For a
+  resource such as the pool or the event loop: how full, how much is waiting, errors.
+- **Objective**: a measure people feel (share of requests that succeed under a time), a target
+  and a window. The error budget is what the target allows to fail. The project sets the numbers;
+  this template has none, so don't invent them.
+- **Alert** when the budget is burning fast, with a link to what to do. Not on every 500, and
+  not on CPU alone.
 
 ## Web (Next.js)
 

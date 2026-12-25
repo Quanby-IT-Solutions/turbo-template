@@ -1,27 +1,24 @@
 ---
 name: NestJS Validation Pipeline
 version: 2.0.0
-description: How request/response validation actually works in this backend — Zod contracts, global ZodValidationPipe and ZodSerializerInterceptor. Replaces the old class-validator/DTO model, which this repo does not use.
-updated: 2026-08-15
+description: How request/response validation actually works in this backend — Zod contracts checked by oRPC, and the global Zod pipe and serializer for other routes. Replaces the old class-validator/DTO model, which this repo does not use.
+updated: 2026-12-25
 ---
 
 # Validation Pipeline (this repo)
 
 There are NO class-validator DTOs, no `@ApiProperty`, no `@Body(ValidationPipe)`.
-Validation is contract-driven with Zod and two global providers.
+Validation is contract-driven with Zod, and oRPC runs it.
 
-## The two global providers (`app.module.ts`)
-
-```typescript
-{ provide: APP_PIPE, useClass: ZodValidationPipe }          // from nestjs-zod — validates INPUT
-{ provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor } // validates/serializes OUTPUT
-```
+## Who checks what
 
 - **Input**: the oRPC contract's `.input(schema)` is enforced. A malformed body,
   query, or path param is rejected before the handler runs.
 - **Output**: the contract's `.output(schema)` is enforced on the returned value.
-  A shape that doesn't match raises `ZodSerializationException` (surfaced by
-  `HttpExceptionFilter`, which also logs the Zod issue tree).
+  A shape that doesn't match is a bug on our side and answers 500.
+- **Nest routes outside oRPC**: the global `ZodValidationPipe` and
+  `ZodSerializerInterceptor` in `app.module.ts` cover these. A bad output raises
+  `ZodSerializationException`, and `HttpExceptionFilter` logs the issues.
 
 Controllers therefore never call a validation pipe themselves, and services never
 re-validate — the schema is the single source of truth.
@@ -57,7 +54,7 @@ create: oc
 ## Service types come FROM the contract
 
 ```typescript
-import { type V1Inputs } from "@/config/contract-types"
+import { type V1Inputs } from "@repo/contracts"
 type CreateTodoInput = V1Inputs["example"]["todo"]["create"]
 ```
 

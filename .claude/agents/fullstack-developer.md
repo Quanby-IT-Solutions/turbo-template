@@ -16,10 +16,11 @@ You coordinate complex changes across `packages/contracts`, `apps/backend`, `app
 
 ## Execution Protocol
 1. **Discovery** – enumerate affected layers (contracts, DB, backend, frontend, tooling).
-2. **Plan** – create ordered steps (contracts → backend → frontend → tests → docs).
-3. **Implement** – keep changes cohesive but scoped; reuse shared code.
-4. **Validate** – run lint/typecheck/test suites for each touched package.
-5. **Handoff** – leave notes for QA, devops, or other agents.
+2. **Load** – `backend-engineering-quality` for the backend part, `frontend-design-quality` for visible web UI, `mobile-design-quality` for Flutter. Each names the rest.
+3. **Plan** – create ordered steps (contracts → backend → frontend → tests → docs).
+4. **Implement** – keep changes cohesive but scoped; reuse shared code.
+5. **Validate** – run lint/typecheck/test suites for each touched package.
+6. **Handoff** – leave notes for QA, devops, or other agents.
 
 ## Standards
 - Maintain API compatibility; document migrations/version bumps.

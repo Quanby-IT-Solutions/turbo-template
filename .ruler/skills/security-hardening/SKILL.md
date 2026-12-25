@@ -9,18 +9,20 @@ frameworks:
 languages:
   - typescript
 category: security
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # Security Hardening
+
+What this repository already does. To design or review a change, use `backend-security-review`.
 
 ## Quick Reference
 
 | Layer              | Mechanism                                 | Location                                                   |
 | ------------------ | ----------------------------------------- | ---------------------------------------------------------- |
 | Input validation   | Zod schemas via oRPC contracts            | `packages/contracts/`                                      |
-| Request validation | `ZodValidationPipe` (global)              | `apps/backend/src/app.module.ts`                           |
-| Serialization      | `ZodSerializerInterceptor` (global)       | `apps/backend/src/app.module.ts`                           |
+| Outside oRPC       | `ZodValidationPipe` (global)              | `apps/backend/src/app.module.ts`                           |
+| Outside oRPC       | `ZodSerializerInterceptor` (global)       | `apps/backend/src/app.module.ts`                           |
 | Auth               | Better Auth cookie sessions               | `packages/auth/`, backend middleware                       |
 | CORS               | Origin whitelist from env                 | `apps/backend/src/config/app.config.ts`                    |
 | Env validation     | `@t3-oss/env-core` / `@t3-oss/env-nextjs` | `apps/backend/src/config/env.config.ts`, `apps/web/env.ts` |
@@ -167,7 +169,7 @@ async createTodo(@Session() session: UserSession) {
 **Rules:**
 
 - Never accept `userId` or `authorId` from request body — always extract from session
-- `@Session()` decorator throws if no valid session cookie exists
+- The access marker decides whether a session is required; `@Session()` only hands it over
 - Trusted origins list prevents CSRF: `BETTER_AUTH_TRUSTED_ORIGINS`
 
 ### Frontend Cookie Forwarding
@@ -192,6 +194,8 @@ fetch: async (url, init) => {
 ## Input Validation
 
 ### Global Validation Pipeline
+
+oRPC checks contract routes. These cover Nest routes outside it, and errors:
 
 ```typescript
 // apps/backend/src/app.module.ts
@@ -254,7 +258,7 @@ The `HttpExceptionFilter` ensures internal errors never leak to clients:
 
 **Rules:**
 
-- Never throw raw `Error` — always wrap in `HttpException` or subclass
+- In handlers and services throw `ORPCError`; in guards, Nest exceptions. An unexpected `Error` becomes a generic 500
 - Never include stack traces in responses
 - Log full error details server-side, return safe messages client-side
 - Use appropriate HTTP status codes (400, 401, 403, 404, 500)
@@ -292,9 +296,8 @@ Every route handler carries exactly one access marker, the handler's own or else
 @RequirePermissions("users:manage") // RbacGuard enforces; RbacService fails closed on unknown names
 ```
 
-- The guard resolves the session itself (via `getAuth().api.getSession`) rather
-  than trusting global-guard ordering, then fails closed (401) if unresolved,
-  403 if permissions are missing. Denials are audited.
+- The guard reads the session through `resolveRequestSession`, then fails closed: 401
+  without a session, 403 if permissions are missing. Denials are audited.
 - `RbacCacheService` (`common/rbac/rbac-cache.service.ts`) caches resolved
   permission sets in Redis (60s TTL). **Fail-CLOSED**: when Redis is unavailable
   every read misses and the caller recomputes from the DB — serving permissions
@@ -329,8 +332,8 @@ hsts: env.ENABLE_HSTS ? { maxAge: 31_536_000, includeSubDomains: true, preload: 
 ## Proxy Trust (TRUST_PROXY)
 
 `TRUST_PROXY` (default `1`) is the number of trusted reverse-proxy hops.
-`ThrottlerProxyGuard` keys rate limits on the resulting client IP. It MUST equal
-the real hop count:
+`ThrottlerProxyGuard` counts a signed-in request by user id and any other by the
+resulting client IP, so the value MUST equal the real hop count:
 - `1` = one hop. Local / dev: nginx sets `X-Forwarded-For` to `$remote_addr`.
   Production: the load balancer appends the address it saw, and Express keeps
   that rightmost entry. Staging is EC2 plus an Elastic IP, and host Nginx on
@@ -428,7 +431,7 @@ depth and stays unset on staging.
 2. [ ] Access: one marker per route (enforced, see Authorization above); `@AllowAnonymous()` ONLY for true public routes
 3. [ ] Privileged routes use `@RequirePermissions("resource:action")`, not `@Authenticated()`
 4. [ ] User ID from `@Session()`, never request body; ownership scoped in the `where` clause
-5. [ ] Mutations use `@StrictThrottle()` + `IdempotencyInterceptor` where appropriate
+5. [ ] Mutations use `@StrictThrottle()`; `IdempotencyInterceptor` suits simple creates only (its limits are in `backend-reliability`)
 6. [ ] CORS via `parseOriginList`, not `.split(",")`
 7. [ ] Handlers/services throw `ORPCError`, not Nest HTTP exceptions
 8. [ ] Error responses don't leak internals; driver messages logged not returned

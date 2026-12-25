@@ -1,6 +1,6 @@
 ---
 name: tanstack-query-orpc
-description: TanStack Query data-fetching patterns for this monorepo — raw fetch + query-key factories, offline persistence, and paused-mutation replay. Use when creating query hooks, mutations, invalidating cache, or working under services/tanstack-query/. Triggers on data fetching, cache invalidation, offline/PWA persistence, optimistic updates, or query-key design.
+description: TanStack Query data-fetching patterns for this monorepo — typed `api` client + query-key factories, offline persistence, and paused-mutation replay. Use when creating query hooks, mutations, invalidating cache, or working under services/tanstack-query/. Triggers on data fetching, cache invalidation, offline/PWA persistence, optimistic updates, or query-key design.
 frameworks:
   - tanstack-query
   - nextjs

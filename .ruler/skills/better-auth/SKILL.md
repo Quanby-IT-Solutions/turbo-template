@@ -8,7 +8,7 @@ frameworks:
 languages:
   - typescript
 category: auth
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # Better Auth Skill
@@ -19,7 +19,7 @@ updated: 2026-08-15
 
 **Package**: `@repo/auth` — shared Better Auth configuration consumed by both web and backend
 
-**Version**: Better Auth 1.4.x with Drizzle adapter, Google OAuth, email/password
+**Version**: Better Auth 1.7.16 (pinned in `pnpm-workspace.yaml`, with the `auth` CLI on the same version), Drizzle adapter, Google OAuth, email/password. Read the documentation for 1.7, and check a sample against `packages/auth/src/config.ts` before copying it
 
 ## Architecture Overview
 
@@ -30,6 +30,10 @@ packages/auth/src/
   ├── secret-schema.ts       # authSecretSchema (fail-closed BETTER_AUTH_SECRET)
   ├── cookie-domain-schema.ts# BETTER_AUTH_COOKIE_DOMAIN validation
   ├── origin-list.ts         # parseOriginList (trim + drop empties)
+  ├── client-address.ts      # the one header Better Auth reads the client address from
+  ├── rate-limit-storage.ts  # sign-in limiter's store; the backend registers Redis
+  ├── safe-database-errors.ts# failed queries lose their bound values before they are logged
+  ├── auth-plugins.ts / api-docs.ts # openAPI reference, only when docs are on
   └── mailer/
       ├── send-mail.ts       # nodemailer send wrapper
       ├── transport-factory.ts # createTransport (throws in prod w/o SMTP_HOST)
@@ -77,6 +81,7 @@ export function createAuth(): ReturnType<typeof betterAuth> {
   const verificationEnabled = authEnv.EMAIL_VERIFICATION_ENABLED || verificationRequired
 
   return betterAuth({
+    // Wrapped in withSafeDatabaseErrors(), so a failed query never logs its values.
     database: drizzleAdapter(db, {
       provider: "pg",
       schema: { users, sessions, accounts, verifications },
@@ -86,10 +91,13 @@ export function createAuth(): ReturnType<typeof betterAuth> {
     secret: authEnv.BETTER_AUTH_SECRET, // validated by authSecretSchema (fail-closed)
     rateLimit: {
       enabled: true,
+      customStorage: rateLimitStorage, // Redis when the backend registers it, else per process
       window: authEnv.AUTH_RATE_LIMIT_WINDOW,
       max: authEnv.AUTH_RATE_LIMIT_MAX,
       // /get-session is what the app calls to resolve the viewer — it must NOT
       // share the credential budget, or normal browsing renders users logged out.
+      // Reset and verification mails have rules too. Sign-in, sign-up and password change
+      // keep the library's stricter 3 per 10 s: a custom rule would replace it.
       customRules: { "/get-session": { window: authEnv.AUTH_RATE_LIMIT_WINDOW, max: 500 } },
     },
     emailVerification: {
@@ -119,13 +127,17 @@ export function createAuth(): ReturnType<typeof betterAuth> {
     session: {
       expiresIn: 60 * 60 * 24 * 7, // 7 days absolute
       updateAge: 60 * 60 * 24, // sliding renewal, once/day
+      freshAge: 60 * 60 * 24, // guards account deletion for Google-only users; never 0
       cookieCache: { enabled: false }, // OFF: a signed-cookie cache outlives revocation
     },
     // Only trusted, address-verifying providers are registered — an unverified email is not linked automatically.
     account: {
       accountLinking: { enabled: true, trustedProviders: ["google"], allowDifferentEmails: false },
     },
+    user: { deleteUser: { enabled: true /* the app stores require it; then clears orphaned rows */ } },
     advanced: {
+      ipAddress: { ipAddressHeaders: [AUTH_CLIENT_ADDRESS_HEADER] }, // written by the backend
+      trustedProxyHeaders: false, // a client could otherwise choose the host
       defaultCookieAttributes: {
         httpOnly: true,
         sameSite: "lax", // strict breaks OAuth return leg; none is CSRF surface
@@ -216,10 +228,12 @@ function createAuthMiddleware(versionedAuthPaths: string[]) {
   const handler = toNodeHandler(getAuth())
   return (req, res, next) => {
     const url = req.url ?? ""
-    const matchedPath = versionedAuthPaths.find(path => url.startsWith(path))
+    // Matches on a boundary (end, "/" or "?"), so /api/v1/authx is not swallowed.
+    const matchedPath = versionedAuthPaths.find(path => isAtBoundary(url, path))
     if (matchedPath) {
       // Rewrite: /api/v1/auth/sign-in → /auth/sign-in
       req.url = url.replace(matchedPath, AUTH_BASE_PATH)
+      applyResolvedClientAddress(req) // then the body limit, then the handler
       return handler(req, res)
     }
     next()
@@ -255,6 +269,7 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth"
 
 @Controller()
 export class TodosController {
+  @Authenticated() // every route has exactly one access marker
   @Implement(v1.example.todo.create)
   async createTodo(@Session() session: UserSession) {
     return implement(v1.example.todo.create).handler(async ({ input }) => {
@@ -267,36 +282,15 @@ export class TodosController {
 }
 ```
 
-### Custom guards reading the session (IMPORTANT)
+### Reading the session in a guard
 
-`@thallesp/nestjs-better-auth` attaches `request.session` / `request.user` inside
-its own global `AuthGuard` (registered via `AuthModule.forRoot`). Any *other* global
-guard (e.g. a custom `RbacGuard` registered as `APP_GUARD`) may run **before** that
-guard — global guard execution order is **not** guaranteed. A custom guard that reads
-`request.session?.user?.id` can therefore see `undefined` and wrongly throw 401, even
-though the cookie is valid and `@Session()` works fine in the controller (it runs
-later, after the library guard).
+Call `resolveRequestSession(request)` from `shared/guards/resolve-request-session.ts`. It
+verifies the session once per request, remembers the answer, and sets `request.session` and
+`request.user`. Don't call `getSession` yourself and don't read `request.session` first: a
+guard that runs early would see nothing and answer 401 to a signed-in user.
 
-Make the custom guard resolve the session itself instead of depending on order:
-
-```typescript
-import { fromNodeHeaders } from "better-auth/node"
-import { getAuth } from "@repo/auth"
-
-let userId = request.session?.user?.id ?? request.user?.id
-if (!userId) {
-  const session = await getAuth().api.getSession({ headers: fromNodeHeaders(request.headers) })
-  if (session) {
-    request.session = session   // attach for downstream @Session() consumers
-    request.user = session.user
-    userId = session.user?.id
-  }
-}
-if (!userId) throw new UnauthorizedException("Authentication required")
-```
-
-Symptom this fixes: protected route returns **401 "Authentication required"** for a
-logged-in user, while `/me`-style routes (no custom guard) return 200 with the same cookie.
+The global guards run in the order `app.module.ts` registers them: `ThrottlerProxyGuard`,
+`RbacGuard`, `SessionAuthGuard`. The last one replaces the library's own `AuthGuard`.
 
 ## Frontend Auth — Browser Client
 
@@ -351,31 +345,17 @@ await authClient.signOut()
 
 ### Server-Side Session Fetching
 
-```typescript
-// apps/web/services/better-auth/auth-server.ts
-import { cache } from "react"
-import { type AuthSession } from "@repo/auth"
-import { getCookieHeader } from "@/core/lib/cookie-utils"
-import { getServerAuthUrl } from "@/core/lib/server-utils"
+`getSession()` in `apps/web/services/better-auth/auth-server.ts` reads the session from the
+backend, once per render. It has three outcomes, not two:
 
-export const getSession = cache(async (): Promise<AuthSession | null> => {
-  try {
-    const cookieHeader = await getCookieHeader()
-    const response = await fetch(`${getServerAuthUrl()}/get-session`, {
-      headers: { "Content-Type": "application/json", cookie: cookieHeader },
-      cache: "no-store",
-    })
-    if (!response.ok) return null
-    return response.json()
-  } catch {
-    return null
-  }
-})
-```
+| Answer | Result |
+| --- | --- |
+| A session | The session |
+| 401, or an empty body | `null`: signed out |
+| Anything else: network error, 429, 5xx, bad JSON | throws `SessionUnavailableError` |
 
-`getServerAuthUrl()` (from `core/lib/server-utils.ts`) prefers the internal
-Docker-network base (`INTERNAL_API_BASE_URL`) for server-side fetches, falling
-back to the public API URL in local development.
+Never treat the third as signed out. A page that works for everyone catches it, as the home
+page does; a protected page lets it reach the error boundary.
 
 ### Cookie Forwarding
 
@@ -399,3 +379,31 @@ export async function getCookieHeader(): Promise<string> {
 | Frontend client | `auth-client.ts` | `createAuthClient()` from `better-auth/react` |
 | Frontend SSR | `auth-server.ts` | Cookie forwarding with `React.cache()` |
 | Frontend context | `auth-provider.tsx` | `authClient.useSession()` hook |
+
+## Security rules to keep
+
+`backend-security-review` covers how to review a change. These are the decisions behind the
+configuration above. Changing one needs a reason and a person's approval.
+
+- **Revocation is immediate.** `cookieCache` stays off. Any cache of a session, in a cookie,
+  Redis or memory, keeps a signed-out or banned person signed in until it expires.
+- **Origins** come from `BETTER_AUTH_TRUSTED_ORIGINS`, listed one by one. No wildcard for a
+  domain where someone else can publish. Never set `disableCSRFCheck` or `disableOriginCheck`.
+- **Cookies**: host-only, `httpOnly`, `lax`, `secure` in production. `BETTER_AUTH_COOKIE_DOMAIN`
+  sends the session to every subdomain, so set it only if you trust them all.
+- **OAuth**: state, PKCE and redirect checks belong to the library. Link accounts only for a
+  provider that verifies the address. Provider tokens are stored as they come; if a feature
+  starts to use them, encrypting them is a decision to make first.
+- **No account enumeration.** The same answer, status and roughly the same time whether or not
+  an address has an account. Mail failures are logged, not returned. One exception exists today:
+  while mail is down, resending a verification answers 500 for an unverified account and 200
+  for an unknown address.
+- **Limits.** Sign-in and mail routes are counted by Better Auth, not by the Nest throttler.
+- **Tokens** never go in a log, an error, an analytics event or a cached page.
+- **Sensitive actions** ask again: a password, or a session younger than `freshAge`.
+- A plugin adds routes, tables and sometimes trust. Review those, then run `pnpm auth:generate`
+  and compare the schema by hand.
+
+Upstream publishes its own skills at [better-auth/skills](https://github.com/better-auth/skills).
+They have no license, so nothing is copied here; read them there if you need more. They also
+suggest settings this repository rejects, such as a session cookie cache.

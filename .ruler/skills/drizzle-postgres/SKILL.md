@@ -6,7 +6,7 @@ frameworks:
 languages:
   - typescript
 category: database
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # Drizzle ORM + PostgreSQL Skill
@@ -17,7 +17,9 @@ updated: 2026-08-15
 
 **Package**: `@repo/db` with sub-path exports: `@repo/db/schema` (tables + relations), `@repo/db/client` (factory)
 
-**Version**: Drizzle ORM 1.0 (beta), PostgreSQL dialect, `drizzle-kit` for migrations
+**Version**: `drizzle-orm` and `drizzle-kit` 1.0.0-beta.20, PostgreSQL 16. Samples for 0.x differ, mostly in relations
+
+**Beyond syntax**: constraints, races, plans and migrations of tables with data are in `database-engineering`
 
 ## Package Structure
 
@@ -102,8 +104,9 @@ export const createTable = pgTableCreator(name => name)
 ### Typed-Enum Columns (`.$type<...>()`)
 
 Enums are stored as `text` with a compile-time union via `.$type<...>()` rather
-than a Postgres `enum` type — no migration churn when the value set changes, and
-the union is enforced by TypeScript on every insert/update. Real usages:
+than a Postgres `enum` type — no migration churn when the value set changes. TypeScript
+checks the union on every insert/update; **the database does not**, so add a `check()` where
+a wrong value would do harm. Real usages:
 
 ```typescript
 // tickets.priority / tickets.status
@@ -197,17 +200,19 @@ export const db = drizzle(env.DATABASE_URL, { schema })
 ### Common Queries
 
 ```typescript
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { todos } from "@repo/db/schema"
 import { db } from "@/common/database/database.client"
 
-// Select all, ordered
+// Select a person's own rows, bounded, in an order without ties
 const result = await db.select().from(todos)
-  .orderBy(desc(todos.updatedAt))
+  .where(eq(todos.authorId, authorId))
+  .orderBy(desc(todos.updatedAt), desc(todos.id))
+  .limit(limit)
 
-// Select by ID
+// Select by ID — someone's own row, so the owner is part of the filter
 const [todo] = await db.select().from(todos)
-  .where(eq(todos.id, id))
+  .where(and(eq(todos.id, id), eq(todos.authorId, authorId)))
 
 // Insert with returning
 const [newTodo] = await db.insert(todos)
@@ -217,11 +222,18 @@ const [newTodo] = await db.insert(todos)
 // Update with returning
 const [updated] = await db.update(todos)
   .set({ title: "Updated", updatedAt: new Date() })
-  .where(eq(todos.id, id))
+  .where(and(eq(todos.id, id), eq(todos.authorId, authorId)))
   .returning()
 
 // Delete
-await db.delete(todos).where(eq(todos.id, id))
+await db.delete(todos).where(and(eq(todos.id, id), eq(todos.authorId, authorId)))
+
+// Several writes that belong together: use `tx` for all of them. `db` inside the callback
+// is another connection, outside the transaction, and can exhaust the pool of 10.
+await db.transaction(async tx => {
+  await tx.insert(todos).values({ title: "Test", authorId })
+  await auditService.record(event, tx)
+})
 ```
 
 ### Drizzle Kit Config
@@ -246,7 +258,7 @@ export default defineConfig({
 |---------|---------|
 | `pnpm db:push` | Push schema changes directly (development) |
 | `pnpm db:generate` | Generate migration SQL files |
-| `pnpm db:migrate` | Run pending migrations |
+| `pnpm db:migrate` | Run pending migrations, all in one transaction |
 | `pnpm db:studio` | Open Drizzle Studio GUI |
 
 ## Adding a New Table Checklist
@@ -273,7 +285,7 @@ tables. All live in `packages/db/src/schema.ts`.
 | `auditLog` | `serial` id | append-only; NO `updatedAt`; `outcome` typed-enum; `actorId` nullable `set null`; indexed on `createdAt`, `actorId` |
 
 ```typescript
-// Composite PK + partial-index pattern (idempotency replay cache)
+// Composite PK + expiry index (idempotency replay cache)
 export const idempotencyKeys = createTable(
   "idempotency_keys",
   t => ({

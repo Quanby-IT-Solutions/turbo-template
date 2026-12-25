@@ -10,10 +10,12 @@ frameworks:
 languages:
   - typescript
 category: testing
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # Testing Strategies
+
+How tests are written here. For which evidence a backend change needs, see `backend-verification`.
 
 ## Quick Reference
 
@@ -58,7 +60,6 @@ modules/v1/examples/todos/
     "coverageThreshold": {
       "global": { "lines": 25, "functions": 20, "branches": 20, "statements": 25 }
     },
-    "coveragePathIgnorePatterns": ["<rootDir>/modules/v1/examples/"],
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^@repo/db/(.*)$": "<rootDir>/../../../packages/db/src/$1",
@@ -75,7 +76,7 @@ modules/v1/examples/todos/
 
 Key points:
 - `moduleNameMapper` maps `@/` to `src/`, resolves the `@repo/*` workspace packages (including `@repo/observability`) to their `src`, and strips the `.js` extension ESM specifiers carry.
-- `coveragePathIgnorePatterns` excludes the disposable `modules/v1/examples/` scaffold from coverage.
+- Example modules count toward coverage like product code.
 - `setupFiles` loads `../jest.setup.ts`.
 
 ### Test Data Factory Pattern
@@ -83,7 +84,7 @@ Key points:
 Create reusable factory functions for test data:
 
 ```typescript
-import type { V1Outputs } from "@/config/contract-types"
+import type { V1Outputs } from "@repo/contracts"
 
 type TodoOutput = V1Outputs["example"]["todo"]["get"]
 
@@ -105,124 +106,54 @@ function createMockTodo(overrides?: Partial<TodoOutput>): TodoOutput {
 - Accept `Partial<T>` overrides for flexible customization
 - Provide sensible defaults for all fields
 
-### Mocking Drizzle DB Chains
+### Mocking the database, for logic only
 
-The most common mock pattern — chaining `.select().from().where()`:
+There is no `DB` provider to override: services import the `db` singleton. The live models are
+`todos.service.spec.ts` and the generator's `turbo/generators/templates/service.spec.ts.hbs`.
 
-```typescript
-const mockDb = {
-  select: jest.fn(),
-  insert: jest.fn(),
-  update: jest.fn(),
-  delete: jest.fn(),
-}
-
-// Helper: mock select chain
-function setupSelectMock(returnValue: unknown) {
-  const whereFn = jest.fn().mockResolvedValue(returnValue)
-  const fromFn = jest.fn().mockReturnValue({ where: whereFn })
-  mockDb.select.mockReturnValue({ from: fromFn })
-  return { fromFn, whereFn }
-}
-
-// Helper: mock insert chain
-function setupInsertMock(returnValue: unknown) {
-  const returningFn = jest.fn().mockResolvedValue(returnValue)
-  const valuesFn = jest.fn().mockReturnValue({ returning: returningFn })
-  mockDb.insert.mockReturnValue({ values: valuesFn })
-  return { valuesFn, returningFn }
-}
-
-// Helper: mock update chain
-function setupUpdateMock(returnValue: unknown) {
-  const returningFn = jest.fn().mockResolvedValue(returnValue)
-  const whereFn = jest.fn().mockReturnValue({ returning: returningFn })
-  const setFn = jest.fn().mockReturnValue({ where: whereFn })
-  mockDb.update.mockReturnValue({ set: setFn })
-  return { setFn, whereFn, returningFn }
-}
-
-// Helper: mock delete chain
-function setupDeleteMock(returnValue: unknown) {
-  const returningFn = jest.fn().mockResolvedValue(returnValue)
-  const whereFn = jest.fn().mockReturnValue({ returning: returningFn })
-  mockDb.delete.mockReturnValue({ where: whereFn })
-  return { whereFn, returningFn }
-}
-```
-
-### Controller Unit Test Pattern
+Copy one of those files, not a snippet. Four mocks belong together, and leaving one out fails at
+load: `@repo/db/schema` (the real one calls `defineRelations` from `drizzle-orm`), `@orpc/server`
+(ESM, while unit tests load CommonJS), `drizzle-orm` and `@/common/database/database.client`. The
+`drizzle-orm` mock turns filters into plain data, so a test can assert the exact `where`:
 
 ```typescript
-import { Test, TestingModule } from "@nestjs/testing"
-import { DB } from "@/common/database/database-providers"
-import { TodosService } from "./todos.service"
-
-// Mock external modules
-jest.mock("@repo/db/schema", () => ({
-  todos: { id: "id", title: "title", completed: "completed", authorId: "authorId" },
-}))
-
-describe("TodosService", () => {
-  let service: TodosService
-  const mockDb = { select: jest.fn(), insert: jest.fn(), update: jest.fn(), delete: jest.fn() }
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        TodosService,
-        { provide: DB, useValue: mockDb },
-      ],
-    }).compile()
-
-    service = module.get<TodosService>(TodosService)
-    jest.clearAllMocks()
-  })
-
-  describe("findAll", () => {
-    it("should return all todos", async () => {
-      const mockTodos = [createMockTodo(), createMockTodo({ id: 2, title: "Second" })]
-      setupSelectMock(mockTodos)
-
-      const result = await service.findAll()
-
-      expect(result).toEqual(mockTodos)
-      expect(mockDb.select).toHaveBeenCalled()
-    })
-  })
-
-  describe("create", () => {
-    it("should create and return a todo", async () => {
-      const newTodo = createMockTodo()
-      setupInsertMock([newTodo])
-
-      const result = await service.create({
-        payload: { title: "Test Todo", completed: false },
-        authorId: "user-123",
-      })
-
-      expect(result).toEqual(newTodo)
-    })
-  })
+expect(where).toHaveBeenCalledWith({
+  and: [{ eq: ["todos.id", 7] }, { eq: ["todos.authorId", AUTHOR] }],
 })
 ```
 
-### Mocking Decorators and Auth
+A mocked database says nothing about constraints, locks, transactions or real SQL.
+
+### Tests against real PostgreSQL
+
+For ownership, constraints, locks and transactions, use the real database. `bindDbBackedTests`
+probes it once, and skips with a message when it is missing or has no schema:
 
 ```typescript
-// Mock @Session() decorator
-jest.mock("@thallesp/nestjs-better-auth", () => ({
-  Session: () => () => {},         // No-op decorator
-  AuthModule: { forRoot: () => ({ module: class {} }) },
-}))
+const dbTests = bindDbBackedTests({ label: "orders", relations: ["users", "orders"], database: db })
+const itDb = dbTests.itDb
+beforeAll(() => dbTests.probe())
 
-// Mock auth guard
-jest.mock("@/shared/guards/auth.guard", () => ({
-  AuthGuard: jest.fn().mockImplementation(() => ({
-    canActivate: jest.fn().mockReturnValue(true),
-  })),
-}))
+itDb("never sells the last item twice", async () => {
+  for (let round = 0; round < 10; round++) {
+    await resetStock(1)
+    const results = await Promise.allSettled([service.reserve(a), service.reserve(b)])
+    expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1)
+    expect(await stock()).toBe(0)
+  }
+})
 ```
+
+Use ids of your own and clean up. **A skip still counts as a pass**, so read the output. Models:
+`todos-ownership.spec.ts`, `idempotency.spec.ts` and `privilege-guards.spec.ts`, which explains why
+one round is not enough.
+
+### Property tests
+
+`fast-check` is installed in `packages/contracts` and `packages/e2e-web`.
+`packages/contracts/src/testing/request-schemas.test.ts` already feeds generated input to every
+request schema. For anything else see `property-based-testing`. When one fails, fast-check prints
+the seed and path: pass them to `fc.assert` to repeat it, then keep the smallest case as an example.
 
 ### Mocking the Redis-backed Throttler
 
@@ -268,85 +199,36 @@ E2E runs under Node's ESM VM loader. The runner is `cross-env NODE_OPTIONS=--exp
 
 `useESM: true` + `extensionsToTreatAsEsm: [".ts"]` + the `--experimental-vm-modules` node flag are what make the ESM workspace packages import correctly; `setup-env.ts` seeds the test environment.
 
-### E2E Test Pattern (Full CRUD Cycle)
+### E2E Test Pattern
+
+Boot the app with `createApplication()`, never by building a module and repeating the setup. A
+hand-made copy drifted once: it had no auth middleware, and every route answered 404 or 401.
 
 ```typescript
-import { Test, TestingModule } from "@nestjs/testing"
-import { INestApplication, ValidationPipe, VersioningType } from "@nestjs/common"
-import * as request from "supertest"
-import { AppModule } from "../src/app.module"
+import request from "supertest"
+import { createApplication } from "../src/bootstrap"
 
-describe("TodosController (e2e)", () => {
-  let app: INestApplication
+let app: INestApplication<App>
+beforeAll(async () => {
+  app = (await createApplication()) as INestApplication<App>
+  await app.init()
+})
+afterAll(() => app.close())
 
-  beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile()
-
-    app = moduleFixture.createNestApplication()
-    app.setGlobalPrefix("api")
-    app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" })
-    app.useGlobalPipes(new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }))
-    await app.init()
-  })
-
-  afterAll(async () => {
-    await app.close()
-  })
-
-  it("CRUD workflow", async () => {
-    // List
-    const listRes = await request(app.getHttpServer())
-      .get("/api/v1/examples/todos")
-      .expect(200)
-    expect(Array.isArray(listRes.body)).toBe(true)
-
-    // Create
-    const createRes = await request(app.getHttpServer())
-      .post("/api/v1/examples/todos")
-      .send({ title: "E2E Todo", completed: false })
-      .expect(201)
-    expect(createRes.body.title).toBe("E2E Todo")
-    const todoId = createRes.body.id
-
-    // Update
-    await request(app.getHttpServer())
-      .put(`/api/v1/examples/todos/${todoId}`)
-      .send({ title: "Updated E2E Todo", completed: true })
-      .expect(200)
-
-    // Delete
-    await request(app.getHttpServer())
-      .delete(`/api/v1/examples/todos/${todoId}`)
-      .expect(200)
-  })
+it("/api/v1/example/todos (GET) needs a session", async () => {
+  await request(app.getHttpServer()).get("/api/v1/example/todos").expect(401)
 })
 ```
 
-**Key patterns:**
-- Mirror the same global configuration as `bootstrap.ts` (prefix, versioning, pipes)
-- Use `beforeAll`/`afterAll` for app lifecycle (not `beforeEach` — too slow)
-- Test full CRUD cycles in sequence for integration coverage
-
-### Mocking DB in E2E
-
-Override the DB provider for isolated E2E tests:
-
-```typescript
-const moduleFixture = await Test.createTestingModule({
-  imports: [AppModule],
-})
-  .overrideProvider(DB)
-  .useValue({
-    execute: jest.fn().mockResolvedValue([{ status: "ok" }]),
-  })
-  .compile()
-```
+- They need a **local** database with the schema and both seeds: `pnpm db:push`, `pnpm db:seed` and
+  `pnpm db:seed:e2e`. Set `E2E_TEST_PASSWORD`, and `SEED_ADMIN_PASSWORD` or `E2E_ADMIN_PASSWORD`;
+  the suite stops at the start without them.
+- Sign in once per file and keep the cookie: Better Auth allows few attempts per window.
+- `app.e2e-spec.ts` shows how to make and remove a fresh account.
+- `contract-access.e2e-spec.ts` checks access and invalid input for **every** contract route by
+  itself, new ones included. It reads the expected access **from the marker**, so it proves that a
+  marker exists and is enforced. It can't tell that you chose the wrong one, or that ownership is
+  missing. Write a test for the access you intended.
 
 ## Test Commands
 
@@ -380,7 +262,7 @@ pnpm --filter @repo/backend test -- --testPathPattern=todos.service.spec
 
 ## Coverage Floors (enforced, per package)
 
-These are the scaffold's minimums — a floor to raise as you add tested features, never lower (see `docs/QA-SETUP-CHANGES.md`). Example/demo modules are coverage-excluded because you replace them.
+These are the scaffold's minimums — a floor to raise as you add tested features, never lower (see `docs/QA-SETUP-CHANGES.md`). Example modules count too.
 
 | Package | Lines | Functions | Branches | Statements |
 |---|---|---|---|---|
@@ -388,16 +270,17 @@ These are the scaffold's minimums — a floor to raise as you add tested feature
 | `apps/web` | 60 | 60 | 50 | 60 |
 | `packages/contracts` | 90 | 90 | 85 | 90 |
 | `packages/auth` | 80 | 80 | 30 | 80 |
+
+| Package | Notes |
+|---|---|
 | `packages/db` | has `src/seed-guard.spec.ts` + a standalone `vitest.config.ts` (coverage covers `src/seed-guard.ts`, `src/utils/**`); real `test`/`test:cov` scripts |
 | `packages/observability` | has `src/redaction.spec.ts` + a standalone `vitest.config.ts`; real `test`/`test:cov` scripts |
-
-Coverage exclusions: backend `modules/v1/examples/` (jest `coveragePathIgnorePatterns`); contracts `**/modules/v1/examples/**` and web `**/features/todos/**` (vitest `coverage.exclude`).
 
 ## Writing Good Tests
 
 - **Name tests descriptively**: `"should return 404 when todo not found"` not `"test error"`
 - **One assertion per behavior**: Test one logical outcome per `it()` block
 - **Use factory functions**: Never hardcode test data inline
-- **Mock at boundaries**: Mock DB, external APIs, not internal functions
+- **Mock at boundaries**: external APIs, and the database only when testing logic, not data rules
 - **Test error paths**: Include tests for validation errors, not-found, unauthorized
 - **Clean up**: Always close app in `afterAll`/`afterEach`

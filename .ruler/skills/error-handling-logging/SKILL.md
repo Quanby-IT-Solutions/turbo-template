@@ -9,7 +9,7 @@ frameworks:
 languages:
   - typescript
 category: observability
-updated: 2026-08-15
+updated: 2026-12-25
 ---
 
 # Error Handling & Logging
@@ -124,7 +124,7 @@ if (isProtected) throw new ORPCError("FORBIDDEN", { message: "Cannot delete" }) 
 export class AppModule {}
 ```
 
-**Order matters:** Pipe runs first (validates input) → Handler runs → Interceptor runs (validates output) → Filters catch any exceptions.
+**Order of a request:** guards → interceptors (before) → pipes → handler → interceptors (after, validates output). A filter catches what any of them throws.
 
 ### Structured Logging (nestjs-pino)
 
@@ -140,6 +140,13 @@ logger; `LoggerModule` runs with `autoLogging: false` to avoid double lines).
   a sanitized inbound `X-Request-Id` (`sanitizeRequestId`: allowlist charset, max
   64 chars; a newline or control character is rejected), else a fresh UUID.
   The id is echoed back on the `X-Request-Id` response header.
+- **Trace correlation:** with OpenTelemetry or Sentry tracing on, every line written during a
+  request also carries `trace_id` and `span_id`. Start from the request id a person reports,
+  find the line, then open the trace. See `observability-sentry`.
+
+What to log for an operation that matters: its name, the ids involved, the outcome, how long
+it took and which attempt it was. One line at the end beats five along the way. A new sensitive
+field goes in `packages/observability/src/redaction-manifest.json`.
 
 ## Frontend Error Handling
 

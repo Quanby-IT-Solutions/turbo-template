@@ -68,3 +68,25 @@
   - It mentions MCP tools. They are not installed; read the exception from `flutter test` or `flutter run`.
   - Its `SizedBox` fix for unbounded height must not fix the height of text. Check the result at 2x text size.
 - **Other Flutter guides** that import `package:material_ui`, or add `provider`, `http` or `flutter_driver`, don't fit this app. Translate them, and don't add the package.
+
+## Backend skills
+
+**Not enforceable** — `backend-engineering-quality` decides which skill to load. These rules replace the vendored defaults. What this repository already decided stays: pnpm, NestJS 11, oRPC with Zod, Drizzle used directly, Better Auth, ownership and access markers, immediate session revocation, the Redis failure modes in `redis-caching`, and Pino, OpenTelemetry and Sentry. Dependencies, migrations and anything in production need a person's approval.
+
+- **`supabase-postgres-best-practices`**
+  - Use it for PostgreSQL, not for the Supabase platform. Don't add its CLI, MCP server, Auth, Storage, Realtime, `pgmq` or `pg_cron`, or any extension.
+  - Its description says to load it before any database change. Here `database-engineering` comes first and names the files to open.
+  - It writes raw SQL. Change tables in `packages/db/src/schema.ts` and queries in Drizzle, and use its SQL to understand or check them.
+  - Never run its `alter system`, `pg_reload_conf`, `grant` or session-wide `set` examples: server settings belong to whoever runs the database, and a session setting stays on a pooled connection. `SET LOCAL` inside a transaction is fine.
+  - `create index concurrently` can't run in `pnpm db:migrate`, which is one transaction. See `database-engineering`.
+  - Skip session-level advisory locks (`pg_advisory_lock`): with a pool, the unlock can reach another connection. Use `pg_advisory_xact_lock`.
+  - Its row-level security pages use Supabase roles and `auth.uid()`. This database has no row-level security; access is checked in the query.
+  - Its speed-ups and pool or memory formulas are illustrations. Measure here before repeating a number. PgBouncer advice applies only if a project adds one.
+  - Its payment example calls the provider and then updates the row. `backend-reliability` says what happens when the process dies in between.
+- **`property-based-testing`**
+  - Samples are in Python. Here use `fast-check`, already in `packages/contracts` and `packages/e2e-web`. Adding it elsewhere needs approval.
+  - `assume()` is `fc.pre()`, `@example` is the `examples` option, `max_examples` is `numRuns`. `packages/contracts/src/testing/` shows the local style.
+  - Smart contracts, Echidna, Medusa and the evals its README describes don't apply. Those evals were not copied.
+  - Its header has `effort: low`, which some agents apply while it is loaded. Reason about money or permission rules at your normal effort.
+  - It is CC BY-SA 4.0. Don't paste its text into our skills, docs or code comments.
+- **Other backend guides** that use TypeORM, Prisma, Passport, `@nestjs/drizzle`, DTO classes, REST decorators, GraphQL or NestJS 12 don't fit. Translate the idea, and don't add the package.

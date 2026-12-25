@@ -1,6 +1,6 @@
 # Agent skill sources
 
-Frontend, motion and Flutter skills copied from other projects, reviewed on 2026-12-24. `scripts/vendored-skills.json` holds the SHA-256 of every file and `scripts/vendored-skills.test.mjs` checks them in CI. Skills that were vendored earlier record their source in their own `SOURCE.md`.
+Frontend, motion, Flutter and backend skills copied from other projects, reviewed on 2026-12-24 and 2026-12-25. `scripts/vendored-skills.json` holds the SHA-256 of every file and `scripts/vendored-skills.test.mjs` checks them in CI. Skills that were vendored earlier record their source in their own `SOURCE.md`.
 
 | Skill | Upstream | Version | Revision | License | Runs |
 | --- | --- | --- | --- | --- | --- |
@@ -62,6 +62,27 @@ The Flutter team's repository is official, and listed on [docs.flutter.dev](http
 | [kevmoo/dash_skills](https://github.com/kevmoo/dash_skills) | Left out | For Dart package upkeep, not app design |
 | Flutter SDK contributor skills | Left out | For working on Flutter itself |
 
+### Backend skills
+
+Reviewed on 2026-12-25.
+
+| Skill | Upstream | Version | Revision | License | Runs |
+| --- | --- | --- | --- | --- | --- |
+| `supabase-postgres-best-practices` | [supabase/agent-skills](https://github.com/supabase/agent-skills) | 1.1.1, release v0.1.9 | `544bfc56c89afe2b87b20017a59b2c6e9502a1fb` | MIT | Text only |
+| `property-based-testing` | [trailofbits/skills](https://github.com/trailofbits/skills) | 1.2.3 | `c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5` | CC BY-SA 4.0 | Text only |
+
+`backend-engineering-quality`, `database-engineering`, `backend-security-review`, `backend-reliability`, `backend-performance` and `backend-verification` are written for this repository. [backend-engineering-standards.md](backend-engineering-standards.md) says what they expect.
+
+CC BY-SA covers the files in that one folder. It asks for credit, and that a changed copy is shared under the same license. The rest of the repository keeps its own terms, as long as the text isn't copied out. This is a reading, not legal advice.
+
+| Candidate | Decision | Why |
+| --- | --- | --- |
+| [better-auth/skills](https://github.com/better-auth/skills), at `20c9e88a5c007461a703f1c213572b073196113e` | Read, not copied | No license file in any commit, so there is no permission to redistribute. It also suggests a session cookie cache, which delays revocation, and `npx` and MCP steps. Our `better-auth` skill covers the topics in our own words. Look again if they add a license |
+| Supabase's general skill, CLI and MCP server | Left out | For the Supabase platform, which this repository doesn't use |
+| Trail of Bits: CodeQL, Semgrep and supply chain skills | Left out | They run scanners with wide permissions. Worth a separate review |
+| NestJS, authentication and Drizzle packs | Left out | They prescribe NestJS 12, DTO classes, Passport or `@nestjs/drizzle` |
+| Redis packs and MCP servers, load testing tools | Left out | Overlap with ours, or add network access and packages |
+
 ## Setup
 
 ```bash
@@ -69,7 +90,7 @@ pnpm install --frozen-lockfile
 pnpm ruler:apply
 ```
 
-Then open a new agent session, so it finds the generated skills. You also need:
+Then open a new agent session, so it finds the generated skills. If you cloned this repository before December 2026, read [Old generated skills](#old-generated-skills) first. You also need:
 
 - **Google Chrome** for `playwright-cli`.
 - **Python 3** for `ui-ux-pro-max`. Without it the search does not run.
@@ -84,6 +105,8 @@ Then open a new agent session, so it finds the generated skills. You also need:
 - **The Emil Kowalski skills** have no scripts. `improve-animations` writes plan files where our Markdown check forbids them, and its `execute` step opens the restricted skill's standards, so the overrides rule out both. Some pages point to skills we did not copy.
 - **`flutter-fix-layout-issues`** has no scripts and no network use. Its description mentions MCP tools, but the steps work without them.
 - **`review-animations`** is restricted by `disable-model-invocation: true`, which Claude Code enforces. Another agent may ignore that line; there the rule in `.ruler/OVERRIDES.md` is only an instruction.
+- **`supabase-postgres-best-practices`** has no scripts. Some examples change server settings, use session locks that leak through a pool, or assume Supabase roles. The overrides replace them.
+- **`property-based-testing`** has no scripts. We left out the plugin's evals, which do. Its header sets `effort: low` and asks for no tools. Its samples are in Python.
 - Repository rules for all of them are in `.ruler/OVERRIDES.md`.
 
 ## Update a skill
@@ -95,6 +118,24 @@ Then open a new agent session, so it finds the generated skills. You also need:
 5. Run `node --test scripts/vendored-skills.test.mjs`, `pnpm ruler:apply` and a small task that uses the skill.
 
 The two motion repositories move as sets: update every folder from one repository to the same commit, and read again whatever the overrides rule out.
+
+## Old generated skills
+
+Ruler lists the folders it manages in `.ruler-managed.json` and leaves any other folder alone. Folders made by an older Ruler are not on that list, so **`pnpm ruler:apply` succeeds and never updates them**, and agents keep reading old guidance. A folder can also match today and go stale at the next change. List the ones Ruler doesn't manage:
+
+```bash
+for dir in .claude .agents .cursor .gemini .windsurf .github; do
+  for skill in $(ls .ruler/skills); do
+    grep -q "\"$skill\"" "$dir/skills/.ruler-managed.json" || echo "$dir/skills/$skill"
+  done
+done
+```
+
+Move each folder it prints somewhere else, run `pnpm ruler:apply`, and check that the list is empty. A fresh clone is not affected.
+
+## Remove the backend skills
+
+Delete the eight folders named under Backend skills from `.ruler/skills/`, their two entries in `scripts/vendored-skills.json`, the backend tests beside it, `docs/backend-engineering-standards.md`, and their mentions in `.ruler/`, `README.md` and `docs/`. Remove `skills:` and the skill names from the agents in `.claude/agents/`. Then run `pnpm ruler:apply`.
 
 ## Remove the mobile skills
 

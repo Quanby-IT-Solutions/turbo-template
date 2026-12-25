@@ -249,7 +249,7 @@ pnpm --filter @repo/backend test:cov
 pnpm --filter @repo/backend test:debug
 
 # Run specific test file
-pnpm --filter @repo/backend test -- --testPathPattern=todos.service.spec
+pnpm -F @repo/backend exec jest --runTestsByPath src/modules/v1/examples/todos/todos.service.spec.ts
 ```
 
 ## Test Organization Rules

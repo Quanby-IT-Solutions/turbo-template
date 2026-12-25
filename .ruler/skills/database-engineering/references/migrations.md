@@ -29,7 +29,7 @@ A rolling deploy runs both. Use separate releases:
 
 1. **Expand**: add the new column or table. Old code ignores it.
 2. **Write both**: new code writes old and new, and reads old.
-3. **Backfill** in batches by key, each in its own short transaction, and safe to run again.
+3. **Backfill** in batches by key, each in its own short transaction, and safe to run again. Run `ANALYZE` on the table afterwards.
 4. **Switch** reads to the new one. Compare counts and samples first.
 5. **Stop using**: release code that neither reads **nor writes** the old column. If it is `NOT NULL` without a default, relax that first, or inserts fail. Take the column out of `schema.ts` too: Drizzle names every column of a table in each insert, `select()` and `returning()`, so one that is still there is still used. Commit the migration that `pnpm db:generate` then writes with its `DROP` taken out and a comment saying so. Left uncommitted, the `DROP` would come back inside the next unrelated migration.
 6. **Contract**: drop it with a custom migration (`drizzle-kit generate --custom`) in the next release, once no copy of the older code is running.

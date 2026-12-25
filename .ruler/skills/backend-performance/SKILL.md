@@ -27,7 +27,7 @@ What this repository already has:
 | `node --cpu-prof dist/main.js`, `--heap-prof`, `--inspect` | CPU and memory of the built app |
 | `perf_hooks.monitorEventLoopDelay` | Whether something blocks every request |
 
-Load tools such as k6 or autocannon aren't installed. Ask before adding one. Never load a shared or production system without approval.
+Load tools such as k6 or autocannon aren't installed. Ask before adding one. A leak or slow growth needs a soak run of hours at steady load; the breaking point needs a stress run that keeps rising until errors appear. Never load a shared or production system without approval.
 
 ## 3. Find the limit
 
@@ -45,7 +45,7 @@ Load tools such as k6 or autocannon aren't installed. Ask before adding one. Nev
 
 ## 4. Fix that, and only that
 
-Roughly in order of value: do less work, fetch less, fix the query, batch, do it at the same time with a limit, stream, then cache.
+Roughly in order of value: do less work, fetch less, fix the query, batch, do it at the same time with a limit, stream, then cache. A stream needs backpressure: use `pipeline` from `node:stream/promises`, or a slow reader fills memory.
 
 **Cache last.** Before adding one, answer: who may see the value (it belongs in the key), what makes it stale, who clears it and after which commit, how long it may be wrong, what happens when Redis is down, and what stops a hundred misses at once from doing the same work. Never cache a permission or session in a way that outlives its removal.
 

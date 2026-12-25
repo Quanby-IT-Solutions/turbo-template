@@ -57,20 +57,10 @@ export function scrub({ isArriving }: Stage, { parts, measure, ...vars }: Scrub)
 		}
 	})
 
-	const trigger = ScrollTrigger.create({
-		...vars,
-		onUpdate: self => players.forEach(player => player.move(self.progress)),
-		onRefresh(self) {
-			range.start = self.start
-			range.end = self.end
-			measure?.()
-			const progress = gsap.utils.normalize(self.start, self.end, self.scroll())
-			players.forEach(player => player.jump(gsap.utils.clamp(0, 1, progress)))
-		},
-	})
-
-	const box = trigger.trigger?.getBoundingClientRect()
-	if (isArriving && box && box.top < window.innerHeight && box.bottom > 0) {
+	/** Ease in from the static page, if the reader is looking at it. */
+	const settle = (trigger: Element | undefined) => {
+		const box = trigger?.getBoundingClientRect()
+		if (!isArriving || !box || box.top >= window.innerHeight || box.bottom <= 0) return
 		for (const { state, draw } of players) {
 			state.away = 1
 			draw()
@@ -82,5 +72,24 @@ export function scrub({ isArriving }: Stage, { parts, measure, ...vars }: Scrub)
 			})
 		}
 	}
-	return trigger
+
+	// While the page is scrolling, the first refresh waits for it to stop. Until
+	// then nothing has been measured, so nothing may be drawn.
+	let isMeasured = false
+
+	return ScrollTrigger.create({
+		...vars,
+		onUpdate: self => {
+			if (isMeasured) players.forEach(player => player.move(self.progress))
+		},
+		onRefresh(self) {
+			range.start = self.start
+			range.end = self.end
+			measure?.()
+			const progress = gsap.utils.normalize(self.start, self.end, self.scroll())
+			players.forEach(player => player.jump(gsap.utils.clamp(0, 1, progress)))
+			if (!isMeasured) settle(self.trigger)
+			isMeasured = true
+		},
+	})
 }

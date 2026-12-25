@@ -70,6 +70,14 @@
 	}
 }
 
+/* See components/fresh-visit.tsx. The hero fills the window, so nothing in view waits. */
+[data-fresh-visit]
+	.relay
+	:is(main > section:not(.relay-hero), .relay-closing):not([data-laid-out]) {
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto 60rem;
+}
+
 .relay ::selection {
 	background: var(--baton);
 	color: var(--on-baton);

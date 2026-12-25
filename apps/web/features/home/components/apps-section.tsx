@@ -1,3 +1,4 @@
+/// <reference types="next/image-types/global" />
 import Image, { type StaticImageData } from "next/image"
 
 import apiReferenceNarrow from "../images/api-reference-narrow.webp"

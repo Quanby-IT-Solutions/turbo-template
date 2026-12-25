@@ -78,6 +78,30 @@ test.describe("home page story", () => {
 		await expect(page.locator(".relay-contract-hold")).not.toHaveCSS("position", "sticky")
 	})
 
+	test("reloading and coming back keep the reader's place", async ({ page }) => {
+		const errors: string[] = []
+		page.on("pageerror", error => errors.push(error.message))
+		await page.setViewportSize({ width: 1440, height: 900 })
+		await page.goto("/")
+		await waitForScenes(page)
+		await scrollInto(page, "checks")
+		const before = await page.evaluate(() => window.scrollY)
+		// Heights are fractions of a pixel, so the browser may round them differently.
+		const moved = () => page.evaluate(from => Math.abs(window.scrollY - from), before)
+
+		await page.reload()
+		await waitForScenes(page)
+		await expect.poll(moved).toBeLessThan(3)
+
+		await page.getByRole("link", { name: /^login$/i }).click()
+		await expect(page).toHaveURL(/\/login/)
+		await page.goBack()
+		await waitForScenes(page)
+		await expect.poll(moved).toBeLessThan(3)
+		await expect(page.getByRole("heading", { name: /six hurdles/i })).toBeInViewport()
+		expect(errors).toEqual([])
+	})
+
 	test("the header controls fit on every phone", async ({ page }) => {
 		for (const width of [320, 360, 390, 412, 430, 480]) {
 			await page.setViewportSize({ width, height: 800 })

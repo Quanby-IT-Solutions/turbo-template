@@ -1,7 +1,7 @@
 import { scrub } from "@/core/motion/scrub"
 import type { Stage } from "@/core/motion/use-scene"
 
-import { all, between, lengthAtX, pageTop } from "./measure"
+import { all, between, pageTop } from "./measure"
 
 const markCleared = (element: HTMLElement | SVGElement, isCleared: boolean) => {
 	if (isCleared) element.dataset.cleared = ""
@@ -20,9 +20,8 @@ export function checksScene(stage: Stage) {
 		const style = getComputedStyle(path)
 		const half = Number(style.getPropertyValue("--dash")) / 2
 		const resting = Number(style.getPropertyValue("--at")) + half
-		const step = drawing.viewBox.baseVal.width / hurdles.length
-		const finish = lengthAtX(path, drawing.viewBox.baseVal.width - 34)
-		const landings = hurdles.map((_, index) => lengthAtX(path, step * (index + 0.5) + 30))
+		const finish = Number(path.dataset.jump)
+		const landings = hurdles.map(hurdle => Number(hurdle.dataset.hurdle))
 
 		scrub(stage, {
 			id: "checks",

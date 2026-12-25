@@ -9,6 +9,7 @@ import { ChecksSection } from "./checks-section"
 import { ClosingSection } from "./closing-section"
 import { CommandsSection } from "./commands-section"
 import { ContractSection } from "./contract-section"
+import { FreshVisit } from "./fresh-visit"
 import { Hero } from "./hero"
 import { LandingMotionLoader } from "./landing-motion-loader"
 import { SiteHeader } from "./site-header"
@@ -29,6 +30,7 @@ const anybody = localFont({
 export function LandingPage({ name }: { name: string | null }) {
 	return (
 		<div className={cn("relay", anybody.variable)} data-relay>
+			<FreshVisit />
 			<a className="relay-skip" href="#content">
 				Skip to content
 			</a>

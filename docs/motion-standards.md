@@ -62,12 +62,12 @@ Lenis, ScrollSmoother, Motion and Three.js are not part of this. Each needs its 
 
 ## Where the code goes
 
-| Part       | Place                               | Owns                                                                  |
-| ---------- | ----------------------------------- | --------------------------------------------------------------------- |
-| GSAP setup | `apps/web/core/motion/gsap.ts`      | Registering plugins once, in the browser. Nothing else imports `gsap` |
-| Scene hook | `apps/web/core/motion/use-scene.ts` | `useGSAP`, `gsap.matchMedia`, scope, reduced motion, cleanup          |
-| A scene    | `apps/web/features/<name>/`         | One small client component and its timeline                           |
-| The page   | Server components                   | Content and semantics. It is complete without the scene               |
+| Part       | Place                               | Owns                                                                       |
+| ---------- | ----------------------------------- | -------------------------------------------------------------------------- |
+| GSAP setup | `apps/web/core/motion/gsap.ts`      | Registering plugins once, in the browser. Nothing else imports `gsap`      |
+| Scene hook | `apps/web/core/motion/use-scene.ts` | `useGSAP`, `gsap.matchMedia`, one scene per frame, reduced motion, cleanup |
+| A scene    | `apps/web/features/<name>/`         | One small client component and its timeline                                |
+| The page   | Server components                   | Content and semantics. It is complete without the scene                    |
 
 This keeps `effects/no-effect-outside-core` and `timers/no-raw-timer` as they are: the lifecycle lives in `core`, and features call a named hook.
 
@@ -92,6 +92,7 @@ These are stricter than AA, and are ours:
 
 Performance:
 
+- Measure with a slowed CPU. A fast laptop hides work that blocks a phone, such as `getPointAtLength` in a loop: calculate fixed shapes instead.
 - Use the budgets in `packages/e2e-web/perf/budgets.json`. Don't raise one just to pass.
 - Aim for LCP up to 2.5s, CLS up to 0.1 and INP up to 200ms at the 75th percentile of real visits. A lab run can't show that they are met.
 - Compare with the same page without motion: route JavaScript, LCP, CLS, main-thread work and frame times. State the machine, browser, throttling and number of runs.

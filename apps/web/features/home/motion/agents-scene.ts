@@ -2,22 +2,8 @@ import { mover } from "@/core/motion/mover"
 import { scrub } from "@/core/motion/scrub"
 import type { Stage } from "@/core/motion/use-scene"
 
+import { fanLanes, fanLength } from "../lib/drawings"
 import { all, allPaths, between } from "./measure"
-
-const SAMPLES = 80
-
-/** The drawing is stretched but its lines are not, so dashes need the length on screen. */
-function lengthOnScreen(path: SVGPathElement, scaleX: number, scaleY: number) {
-	const total = path.getTotalLength()
-	let length = 0
-	let last = path.getPointAtLength(0)
-	for (let step = 1; step <= SAMPLES; step++) {
-		const next = path.getPointAtLength((total * step) / SAMPLES)
-		length += Math.hypot((next.x - last.x) * scaleX, (next.y - last.y) * scaleY)
-		last = next
-	}
-	return length
-}
 
 /** Nine lanes run out of one folder, the middle one first, and each brings its agent in. */
 export function agentsScene(stage: Stage) {
@@ -39,7 +25,7 @@ export function agentsScene(stage: Stage) {
 		measure: () => {
 			const box = drawing.getBoundingClientRect()
 			const { width, height } = drawing.viewBox.baseVal
-			lengths = paths.map(path => lengthOnScreen(path, box.width / width, box.height / height) + 2)
+			lengths = fanLanes.map(lane => fanLength(lane, box.width / width, box.height / height) + 2)
 			paths.forEach((path, index) => {
 				path.style.strokeDasharray = `${lengths[index]} 9999`
 			})

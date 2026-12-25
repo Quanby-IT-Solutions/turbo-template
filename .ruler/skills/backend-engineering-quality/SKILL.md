@@ -29,13 +29,14 @@ Keep low-risk work simple. A health check needs no threat model, and one query n
 | --- | --- |
 | An endpoint | `orpc-contracts`, `nestjs-framework` |
 | Reading or writing data | the two above, `drizzle-postgres`, and `database-engineering` when rows are shared, joined or many |
-| Query, index, schema or migration | `database-engineering`, `drizzle-postgres`, then the one or two files it names in `supabase-postgres-best-practices` |
+| Query, index, schema or migration | `database-engineering`, `drizzle-postgres`, then the files it names for your topic in `supabase-postgres-best-practices` |
 | Sign-in, sessions, roles, ownership, tenants | `better-auth` or `security-hardening`, and `backend-security-review` |
 | Concurrent writes, retries, idempotency, money, jobs, external calls | `backend-reliability` and `database-engineering` |
-| Slow, or using too much memory or CPU | `backend-performance`, and `observability-sentry` for traces |
+| Slow, or using too much memory or CPU | `backend-performance`, `observability-sentry` for traces, and `systematic-debugging` when the cause is unknown |
 | Redis, a cache, a rate limit | `redis-caching` |
-| An error, a crash, an incident | `systematic-debugging`, `error-handling-logging` |
-| Rules that hold for every input | `property-based-testing` |
+| An error, a crash, an incident | `systematic-debugging`, `error-handling-logging`, and `observability-sentry` for traces and alerts |
+| Rules that hold for every input | `property-based-testing`, then `backend-verification` |
+| Writing or running tests | `testing-strategies` |
 | Proving a medium or high-risk change | `backend-verification` |
 
 A task can match several rows. Load the first skill now, and each other one when you reach that part, before you write about it. This holds for a plan too. For a pure web or Flutter task, load none of these.
@@ -69,3 +70,5 @@ A new service, queue, message broker or abstraction needs a demonstrated need an
 ## 6. Report
 
 The risk level and why, skills loaded, files changed, commands with their results, and what was not checked. Say "tested with 10 competing transactions", not "race-safe".
+
+References: [NestJS](https://docs.nestjs.com/), [oRPC](https://orpc.dev/docs/contract-first/define-contract), [Drizzle](https://orm.drizzle.team/docs/overview).

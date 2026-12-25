@@ -70,3 +70,5 @@ Small batches, safe to run again, progress saved, a limit on attempts, then set 
 ## 7. Prove it
 
 Send duplicates one after another and at the same time. Fail the step after each write. Assert the final rows and count the side effects, not only the response. `backend-verification` lists the evidence for each claim.
+
+References: [explicit locking](https://www.postgresql.org/docs/16/explicit-locking.html), [`SKIP LOCKED`](https://www.postgresql.org/docs/16/sql-select.html#SQL-FOR-UPDATE-SHARE), [HTTP `Retry-After`](https://www.rfc-editor.org/rfc/rfc9110#field.retry-after).

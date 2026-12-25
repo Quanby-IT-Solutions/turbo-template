@@ -32,7 +32,7 @@ Facts about the template on 2026-12-25, not tasks to do on the side:
 - While mail is down, resending a verification answers 500 for an existing unverified account and 200 for an unknown address, which reveals that the account exists.
 - API routes accept form bodies as well as JSON. `SameSite=Lax` is their only protection against forged requests, and it doesn't cover sibling subdomains.
 - A permission read that started before a role was removed can be cached after it, and the clear itself can fail. Either way the old answer lasts up to 60 seconds.
-- `todos.author_id` and `tickets.author_id` have no index.
+- These foreign keys have no usable index: `sessions.user_id`, `todos.author_id`, `tickets.author_id`, `user_roles.role_id` and `role_permissions.permission_id`.
 - Scheduled cleanup runs on every instance. There is no queue and no outbox.
 - No tenants and no row-level security.
 - OpenTelemetry is off by default, and no service objectives are set.

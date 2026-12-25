@@ -11,7 +11,8 @@ description: Decides which evidence a backend change needs and records it honest
 
 ```bash
 pnpm -F @repo/backend lint && pnpm -F @repo/backend typecheck && pnpm -F @repo/backend test
-pnpm check:push        # affected lint and types, then every unit test
+pnpm -F @repo/backend build
+pnpm check:push        # affected lint and types, then every unit test except mobile
 pnpm format
 ```
 
@@ -55,3 +56,5 @@ Break the code on purpose and see the test fail. If it still passes, it tests no
 For each claim: **passed**, **failed**, **skipped**, **blocked** or **not applicable**, with the command and the result. Name what you didn't check.
 
 Say what was shown: "30 rounds of 5 simultaneous reservations, never more than stock". Don't write race-safe, secure, idempotent, zero-downtime, production-ready or OWASP-compliant; no test shows those.
+
+References: [Jest](https://jestjs.io/docs/cli), [fast-check](https://fast-check.dev/docs/introduction/), [transaction isolation](https://www.postgresql.org/docs/16/transaction-iso.html).

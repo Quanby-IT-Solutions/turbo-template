@@ -89,4 +89,5 @@
   - Smart contracts, Echidna, Medusa and the evals its README describes don't apply. Those evals were not copied.
   - Its header has `effort: low`, which some agents apply while it is loaded. Reason about money or permission rules at your normal effort.
   - It is CC BY-SA 4.0. Don't paste its text into our skills, docs or code comments.
+- **`code-review-and-quality`**: its performance checklist asks for one pool per process. Here there are three on purpose. Don't merge `lockDb` into `db`: requests holding a lock would again wait for connections that they hold themselves.
 - **Other backend guides** that use TypeORM, Prisma, Passport, `@nestjs/drizzle`, DTO classes, REST decorators, GraphQL or NestJS 12 don't fit. Translate the idea, and don't add the package.

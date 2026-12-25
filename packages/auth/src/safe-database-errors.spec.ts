@@ -1,4 +1,5 @@
 import { inspect } from "node:util"
+import { APIError } from "better-auth/api"
 import { describe, expect, it } from "vitest"
 
 import { withSafeDatabaseErrors } from "./safe-database-errors.js"
@@ -34,5 +35,24 @@ describe("withSafeDatabaseErrors", () => {
 
 		expect(adapter.id).toBe("drizzle")
 		await expect(adapter.findOne()).resolves.toBe(1)
+	})
+
+	it("passes a refusal raised inside a transaction through unchanged", async () => {
+		// Better Auth runs all of sign-up in `adapter.transaction`, so its own
+		// refusals leave through this proxy too.
+		const refusal = new APIError("UNPROCESSABLE_ENTITY", {
+			code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+			message: "User already exists. Use another email.",
+		})
+		const adapter = withSafeDatabaseErrors({
+			transaction: (run: () => Promise<unknown>) => run(),
+		})
+
+		const thrown = await adapter
+			.transaction(() => Promise.reject(refusal))
+			.catch((error: unknown) => error)
+
+		expect(thrown).toBe(refusal)
+		expect((thrown as APIError).statusCode).toBe(422)
 	})
 })

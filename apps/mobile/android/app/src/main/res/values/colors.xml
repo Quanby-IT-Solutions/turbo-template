@@ -3,4 +3,6 @@
     <!-- Same as the light theme's track, so the launch window and the
          first Flutter frame are one surface. -->
     <color name="track">#1733C8</color>
+    <!-- The app icon's ground. Not `track`: an icon keeps its color at night. -->
+    <color name="launcher_background">#1733C8</color>
 </resources>

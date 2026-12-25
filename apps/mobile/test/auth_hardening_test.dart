@@ -66,6 +66,10 @@ void main() {
         authErrorMessage(refused(422, 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL')),
         'That email is already registered.',
       );
+      expect(
+        authErrorMessage(refused(403, 'INVALID_ORIGIN')),
+        contains("isn't allowed to connect"),
+      );
       // Anything else falls back to the status, and never to the server's text.
       expect(
         authErrorMessage(refused(401, 'INVALID_EMAIL_OR_PASSWORD')),

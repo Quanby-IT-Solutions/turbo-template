@@ -46,6 +46,10 @@ String? _fromCode(Object? body) {
       'Verify your email first. Open the link we sent you, then sign in.',
     'USER_ALREADY_EXISTS' || 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' =>
       'That email is already registered.',
+    // The server does not list this app's address among its trusted origins: a
+    // deployment fault, and nothing about the credentials.
+    'INVALID_ORIGIN' =>
+      "This app isn't allowed to connect to the server. Please contact support.",
     _ => null,
   };
 }

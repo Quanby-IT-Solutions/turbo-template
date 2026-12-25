@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/constants/api_constants.dart';
 import 'package:mobile/features/auth/data/auth_repository.dart';
+import 'package:mobile/features/auth/data/models/session_model.dart';
+import 'package:mobile/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mobile/features/profile/presentation/widgets/delete_account_tile.dart';
 import 'package:mobile/services/storage/secure_storage_service.dart';
 
@@ -83,6 +85,34 @@ class _FakeSecureStorage extends SecureStorageService {
   Future<void> deleteCookie() async => deleteCookieCalls++;
 }
 
+/// Records the passwords it was asked to delete with.
+class _RecordingAuth extends AuthState {
+  _RecordingAuth({this.failure});
+
+  DeleteAccountFailure? failure;
+  final passwords = <String>[];
+
+  @override
+  Future<SessionModel?> build() async => null;
+
+  @override
+  Future<void> deleteAccount({required String password}) async {
+    passwords.add(password);
+    if (failure case final failure?) throw DeleteAccountException(failure);
+  }
+}
+
+Future<void> _openDialog(WidgetTester tester, _RecordingAuth auth) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [authStateProvider.overrideWith(() => auth)],
+      child: const MaterialApp(home: Scaffold(body: DeleteAccountTile())),
+    ),
+  );
+  await tester.tap(find.byType(DeleteAccountTile));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('a tap outside keeps the deletion password intact', (
     tester,
@@ -104,6 +134,38 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'partial',
     );
+  });
+
+  group('the dialog never deletes on a blank password', () {
+    testWidgets('the keyboard Done key does nothing on an empty field', (
+      tester,
+    ) async {
+      final auth = _RecordingAuth();
+      await _openDialog(tester, auth);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(auth.passwords, isEmpty);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
+    testWidgets('an account without a password gets a button that says so', (
+      tester,
+    ) async {
+      final auth = _RecordingAuth(failure: DeleteAccountFailure.noPasswordSet);
+      await _openDialog(tester, auth);
+      await tester.enterText(find.byType(TextField), 'anything');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete Account'));
+      await tester.pumpAndSettle();
+      expect(auth.passwords, ['anything']);
+      expect(find.byType(TextField), findsNothing);
+
+      auth.failure = null;
+      await tester.tap(find.text('Delete Without Password'));
+      await tester.pumpAndSettle();
+      expect(auth.passwords, ['anything', '']);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
   });
 
   late Directory dir;
@@ -143,6 +205,24 @@ void main() {
     final dio = Dio()..httpClientAdapter = adapter;
     return (repository: AuthRepository(dio, storage, jar), adapter: adapter);
   }
+
+  test('a sign-up without a session asks for verification', () async {
+    final fixture = repositoryReturning(
+      statusCode: 200,
+      body: {
+        'token': null,
+        'user': {'id': 'u1', 'name': 'Ira', 'email': 'ira@example.test'},
+      },
+    );
+    await expectLater(
+      fixture.repository.signUp(
+        email: 'ira@example.test',
+        password: 'long-enough',
+        name: 'Ira',
+      ),
+      throwsA(isA<EmailVerificationRequired>()),
+    );
+  });
 
   group('a successful delete', () {
     test('posts the password to the delete-user endpoint', () async {

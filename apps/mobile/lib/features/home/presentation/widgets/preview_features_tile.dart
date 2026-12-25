@@ -30,13 +30,11 @@ class PreviewFeaturesTile extends ConsumerWidget {
         SettingsGroup(
           children: [
             ListTile(
-              leading: Icon(Icons.science_outlined),
               title: Text('Preview features'),
               subtitle: Text('Enabled for this account'),
             ),
           ],
         ),
-        SizedBox(height: 16),
       ],
     );
   }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The still version of TurboMark at its starting position. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:pathData="M144,173.72 L161.28,173.72 A29.72,29.72 0 0 0 161.28,114.28 L126.72,114.28 A29.72,29.72 0 0 0 126.72,173.72 Z"
+        android:strokeWidth="37.92"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:pathData="M144,173.72 L161.28,173.72 A29.72,29.72 0 0 0 161.28,114.28 L126.72,114.28 A29.72,29.72 0 0 0 126.72,173.72 Z"
+        android:strokeWidth="31.20"
+        android:strokeColor="@color/track" />
+    <path
+        android:pathData="M144,173.72 L161.28,173.72 A29.72,29.72 0 0 0 161.28,114.28 L126.72,114.28 A29.72,29.72 0 0 0 126.72,173.72 Z"
+        android:strokeWidth="14.88"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:pathData="M144,173.72 L161.28,173.72 A29.72,29.72 0 0 0 161.28,114.28 L126.72,114.28 A29.72,29.72 0 0 0 126.72,173.72 Z"
+        android:strokeWidth="8.16"
+        android:strokeColor="@color/track" />
+    <path
+        android:pathData="M144,173.72 L161.28,173.72 A29.72,29.72 0 0 0 161.28,114.28 L126.72,114.28 A29.72,29.72 0 0 0 126.72,173.72 Z"
+        android:strokeWidth="14.88"
+        android:strokeColor="#FF7043"
+        android:strokeLineCap="round"
+        android:trimPathStart="0.1"
+        android:trimPathEnd="0.3" />
+</vector>

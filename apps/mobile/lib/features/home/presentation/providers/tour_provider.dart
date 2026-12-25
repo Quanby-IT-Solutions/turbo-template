@@ -19,6 +19,7 @@ class TourEntry {
     required this.key,
     required this.tabIndex,
     required this.order,
+    this.scrollPosition,
   });
 
   /// The [GlobalKey] used by the underlying [Showcase] widget.
@@ -30,6 +31,9 @@ class TourEntry {
   /// Sort order within the tab. Lower values come first.
   /// Entries are sorted globally by (tabIndex, order).
   final double order;
+
+  /// The page the step sits on, or null when it does not scroll.
+  final ScrollPosition? Function()? scrollPosition;
 }
 
 /// Central registry that [TourItem] widgets register/unregister themselves with.
@@ -61,6 +65,14 @@ class TourRegistry {
         return a.order.compareTo(b.order);
       });
     return sorted.map((e) => e.key).toList();
+  }
+
+  /// Puts every page the tour scrolled back at its top.
+  void scrollToTop() {
+    for (final entry in _entries.values) {
+      final position = entry.scrollPosition?.call();
+      if (position != null && position.pixels != 0) position.jumpTo(0);
+    }
   }
 
   /// Returns the tab index for a given key, or null if always-visible.

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_styles.dart';
+import 'package:mobile/core/theme/app_styles.dart';
 
 class AppTextField extends StatefulWidget {
   final TextEditingController? controller;
@@ -14,6 +14,7 @@ class AppTextField extends StatefulWidget {
   final void Function(String)? onFieldSubmitted;
   final bool autofocus;
   final String? hintText;
+  final TextCapitalization textCapitalization;
 
   const AppTextField({
     super.key,
@@ -29,6 +30,7 @@ class AppTextField extends StatefulWidget {
     this.onFieldSubmitted,
     this.autofocus = false,
     this.hintText,
+    this.textCapitalization = TextCapitalization.none,
   });
 
   @override
@@ -37,131 +39,134 @@ class AppTextField extends StatefulWidget {
 
 class _AppTextFieldState extends State<AppTextField> {
   final FocusNode _focusNode = FocusNode();
+  final FocusNode _suffixNode = FocusNode(
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
   bool _isFocused = false;
-  String? _errorText;
 
   @override
   void initState() {
     super.initState();
-    _focusNode.addListener(() {
-      setState(() {
-        _isFocused = _focusNode.hasFocus;
-      });
-    });
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() => setState(() => _isFocused = _focusNode.hasFocus);
+
+  /// "Next" on the keyboard means the next field, not the button inside this
+  /// one. Tab on a hardware keyboard still stops at that button.
+  void _toNextField() {
+    _suffixNode.descendantsAreTraversable = false;
+    _focusNode.nextFocus();
+    _suffixNode.descendantsAreTraversable = true;
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    _focusNode
+      ..removeListener(_onFocusChanged)
+      ..dispose();
+    _suffixNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
-    Color dividerColor = theme.colorScheme.outlineVariant;
-    double dividerHeight = 0.5;
+    InputBorder border(Color color, double width) =>
+        _FieldBorder(BorderSide(color: color, width: width));
 
-    if (_errorText != null) {
-      dividerColor = theme.colorScheme.error;
-      dividerHeight = 2.0;
-    } else if (_isFocused) {
-      dividerColor = theme.colorScheme.primary;
-      dividerHeight = 2.0;
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TextFormField(
-          controller: widget.controller,
-          focusNode: _focusNode,
-          autofocus: widget.autofocus,
-          obscureText: widget.obscureText,
-          keyboardType: widget.keyboardType,
-          textInputAction: widget.textInputAction,
-          autofillHints: widget.autofillHints,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
-          ),
-          decoration: InputDecoration(
-            labelText: widget.labelText,
-            hintText: widget.hintText,
-            prefixIcon: widget.prefixIcon != null
-                ? IconTheme(
-                    data: IconThemeData(
-                      color: _isFocused
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                    child: widget.prefixIcon!,
-                  )
-                : null,
-            suffixIcon: widget.suffixIcon,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            errorBorder: InputBorder.none,
-            focusedErrorBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 12),
-            floatingLabelStyle: theme.textTheme.labelMedium?.copyWith(
-              color: _errorText != null
-                  ? theme.colorScheme.error
-                  : theme.colorScheme.primary,
-            ),
-            labelStyle: theme.textTheme.bodyLarge?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-            errorStyle: const TextStyle(height: 0, fontSize: 0),
-          ),
-          validator: (value) {
-            String? error;
-            if (widget.validator != null) {
-              error = widget.validator!(value);
-            }
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted && _errorText != error) {
-                setState(() => _errorText = error);
-              }
-            });
-            return error;
-          },
-          onFieldSubmitted: widget.onFieldSubmitted,
+    // The framework draws and announces the error, so a screen reader hears it
+    // with the field it belongs to.
+    return TextFormField(
+      controller: widget.controller,
+      focusNode: _focusNode,
+      autofocus: widget.autofocus,
+      obscureText: widget.obscureText,
+      keyboardType: widget.keyboardType,
+      textInputAction: widget.textInputAction,
+      textCapitalization: widget.textCapitalization,
+      autofillHints: widget.autofillHints,
+      style: theme.textTheme.bodyLarge,
+      decoration: InputDecoration(
+        labelText: widget.labelText,
+        hintText: widget.hintText,
+        prefixIcon: widget.prefixIcon,
+        prefixIconColor: _isFocused ? colors.primary : colors.onSurfaceVariant,
+        suffixIcon: widget.suffixIcon == null
+            ? null
+            : Focus(
+                focusNode: _suffixNode,
+                // The button describes itself.
+                includeSemantics: false,
+                child: widget.suffixIcon!,
+              ),
+        suffixIconColor: colors.onSurfaceVariant,
+        filled: true,
+        fillColor: _isFocused
+            ? colors.surfaceContainerLow
+            : colors.surfaceContainer,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.s20,
+          vertical: 9,
         ),
-        AnimatedContainer(
-          duration: AppMotion.durationFast,
-          curve: AppMotion.enterCurve,
-          height: dividerHeight,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: dividerColor,
-            borderRadius: BorderRadius.circular(dividerHeight / 2),
-          ),
+        enabledBorder: border(Colors.transparent, 1),
+        focusedBorder: border(colors.primary, 2),
+        errorBorder: border(colors.error, 1.5),
+        focusedErrorBorder: border(colors.error, 2),
+        labelStyle: theme.textTheme.bodyLarge?.copyWith(
+          color: colors.onSurfaceVariant,
         ),
-        AnimatedOpacity(
-          opacity: _errorText != null ? 1.0 : 0.0,
-          duration: AppMotion.durationFast,
-          curve: AppMotion.enterCurve,
-          child: AnimatedSize(
-            duration: AppMotion.durationFast,
-            curve: AppMotion.enterCurve,
-            alignment: Alignment.topCenter,
-            child: _errorText != null
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      _errorText!,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  )
-                : const SizedBox(width: double.infinity, height: 0),
-          ),
+        // Material draws the floating label at three quarters of this size.
+        floatingLabelStyle: theme.textTheme.bodyLarge?.copyWith(
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          color: _isFocused ? colors.primary : colors.onSurfaceVariant,
         ),
-      ],
+        errorMaxLines: 3,
+        errorStyle: theme.textTheme.labelMedium?.copyWith(color: colors.error),
+      ),
+      validator: widget.validator,
+      onEditingComplete:
+          widget.suffixIcon != null &&
+              widget.textInputAction == TextInputAction.next
+          ? _toNextField
+          : null,
+      onFieldSubmitted: widget.onFieldSubmitted,
     );
   }
+}
+
+/// A rounded outline that keeps the floating label inside the field.
+///
+/// Material moves the label onto the line of an outlined field and cuts a gap
+/// for it, which does not work on a filled one.
+class _FieldBorder extends OutlineInputBorder {
+  _FieldBorder(BorderSide side)
+    : super(borderSide: side, borderRadius: AppRadii.mediumRadius);
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0.0,
+    double gapPercentage = 0.0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _FieldBorder
+      ? _FieldBorder(BorderSide.lerp(a.borderSide, borderSide, t))
+      : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is _FieldBorder
+      ? _FieldBorder(BorderSide.lerp(borderSide, b.borderSide, t))
+      : super.lerpTo(b, t);
 }

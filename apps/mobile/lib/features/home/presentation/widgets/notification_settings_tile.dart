@@ -56,26 +56,16 @@ class _NotificationSettingsTileState extends State<NotificationSettingsTile>
         const SectionHeader(title: 'Notifications'),
         SettingsGroup(
           children: [
-            // The group paints a card background; a Material lets the tile's
-            // tap ink show above it.
-            Material(
-              type: MaterialType.transparency,
-              child: ListTile(
-                leading: const Icon(Icons.notifications_off_outlined),
-                title: const Text('Turn on notifications'),
-                subtitle: const Text('Opens your device settings'),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.3),
-                ),
-                onTap: NotificationService.instance.openSystemSettings,
-              ),
+            ListTile(
+              leading: const Icon(Icons.notifications_off_outlined),
+              title: const Text('Turn on notifications'),
+              subtitle: const Text('Opens your device settings'),
+              // Leaves the app, unlike the rows that stay inside it.
+              trailing: const Icon(Icons.open_in_new_rounded),
+              onTap: NotificationService.instance.openSystemSettings,
             ),
           ],
         ),
-        const SizedBox(height: 16),
       ],
     );
   }

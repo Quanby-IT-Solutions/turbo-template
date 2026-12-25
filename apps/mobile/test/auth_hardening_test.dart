@@ -47,6 +47,36 @@ void main() {
       );
     });
 
+    test('a code the user can act on beats the status', () {
+      DioException refused(int status, String code) => DioException(
+        requestOptions: RequestOptions(path: host),
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: RequestOptions(path: host),
+          statusCode: status,
+          data: <String, dynamic>{'code': code, 'message': 'raw server text'},
+        ),
+      );
+
+      expect(
+        authErrorMessage(refused(403, 'EMAIL_NOT_VERIFIED')),
+        startsWith('Verify your email first.'),
+      );
+      expect(
+        authErrorMessage(refused(422, 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL')),
+        'That email is already registered.',
+      );
+      // Anything else falls back to the status, and never to the server's text.
+      expect(
+        authErrorMessage(refused(401, 'INVALID_EMAIL_OR_PASSWORD')),
+        'Incorrect email or password.',
+      );
+      expect(
+        authErrorMessage(refused(422, 'SOMETHING_NEW')),
+        'Please check the details you entered.',
+      );
+    });
+
     test('every mapped message is a fixed, human sentence', () {
       for (final type in DioExceptionType.values) {
         final message = authErrorMessage(dio(type));

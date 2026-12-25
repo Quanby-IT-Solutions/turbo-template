@@ -6,15 +6,15 @@ How to design and check UI in `apps/mobile`. `mobile-design-quality` has the wor
 
 | Area | Where, from `apps/mobile/lib` | Notes |
 | --- | --- | --- |
-| Color | `core/theme/flex_theme_config.dart` | Six FlexColorScheme schemes, light and dark, Material 3. No success or warning role |
+| Color | `core/theme/flex_theme_config.dart`, `core/theme/track_colors.dart` | Six schemes, light and dark, Material 3. `TrackColors` adds the header surface, the baton accent and the done color. No warning role |
 | Theme choice | `core/theme/theme_provider.dart` | Mode and scheme, saved on the device |
-| Spacing | `AppSpacing` in `core/theme/app_styles.dart` | 4, 8, 12, 16, 24, 32, 48 |
-| Shape | `AppRadii` | 8, 12, 24, 999 |
-| Elevation | `AppShadows.subtle` | One shadow |
-| Motion | `AppMotion` | 200ms and 300ms, an enter and a transition curve |
-| Type | `Theme.of(context).textTheme` | Material defaults; no brand font |
+| Spacing | `AppSpacing` in `core/theme/app_styles.dart` | 4, 8, 12, 16, 20, 24, 32, 48 |
+| Shape | `AppRadii` | 8, 16, 24, 32, 999 |
+| Elevation | `AppShadows.floating` | One shadow, for things that float |
+| Motion | `AppMotion`, `core/motion/reduced_motion.dart` | Named durations, curves and two springs. `prefersReducedMotion` checks both platforms' settings |
+| Type | `Theme.of(context).textTheme`, `AppType` | Anybody (variable, SIL OFL) for headings, numerals and buttons; the system font for the rest |
 | Routes | `core/navigation/app_router.dart` | One redirect function, five routes |
-| Tabs | `features/home/presentation/screens/home_screen.dart` | `PersistentTabView` with four tabs. Tabs have no URL |
+| Tabs | `features/home/presentation/screens/home_screen.dart` | `PersistentTabView` with four tabs, a bar at the bottom or a rail from 840 wide. Tabs have no URL |
 | Shared widgets | `shared/widgets/` | Buttons, fields, cards, tiles, switches |
 | Tests | `apps/mobile/test/` | Unit and widget tests, including large text and semantics |
 
@@ -25,9 +25,8 @@ The values are in the code. If this page disagrees, the code is right.
 Facts about the template on 2026-12-25, not tasks to do on the side:
 
 - No localization, so no RTL to test.
-- No tablet layout. The bottom tab bar is used at every width.
+- On tablets the navigation moves to the side and Home splits in two; the other tabs keep one centered column.
 - No golden or integration tests, and no performance budget.
-- Nothing checks reduced motion yet.
 - `android:enableOnBackInvokedCallback` is not set, so predictive back is not opted in to.
 - `package:flutter/material.dart` is used. Flutter is moving Material to the separate [`material_ui`](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui) package, which needs Flutter 3.47. That is a migration to plan, not to mix in.
 

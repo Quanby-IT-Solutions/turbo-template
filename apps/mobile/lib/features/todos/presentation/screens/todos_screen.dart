@@ -1,113 +1,127 @@
 import 'package:flutter/material.dart';
-import 'package:mobile/core/theme/app_styles.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:toastification/toastification.dart';
+import 'package:mobile/core/motion/reduced_motion.dart';
+import 'package:mobile/core/theme/app_styles.dart';
+import 'package:mobile/core/theme/track_colors.dart';
 import 'package:mobile/core/widgets/tour_item.dart';
 import 'package:mobile/features/todos/data/models/todo_model.dart';
 import 'package:mobile/features/todos/presentation/providers/todos_provider.dart';
-import 'package:mobile/shared/widgets/task_tile.dart';
-import 'package:mobile/shared/widgets/app_text_field.dart';
+import 'package:mobile/features/todos/presentation/utils/todo_actions.dart';
+import 'package:mobile/features/todos/presentation/utils/todo_error_message.dart';
+import 'package:mobile/features/todos/presentation/widgets/new_todo_sheet.dart';
+import 'package:mobile/features/todos/presentation/widgets/reflow.dart';
+import 'package:mobile/features/todos/presentation/widgets/todo_sheet.dart';
 import 'package:mobile/shared/widgets/app_button.dart';
+import 'package:mobile/shared/widgets/app_toast.dart';
+import 'package:mobile/shared/widgets/pressable.dart';
+import 'package:mobile/shared/widgets/section_header.dart';
+import 'package:mobile/shared/widgets/skeleton_rows.dart';
+import 'package:mobile/shared/widgets/status_view.dart';
+import 'package:mobile/shared/widgets/task_tile.dart';
+import 'package:mobile/shared/widgets/track_header.dart';
 
-class TodosScreen extends ConsumerWidget {
+class TodosScreen extends ConsumerStatefulWidget {
   const TodosScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodosScreen> createState() => _TodosScreenState();
+}
+
+class _TodosScreenState extends ConsumerState<TodosScreen> {
+  final _reflow = ReflowScope();
+
+  bool _addExpanded = true;
+
+  Future<void> _refresh() async {
+    await ref.read(todosListProvider.notifier).refresh();
+    if (!mounted) return;
+    // The rows stay, so nothing else would say that they are old.
+    final result = ref.read(todosListProvider);
+    if (result.hasError && result.hasValue) {
+      AppToast.failure('Todos not refreshed', todoErrorMessage(result.error));
+    }
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final expanded = switch (notification) {
+      // At the top there is nothing to stay out of the way of.
+      _ when notification.metrics.pixels <= 24 => true,
+      ScrollUpdateNotification(:final scrollDelta?) when scrollDelta > 1 =>
+        false,
+      ScrollUpdateNotification(:final scrollDelta?) when scrollDelta < -1 =>
+        true,
+      _ => _addExpanded,
+    };
+    if (expanded != _addExpanded) setState(() => _addExpanded = expanded);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(todosListProvider, (_, _) => _reflow.capture());
     final todosAsync = ref.watch(todosListProvider);
-    final theme = Theme.of(context);
+    // Still there during a refresh, and after one that failed.
+    final todos = todosAsync.value;
+
+    // `hasError` first: a failed request is retried in the background, which
+    // reports loading and error at the same time. Waiting for the retries to
+    // run out would leave the person looking at a spinner for minutes.
+    final failed = todosAsync.hasError && !todosAsync.hasValue;
+    final showsList = todos != null && todos.isNotEmpty && !failed;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const TourItem(
-          tabIndex: 1,
-          order: 0,
-          title: 'Your Todo List',
-          description:
-              'View, complete, and swipe to delete your tasks here. '
-              'Pull down to refresh.',
-          child: Text('Todos'),
-        ),
-      ),
-      body: todosAsync.when(
-        data: (todos) {
-          if (todos.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.checklist_rounded,
-                    size: 48,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'No tasks yet',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      letterSpacing: -0.5,
-                      height: 1.1,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tap + to create one',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(
-                        alpha: 0.38,
-                      ),
-                      height: 1.47,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return RefreshIndicator(
-            onRefresh: () => ref.read(todosListProvider.notifier).refresh(),
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
-              itemCount: todos.length,
-              separatorBuilder: (context, index) => Divider(
-                height: 0.5,
-                thickness: 0.5,
-                color: theme.colorScheme.outlineVariant,
-              ),
-              itemBuilder: (context, index) {
-                final todo = todos[index];
-                return _TodoItem(todo: todo);
-              },
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 48,
-                color: theme.colorScheme.error,
-              ),
-              const SizedBox(height: 16),
-              Text('Failed to load todos', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Text(
-                error.toString(),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+      body: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: RefreshIndicator(
+          edgeOffset: MediaQuery.paddingOf(context).top + 56,
+          color: TrackColors.of(context).onTrack,
+          backgroundColor: TrackColors.of(context).track,
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            key: const PageStorageKey('todos'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              TrackHeader(
+                title: 'Todos',
+                subtitle: _summary(failed ? null : todos),
+                progress: showsList
+                    ? todos.where((todo) => todo.completed).length /
+                          todos.length
+                    : null,
+                wrapTitle: (title) => TourItem(
+                  tabIndex: 1,
+                  order: 0,
+                  title: 'Your Todo List',
+                  description:
+                      'View, complete, and swipe to delete your tasks here. '
+                      'Pull down to refresh.',
+                  child: title,
                 ),
-                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
-              FilledButton.tonal(
-                onPressed: () => ref.invalidate(todosListProvider),
-                child: const Text('Retry'),
-              ),
+              if (showsList)
+                _TodoSlivers(todos: todos, reflow: _reflow)
+              else if (todos == null && !failed)
+                const SliverToBoxAdapter(child: SkeletonRows())
+              else
+                SliverFillRemaining(
+                  child: failed
+                      ? StatusView(
+                          art: StatusArt.broken,
+                          title: 'Failed to load todos',
+                          message: todoErrorMessage(todosAsync.error),
+                          action: AppButton(
+                            onPressed: () => ref.invalidate(todosListProvider),
+                            child: const Text('Retry'),
+                          ),
+                        )
+                      : const StatusView(
+                          art: StatusArt.ready,
+                          title: 'No todos yet',
+                          message:
+                              'Tap New Todo to add the first one and set off.',
+                        ),
+                ),
             ],
           ),
         ),
@@ -117,125 +131,164 @@ class TodosScreen extends ConsumerWidget {
         order: 1,
         title: 'Add Todo',
         description: 'Tap here to create a new task.',
-        child: FloatingActionButton(
-          onPressed: () => _showCreateDialog(context, ref),
-          child: const Icon(Icons.add),
+        targetShapeBorder: const StadiumBorder(),
+        child: _AddButton(
+          // Words only where they don't cover the list.
+          expanded:
+              _addExpanded &&
+              MediaQuery.sizeOf(context).width >= 360 &&
+              MediaQuery.textScalerOf(context).scale(1) <= 1.3,
+          isQuiet: failed,
+          onPressed: () => showNewTodoSheet(context),
         ),
       ),
     );
   }
 
-  void _showCreateDialog(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final controller = TextEditingController();
-
-    showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          'New Todo',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        content: AppTextField(
-          controller: controller,
-          autofocus: true,
-          labelText: 'What needs to be done?',
-          textInputAction: TextInputAction.done,
-          onFieldSubmitted: (value) {
-            if (value.trim().isNotEmpty) {
-              Navigator.of(ctx).pop(value.trim());
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              'Cancel',
-              style: TextStyle(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-              ),
-            ),
-          ),
-          AppButton(
-            onPressed: () {
-              final title = controller.text.trim();
-              if (title.isNotEmpty) {
-                Navigator.of(ctx).pop(title);
-              }
-            },
-            child: const Text('Add'),
-          ),
-        ],
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.mediumRadius),
-      ),
-    ).then((title) {
-      if (title != null && title.isNotEmpty) {
-        ref.read(todosListProvider.notifier).createTodo(title: title);
-        toastification.show(
-          title: const Text('Todo created'),
-          type: ToastificationType.success,
-          autoCloseDuration: const Duration(seconds: 2),
-          style: ToastificationStyle.flat,
-        );
-      }
-    });
+  String _summary(List<TodoModel>? todos) {
+    if (todos == null) return ' ';
+    if (todos.isEmpty) return 'Nothing to do';
+    final open = todos.where((todo) => !todo.completed).length;
+    return open == 0 ? 'All ${todos.length} done' : '$open to go';
   }
 }
 
-class _TodoItem extends ConsumerWidget {
-  const _TodoItem({required this.todo});
+/// Open tasks, then finished ones, each in the order the server gave.
+///
+/// One lazy list for both, so a task that is ticked keeps its widget and
+/// visibly travels to its new place.
+class _TodoSlivers extends ConsumerWidget {
+  const _TodoSlivers({required this.todos, required this.reflow});
 
-  final TodoModel todo;
+  final List<TodoModel> todos;
+  final ReflowScope reflow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return TaskTile(
-      tileKey: ValueKey(todo.id),
-      title: todo.title,
-      isCompleted: todo.completed,
-      onToggle: (_) {
-        ref.read(todosListProvider.notifier).toggleTodo(todo);
-        toastification.show(
-          title: Text(todo.completed ? 'Todo uncompleted' : 'Todo completed'),
-          type: todo.completed
-              ? ToastificationType.info
-              : ToastificationType.success,
-          autoCloseDuration: const Duration(seconds: 2),
-          style: ToastificationStyle.flat,
-        );
-      },
-      confirmDismiss: () async {
-        return showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Delete Todo'),
-            content: Text('Delete "${todo.title}"?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
-              ),
-              AppButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Delete'),
-              ),
-            ],
-            shape: RoundedRectangleBorder(borderRadius: AppRadii.mediumRadius),
+    final open = [...todos.where((todo) => !todo.completed)];
+    final done = [...todos.where((todo) => todo.completed)];
+    // A null is the "Done" heading.
+    final rows = <TodoModel?>[...open, if (done.isNotEmpty) null, ...done];
+
+    return SliverLayoutBuilder(
+      builder: (context, constraints) => SliverPadding(
+        padding: EdgeInsets.fromLTRB(
+          // The check has its own inner space.
+          AppLayout.gutter(constraints.crossAxisExtent) - TaskRow.inset,
+          0,
+          AppLayout.gutter(constraints.crossAxisExtent),
+          // The last row can scroll clear of the add button.
+          112,
+        ),
+        sliver: SliverList.builder(
+          itemCount: rows.length,
+          findChildIndexCallback: (key) {
+            final id = (key as ValueKey<Object>).value;
+            final index = rows.indexWhere((todo) => (todo?.id ?? 'done') == id);
+            return index == -1 ? null : index;
+          },
+          itemBuilder: (context, index) {
+            final todo = rows[index];
+            return Reflow(
+              key: ValueKey<Object>(todo?.id ?? 'done'),
+              scope: reflow,
+              child: todo == null
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: TaskRow.inset,
+                      ),
+                      child: SectionHeader(
+                        title: 'Done',
+                        trailing: Text(
+                          '${done.length}',
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(color: TrackColors.of(context).done),
+                        ),
+                      ),
+                    )
+                  : TaskTile(
+                      tileKey: ValueKey(todo.id),
+                      title: todo.title,
+                      isCompleted: todo.completed,
+                      onToggle: (_) => toggleTodo(
+                        ref.read(todosListProvider.notifier),
+                        todo,
+                      ),
+                      onTap: () => showTodoSheet(context, todo),
+                      confirmDismiss: () => confirmDeleteTodo(context, todo),
+                      onDismissed: () => deleteTodo(
+                        ref.read(todosListProvider.notifier),
+                        todo,
+                      ),
+                    ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Folds to its icon while the list scrolls down, to stay out of the way.
+class _AddButton extends StatelessWidget {
+  const _AddButton({
+    required this.expanded,
+    required this.isQuiet,
+    required this.onPressed,
+  });
+
+  final bool expanded;
+
+  /// Steps back while the page has something more urgent to offer.
+  final bool isQuiet;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = TrackColors.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final duration = prefersReducedMotion(context)
+        ? Duration.zero
+        : AppMotion.durationStandard;
+
+    return Pressable(
+      child: Semantics(
+        button: true,
+        label: 'New Todo',
+        onTap: onPressed,
+        excludeSemantics: true,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: const StadiumBorder(),
+            shadows: [AppShadows.floating(Theme.of(context).colorScheme)],
           ),
-        );
-      },
-      onDismissed: () {
-        ref.read(todosListProvider.notifier).deleteTodo(todo.id);
-        toastification.show(
-          title: const Text('Todo deleted'),
-          type: ToastificationType.info,
-          autoCloseDuration: const Duration(seconds: 2),
-          style: ToastificationStyle.flat,
-        );
-      },
+          child: FilledButton(
+            onPressed: onPressed,
+            style: FilledButton.styleFrom(
+              backgroundColor: isQuiet
+                  ? scheme.surfaceContainerHighest
+                  : colors.baton,
+              foregroundColor: isQuiet ? scheme.onSurface : colors.onBaton,
+              minimumSize: const Size(76, 58),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
+            ),
+            child: AnimatedSize(
+              duration: duration,
+              curve: AppMotion.enterCurve,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.add_rounded, size: 26),
+                  if (expanded) ...[
+                    const SizedBox(width: AppSpacing.s8),
+                    const Flexible(child: Text('New Todo')),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
